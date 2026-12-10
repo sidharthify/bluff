@@ -329,3 +329,53 @@ export function viewFor(room: RoomState, id: string, now: number): View {
 }
 
 export { OPENER }
+
+export interface PlayerSummary {
+  name: string
+  connected: boolean
+  host: boolean
+  turn: boolean
+  count: number
+  wins: number
+  out: boolean
+}
+
+export interface RoomSummary {
+  code: string
+  phase: RoomState['phase']
+  round: number
+  rank: Rank | null
+  pile: number
+  rules: Rules
+  players: PlayerSummary[]
+  at: number
+}
+
+export function summaryOf(room: RoomState, now: number): RoomSummary {
+  const g = room.game
+  const counts = new Map<string, number>()
+  if (g) {
+    for (const p of g.players) {
+      counts.set(p.id, p.hand.length)
+    }
+  }
+  const turn = g && !g.loser ? g.players[g.turn].id : null
+  return {
+    code: room.code,
+    phase: room.phase,
+    round: room.round,
+    rank: g ? g.rank : null,
+    pile: g ? g.pile.reduce((n, p) => n + p.cards.length, 0) : 0,
+    rules: rulesOf(room),
+    players: room.seats.map((s) => ({
+      name: s.name,
+      connected: s.connected,
+      host: room.host === s.id,
+      turn: turn === s.id,
+      count: counts.get(s.id) ?? 0,
+      wins: s.wins,
+      out: g ? g.finished.includes(s.id) : false,
+    })),
+    at: now,
+  }
+}

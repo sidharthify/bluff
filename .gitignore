@@ -3,3 +3,4 @@ dist
 .wrangler
 .wd.log
 .vite.log
+.dev.vars

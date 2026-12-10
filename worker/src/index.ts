@@ -1,14 +1,17 @@
 import { DurableObject } from 'cloudflare:workers'
-import { anyoneHere, ClientMsg, emptyRoom, handle, join, leave, Notice, RoomState, ServerMsg, viewFor } from '../../shared/room'
+import { anyoneHere, ClientMsg, emptyRoom, handle, join, leave, Notice, RoomState, RoomSummary, ServerMsg, summaryOf, viewFor } from '../../shared/room'
 import { GameEvent } from '../../shared/engine'
 
 interface Env {
   ROOMS: DurableObjectNamespace<Room>
+  REGISTRY: DurableObjectNamespace<Registry>
+  ADMIN_PASSWORD?: string
 }
 
 const IDLE_MS = 3 * 60 * 60 * 1000
 const EMPTY_MS = 20 * 60 * 1000
 const LEAVE_GRACE_MS = 4000
+const STALE_MS = IDLE_MS + 10 * 60 * 1000
 
 export class Room extends DurableObject<Env> {
   room: RoomState | null = null
@@ -141,6 +144,10 @@ export class Room extends DurableObject<Env> {
       }
       this.send(ws, { t: 'state', view: viewFor(this.room, att.id, now), events, notices })
     }
+    try {
+      await registry(this.env).report(summaryOf(this.room, now))
+    } catch {
+    }
   }
 
   send(ws: WebSocket, msg: ServerMsg) {
@@ -154,14 +161,86 @@ export class Room extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) {
       ws.close(1001, 'idle')
     }
+    if (this.room) {
+      try {
+        await registry(this.env).forget(this.room.code)
+      } catch {
+      }
+    }
     this.room = null
     await this.ctx.storage.deleteAll()
   }
 }
 
+export class Registry extends DurableObject<Env> {
+  async report(summary: RoomSummary) {
+    await this.ctx.storage.put(`room:${summary.code}`, summary)
+  }
+
+  async forget(code: string) {
+    await this.ctx.storage.delete(`room:${code}`)
+  }
+
+  async rooms(): Promise<RoomSummary[]> {
+    const now = Date.now()
+    const all = await this.ctx.storage.list<RoomSummary>({ prefix: 'room:' })
+    const keep: RoomSummary[] = []
+    const stale: string[] = []
+    for (const [key, r] of all) {
+      if (now - r.at > STALE_MS) {
+        stale.push(key)
+      } else {
+        keep.push(r)
+      }
+    }
+    if (stale.length) {
+      await this.ctx.storage.delete(stale)
+    }
+    return keep.sort((a, b) => b.at - a.at)
+  }
+}
+
+function registry(env: Env) {
+  return env.REGISTRY.get(env.REGISTRY.idFromName('all'))
+}
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'Authorization',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+}
+
+async function sameSecret(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder()
+  const [ha, hb] = await Promise.all([crypto.subtle.digest('SHA-256', enc.encode(a)), crypto.subtle.digest('SHA-256', enc.encode(b))])
+  const x = new Uint8Array(ha)
+  const y = new Uint8Array(hb)
+  let diff = 0
+  for (let i = 0; i < x.length; i++) {
+    diff |= x[i] ^ y[i]
+  }
+  return diff === 0
+}
+
+async function admin(req: Request, env: Env): Promise<Response> {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS })
+  }
+  const want = env.ADMIN_PASSWORD
+  const got = (req.headers.get('Authorization') || '').replace(/^Bearer /, '')
+  if (!want || !got || !(await sameSecret(got, want))) {
+    return Response.json({ error: 'wrong password' }, { status: 401, headers: CORS })
+  }
+  const rooms = await registry(env).rooms()
+  return Response.json({ rooms, now: Date.now() }, { headers: { ...CORS, 'Cache-Control': 'no-store' } })
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url)
+    if (url.pathname === '/admin/api') {
+      return admin(req, env)
+    }
     const m = url.pathname.match(/^\/room\/([A-Za-z]{4})$/)
     if (m) {
       const stub = env.ROOMS.get(env.ROOMS.idFromName(m[1].toUpperCase()))
