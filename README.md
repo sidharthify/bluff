@@ -22,7 +22,7 @@ Open a few tabs and pick "join as someone new" in each one if you want to play a
 
 ## how it works
 
-The site is static (Vite and React), so GitHub Pages is enough for it. The rooms live on a Cloudflare Worker, one Durable Object per room, and that's the only thing that knows everyone's hands. Your browser only ever gets your own cards, so no peeking through devtools.
+Everything runs on one Cloudflare Worker at [bluff.sidharthify.tech](https://bluff.sidharthify.tech). It serves the site (Vite and React) and holds the rooms, one Durable Object per room. The room is the only thing that knows everyone's hands, your browser only ever gets your own cards, so no peeking through devtools.
 
 - `shared/engine.ts` is the rules, with tests next to it
 - `shared/room.ts` handles seats, the host and what each player is allowed to see
@@ -31,8 +31,11 @@ The site is static (Vite and React), so GitHub Pages is enough for it. The rooms
 
 ## hosting
 
-1. `npx wrangler login`, then `npm run deploy`. That prints a `bluff.<something>.workers.dev` URL.
-2. Set the repo's `BLUFF_SERVER` Actions variable to that URL with `wss://` in front.
-3. Turn on Pages with GitHub Actions as the source and push. The workflow builds and deploys the site.
+```
+npx wrangler login
+npm run deploy
+```
+
+That builds the site and pushes it along with the worker. If your Cloudflare login has more than one account, set `CLOUDFLARE_ACCOUNT_ID` to the one that owns the domain. The domain is set in `worker/wrangler.toml`, change it if you're running your own copy.
 
 The music is the Balatro OST, which obviously isn't mine. It's only here because it fits.
