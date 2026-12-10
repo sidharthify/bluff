@@ -193,8 +193,8 @@ export function Help() {
               <p>First one out of cards wins. Your last play still has to survive a bluff call though, so don't get cocky. Everyone else keeps going for 2nd, 3rd and so on, until one person is left holding cards.</p>
               <h3>house rules</h3>
               <p>
-                The host picks these in the lobby. With heat on, once the pile has 2 or more plays in it, whoever wins a bluff call also hands the
-                loser that many cards from their own hand. Brvtal mode has two more. Odd +2 means calling an honest A, 3, 5, 7, 9, J or K costs
+                The host picks these in the lobby. With heat on, whoever wins a bluff call also hands the loser some of their own cards. That's half
+                the plays in the pile rounded down, so 2 or 3 plays is 1 card, 4 or 5 is 2, 6 or 7 is 3, and 8 or more is 4. Brvtal mode has two more. Odd +2 means calling an honest A, 3, 5, 7, 9, J or K costs
                 you 2 extra cards. Halves means a card worth half an even rank counts as it, so a 2 passes as a 4 and a 6 passes as a queen.
               </p>
               <h3>keys</h3>

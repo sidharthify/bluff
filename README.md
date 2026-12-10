@@ -14,7 +14,7 @@ Bluff, the card game where you lie to your friends, but in a browser. I built th
 
 The host turns these on in the lobby.
 
-- Heat (on by default). Once the pile has 2 or more plays in it, whoever wins a bluff call also hands the loser that many random cards from their own hand. 2 plays is 2 cards, 3 is 3, and so on.
+- Heat (on by default). Whoever wins a bluff call also hands the loser random cards from their own hand, half the plays in the pile rounded down. 2 or 3 plays is 1 card, 4 or 5 is 2, 6 or 7 is 3, 8 or more is 4.
 - Brvtal mode, odd +2. Call an honest play on an odd rank (A, 3, 5, 7, 9, J, K) and you take 2 extra cards.
 - Brvtal mode, halves. On even ranks a card worth exactly half counts as the claim. A passes as 2, 2 as 4, 3 as 6, 4 as 8, 5 as 10 and 6 as Q.
 

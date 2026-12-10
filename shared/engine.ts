@@ -32,10 +32,10 @@ export function countsAs(card: Card, claim: Rank, rules: Rules): boolean {
 }
 
 export function heatOf(plays: number, rules: Rules): number {
-  if (!rules.heat || plays < 2) {
+  if (!rules.heat) {
     return 0
   }
-  return plays
+  return Math.min(4, Math.floor(plays / 2))
 }
 
 export function rankOf(card: Card): Rank {

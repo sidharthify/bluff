@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, callBluff, Card, countsAs, fullDeck, Game, newGame, OPENER, pass, play, RANKS, replayOf, replaySteps, Rules, skip } from './engine'
+import { act, Action, callBluff, Card, countsAs, fullDeck, Game, heatOf, newGame, OPENER, pass, play, RANKS, replayOf, replaySteps, Rules, skip } from './engine'
 
 const T = 100000
 
@@ -254,24 +254,32 @@ describe('heat', () => {
     expect(r.ok && r.events[0].type === 'call' && r.events[0].given).toBe(0)
     expect(g.players[0].hand.length).toBe(2)
   })
-  it('makes the call winner hand over one card per play in the pile', () => {
+  it('scales with the pile and caps at 4', () => {
+    const on = { heat: true, odd: false, halves: false }
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 12].map((n) => heatOf(n, on))).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4, 4])
+    expect(heatOf(8, PLAIN)).toBe(0)
+  })
+  it('makes the call winner hand cards to the loser', () => {
     const g = rig([['AS', '2H', '5C'], ['3H', '3D', '4C'], ['4H', '4D', '6C']], { heat: true, odd: false, halves: false })
     play(g, 'p0', ['AS'], 'A', T)
     play(g, 'p1', ['3H'], 'A', T + 2000)
     const r = callBluff(g, 'p2', () => 0.5)
-    expect(r.ok && r.events[0].type === 'call' && r.events[0].heat).toBe(2)
-    expect(g.players[1].hand.length).toBe(6)
-    expect(g.players[2].hand.length).toBe(1)
+    expect(r.ok && r.events[0].type === 'call' && r.events[0].heat).toBe(1)
+    expect(g.players[1].hand.length).toBe(5)
+    expect(g.players[2].hand.length).toBe(2)
     expect(total(g)).toBe(9)
   })
   it('only hands over what the winner has', () => {
-    const g = rig([['AS', '2H'], ['3H', '3D'], ['4H', '4D'], ['5H']], { heat: true, odd: false, halves: false })
+    const g = rig([['AS', '2H', '9C'], ['3H', '3D'], ['4H', '4D'], ['5H', '5D']], { heat: true, odd: false, halves: false })
     play(g, 'p0', ['AS'], 'A', T)
     play(g, 'p1', ['3H'], 'A', T + 2000)
     play(g, 'p2', ['4H'], 'A', T + 4000)
-    const r = callBluff(g, 'p3')
+    pass(g, 'p3', T + 6000)
+    play(g, 'p0', ['2H'], 'A', T + 8000)
+    const r = callBluff(g, 'p1')
+    expect(r.ok && r.events[0].type === 'call' && r.events[0].heat).toBe(2)
     expect(r.ok && r.events[0].type === 'call' && r.events[0].given).toBe(1)
-    expect(g.finished).toEqual(['p3'])
+    expect(g.finished).toEqual(['p1'])
   })
 })
 
