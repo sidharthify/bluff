@@ -2187,3 +2187,67 @@ button,
     mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 28px), transparent 100%);
   }
 }
+
+.rules-label {
+  margin-top: 14px;
+}
+
+.rules .switch {
+  font-size: 18px;
+}
+
+.rules .switch-hint {
+  font-size: 14px;
+}
+
+.switch:disabled {
+  cursor: default;
+}
+
+.switch:disabled:hover {
+  border-color: var(--panel-edge);
+}
+
+.brvtal {
+  margin: 10px 0 6px;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  color: var(--red);
+}
+
+.heat {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 0 2px;
+  pointer-events: none;
+}
+
+.heat-n,
+.heat-odd {
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 17px;
+  color: #1a0f05;
+  box-shadow: 0 0 14px rgba(240, 137, 45, 0.55);
+}
+
+.heat-n {
+  background: var(--orange);
+}
+
+.heat-odd {
+  background: var(--red);
+  color: var(--text);
+  box-shadow: 0 0 14px rgba(232, 72, 63, 0.5);
+}
+
+.half-tag {
+  position: absolute;
+  left: 50%;
+  bottom: -26px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 15px;
+  color: var(--gold);
+}

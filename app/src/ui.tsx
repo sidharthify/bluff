@@ -61,9 +61,9 @@ export function AudioControls() {
   )
 }
 
-function Switch({ on, onClick, label, hint }: { on: boolean; onClick: () => void; label: string; hint?: string }) {
+export function Switch({ on, onClick, label, hint, disabled }: { on: boolean; onClick: () => void; label: string; hint?: string; disabled?: boolean }) {
   return (
-    <button className={`switch${on ? ' on' : ''}`} onClick={onClick}>
+    <button className={`switch${on ? ' on' : ''}`} onClick={onClick} disabled={disabled}>
       <span className="switch-text">
         <span>{label}</span>
         {hint ? <span className="muted switch-hint">{hint}</span> : null}
@@ -178,6 +178,12 @@ export function Help() {
                 If everyone passes, it comes back to whoever played last. They can put down more of the same rank, or pass too, and then the pile's gone for good and they start a new round with any rank.
               </p>
               <p>First one out of cards wins. Your last play still has to survive a bluff call though, so don't get cocky. Everyone else keeps going for 2nd, 3rd and so on, until one person is left holding cards.</p>
+              <h3>house rules</h3>
+              <p>
+                The host picks these in the lobby. With heat on, once the pile has 2 or more plays in it, whoever wins a bluff call also hands the
+                loser that many cards from their own hand. Brvtal mode has two more. Odd +2 means calling an honest A, 3, 5, 7, 9, J or K costs
+                you 2 extra cards. Halves means a card worth half an even rank counts as it, so a 2 passes as a 4 and a 6 passes as a queen.
+              </p>
               <h3>keys</h3>
               <p className="keys">
                 <kbd>space</kbd> play <kbd>p</kbd> pass <kbd>b</kbd> bluff <kbd>esc</kbd> unselect

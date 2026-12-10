@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useAnimate } from 'motion/react'
-import { Card, GameEvent, MAX_PLAY, OPENER, Rank, RANKS, rankLabel, rankName, rankOf } from '../../shared/engine'
+import { Card, countsAs, GameEvent, heatOf, MAX_PLAY, OPENER, Rank, RANKS, rankLabel, rankName, rankOf, rankValue, Rules, suitOf } from '../../shared/engine'
 import type { View } from '../../shared/room'
 import { noticeText, type useRoom } from './net'
 import { getSettings } from './settings'
@@ -165,7 +165,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       sfx.sweep()
       const loser = nameOf(call.loser, true)
       showBanner({
-        big: call.loser === prev.you ? `you +${call.taken}` : `${loser} +${call.taken}`,
+        big: call.loser === prev.you ? `you +${call.taken + call.given}` : `${loser} +${call.taken + call.given}`,
         small: call.next === prev.you ? 'you lead' : `${nameOf(call.next)} leads`,
         tone: 'plain',
       })
@@ -174,6 +174,16 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           ? `${nameOf(call.caller, true)} caught ${nameOf(call.target)}, ${nameOf(call.target)} +${call.taken}`
           : `${nameOf(call.caller, true)} called wrong, +${call.taken}`,
       )
+      if (call.given > 0) {
+        const parts = []
+        if (call.heat > 0) {
+          parts.push(`heat ${call.heat}`)
+        }
+        if (call.odd > 0) {
+          parts.push(`odd +${call.odd}`)
+        }
+        pushLog(`${parts.join(', ')}, ${nameOf(call.loser)} got ${call.given} more from ${nameOf(call.loser === call.caller ? call.target : call.caller)}`)
+      }
       for (const e of f.events) {
         if (e.type === 'out') {
           sfx.win()
@@ -351,6 +361,8 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const colorOf = (id: string) => SEAT_COLORS[Math.max(0, view.seats.findIndex((s) => s.id === id)) % SEAT_COLORS.length]
   const turnName = nameOf(view.turn)
   const pileCount = view.pile.reduce((n, p) => n + p.count, 0)
+  const pileHeat = view.rules ? heatOf(view.pile.length, view.rules) : 0
+  const oddLive = view.rules !== undefined && view.rules.odd && view.rank !== null && view.pile.length > 0 && rankValue(view.rank) % 2 === 1
 
   const turnSeat = view.seats.find((x) => x.id === view.turn)
   const stuck = view.phase === 'playing' && turnSeat !== undefined && !turnSeat.connected && turnSeat.id !== view.you
@@ -583,6 +595,21 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                 >
                   {countWords(lastPlay.count, lastPlay.claim)}
                 </motion.div>
+                <AnimatePresence>
+                  {pileHeat > 0 || oddLive ? (
+                    <motion.div
+                      key={`${pileHeat}-${oddLive}`}
+                      className="heat"
+                      initial={{ scale: 1.8, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0.6, opacity: 0 }}
+                      transition={{ type: 'spring', stiffness: 600, damping: 14 }}
+                    >
+                      {pileHeat > 0 ? <span className="heat-n">heat {pileHeat}</span> : null}
+                      {oddLive ? <span className="heat-odd">odd +2</span> : null}
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
               </>
             ) : view.phase === 'playing' ? (
               <div className="claim-who muted">empty table</div>
@@ -686,7 +713,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
         </div>
       </main>
 
-      <AnimatePresence>{reveal ? <Reveal key={reveal.key} ev={reveal.ev} nameOf={nameOf} onStamp={(bluff) => {
+      <AnimatePresence>{reveal ? <Reveal key={reveal.key} ev={reveal.ev} rules={view.rules} nameOf={nameOf} onStamp={(bluff) => {
         if (bluff) {
           shakeIt()
           navigator.vibrate?.([60, 40, 60])
@@ -804,7 +831,7 @@ function Hand({
   )
 }
 
-function Reveal({ ev, nameOf, onStamp }: { ev: CallEvent; nameOf: (id: string, cap?: boolean) => string; onStamp: (bluff: boolean) => void }) {
+function Reveal({ ev, rules, nameOf, onStamp }: { ev: CallEvent; rules: Rules; nameOf: (id: string, cap?: boolean) => string; onStamp: (bluff: boolean) => void }) {
   const first = 900
   const step = 420
   const stampAt = first + ev.cards.length * step + 250
@@ -836,7 +863,8 @@ function Reveal({ ev, nameOf, onStamp }: { ev: CallEvent; nameOf: (id: string, c
       </div>
       <div className="reveal-cards">
         {ev.cards.map((c, i) => {
-          const ok = rankOf(c) === ev.claim
+          const ok = countsAs(c, ev.claim, rules)
+          const half = ok && rankOf(c) !== ev.claim
           return (
             <motion.div
               key={c}
@@ -852,7 +880,8 @@ function Reveal({ ev, nameOf, onStamp }: { ev: CallEvent; nameOf: (id: string, c
                 transition={{ delay: (first + i * step) / 1000, duration: 0.42, ease: 'easeOut' }}
               >
                 <div className="card flip-front">
-                  <CardFace card={c} />
+                  <CardFace card={half ? (`${ev.claim}${suitOf(c)}` as Card) : c} />
+                  {half ? <span className="half-tag">was a {rankLabel(rankOf(c))}</span> : null}
                   <motion.div
                     className={`mark ${ok ? 'ok' : 'bad'}`}
                     initial={{ scale: 0, opacity: 0 }}

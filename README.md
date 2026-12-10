@@ -10,6 +10,14 @@ Bluff, the card game where you lie to your friends, but in a browser. I built th
 - If everyone passes, it comes back to whoever played last. They can add more of the same rank, or pass too, which throws the pile away and lets them start fresh.
 - First one out of cards wins, as long as their last play survives. The rest keep playing for the other places until only one person has cards left.
 
+## house rules
+
+The host turns these on in the lobby.
+
+- Heat (on by default). Once the pile has 2 or more plays in it, whoever wins a bluff call also hands the loser that many random cards from their own hand. 2 plays is 2 cards, 3 is 3, and so on.
+- Brvtal mode, odd +2. Call an honest play on an odd rank (A, 3, 5, 7, 9, J, K) and you take 2 extra cards.
+- Brvtal mode, halves. On even ranks a card worth exactly half counts as the claim. A passes as 2, 2 as 4, 3 as 6, 4 as 8, 5 as 10 and 6 as Q.
+
 ## running it locally
 
 ```

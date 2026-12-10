@@ -10,6 +10,34 @@ export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 6
 export const CALL_WINDOW_MS = 1500
 
+export interface Rules {
+  heat: boolean
+  odd: boolean
+  halves: boolean
+}
+
+export const DEFAULT_RULES: Rules = { heat: true, odd: false, halves: false }
+
+export function rankValue(rank: Rank): number {
+  return RANKS.indexOf(rank) + 1
+}
+
+export function countsAs(card: Card, claim: Rank, rules: Rules): boolean {
+  const r = rankOf(card)
+  if (r === claim) {
+    return true
+  }
+  const v = rankValue(claim)
+  return rules.halves && v % 2 === 0 && rankValue(r) * 2 === v
+}
+
+export function heatOf(plays: number, rules: Rules): number {
+  if (!rules.heat || plays < 2) {
+    return 0
+  }
+  return plays
+}
+
 export function rankOf(card: Card): Rank {
   return card[0] as Rank
 }
@@ -80,7 +108,7 @@ export type GameEvent =
   | { type: 'play'; by: string; count: number; claim: Rank; opener: boolean; fresh: boolean }
   | { type: 'pass'; by: string }
   | { type: 'clear'; by: string; count: number; next: string }
-  | { type: 'call'; caller: string; target: string; cards: Card[]; claim: Rank; bluff: boolean; loser: string; taken: number; next: string }
+  | { type: 'call'; caller: string; target: string; cards: Card[]; claim: Rank; bluff: boolean; loser: string; taken: number; heat: number; odd: number; given: number; next: string }
   | { type: 'out'; by: string; place: number }
   | { type: 'over'; loser: string }
   | { type: 'skip'; by: string }
@@ -98,6 +126,7 @@ export interface Game {
   finished: string[]
   loser: string | null
   openerPending: boolean
+  rules: Rules
 }
 
 export type Result = { ok: true; events: GameEvent[] } | { ok: false; error: string }
@@ -113,7 +142,7 @@ function shuffle<T>(arr: T[], rand: () => number): T[] {
   return a
 }
 
-export function newGame(seats: { id: string; name: string }[], rand: () => number = Math.random): { game: Game; events: GameEvent[] } {
+export function newGame(seats: { id: string; name: string }[], rand: () => number = Math.random, rules: Rules = DEFAULT_RULES): { game: Game; events: GameEvent[] } {
   const deck = shuffle(fullDeck(), rand)
   const players: Player[] = seats.map((s) => ({ id: s.id, name: s.name, hand: [] }))
   const offset = Math.floor(rand() * players.length)
@@ -124,9 +153,14 @@ export function newGame(seats: { id: string; name: string }[], rand: () => numbe
     p.hand = sortHand(p.hand)
   }
   const starter = players.findIndex((p) => p.hand.includes(OPENER))
-  const game: Game = {
+  const game = blankGame(players, starter, rules)
+  return { game, events: [{ type: 'start', starter: players[starter].id }] }
+}
+
+function blankGame(players: Player[], turn: number, rules: Rules): Game {
+  return {
     players,
-    turn: starter,
+    turn,
     rank: null,
     pile: [],
     lastPlay: null,
@@ -137,8 +171,8 @@ export function newGame(seats: { id: string; name: string }[], rand: () => numbe
     finished: [],
     loser: null,
     openerPending: true,
+    rules: { ...rules },
   }
-  return { game, events: [{ type: 'start', starter: players[starter].id }] }
 }
 
 function seatOf(game: Game, id: string): number {
@@ -295,7 +329,7 @@ export function pass(game: Game, id: string, now: number, force = false): Result
   return { ok: true, events }
 }
 
-export function callBluff(game: Game, id: string): Result {
+export function callBluff(game: Game, id: string, rand: () => number = Math.random): Result {
   if (game.loser) {
     return { ok: false, error: 'game is over' }
   }
@@ -314,16 +348,25 @@ export function callBluff(game: Game, id: string): Result {
     return { ok: false, error: "only the next player can call" }
   }
   const checked = last.cards.filter((c) => !(last.opener && c === OPENER))
-  const bluff = checked.some((c) => rankOf(c) !== last.claim)
+  const rules = game.rules ?? DEFAULT_RULES
+  const bluff = checked.some((c) => !countsAs(c, last.claim, rules))
   const targetSeat = seatOf(game, last.by)
   const loserSeat = bluff ? targetSeat : callerSeat
   const winnerSeat = bluff ? callerSeat : targetSeat
   const taken = pileCards(game)
   const loser = game.players[loserSeat]
   loser.hand = sortHand([...loser.hand, ...taken])
+  const heat = heatOf(game.pile.length, rules)
+  let odd = 0
+  if (rules.odd && !bluff && rankValue(last.claim) % 2 === 1) {
+    odd = 2
+  }
+  const winnerPlayer = game.players[winnerSeat]
+  const given = shuffle(winnerPlayer.hand, rand).slice(0, heat + odd)
+  winnerPlayer.hand = winnerPlayer.hand.filter((c) => !given.includes(c))
+  loser.hand = sortHand([...loser.hand, ...given])
   endRound(game)
   const events: GameEvent[] = []
-  const winnerPlayer = game.players[winnerSeat]
   let next = winnerSeat
   if (winnerPlayer.hand.length === 0) {
     next = nextSeat(game, winnerSeat)
@@ -338,6 +381,9 @@ export function callBluff(game: Game, id: string): Result {
     bluff,
     loser: loser.id,
     taken: taken.length,
+    heat,
+    odd,
+    given: given.length,
     next: game.players[next].id,
   })
   if (winnerPlayer.hand.length === 0) {

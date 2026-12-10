@@ -1,4 +1,4 @@
-import { callBluff, skip, Card, CALL_WINDOW_MS, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pass, play, Rank } from './engine'
+import { callBluff, skip, Card, CALL_WINDOW_MS, DEFAULT_RULES, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pass, play, Rank, Rules } from './engine'
 
 export interface Seat {
   id: string
@@ -17,6 +17,7 @@ export interface RoomState {
   starter: string | null
   round: number
   owner: string | null
+  rules: Rules
 }
 
 export type Notice =
@@ -35,6 +36,7 @@ export type ClientMsg =
   | { t: 'lobby' }
   | { t: 'kick'; id: string }
   | { t: 'skip' }
+  | { t: 'rules'; rules: Partial<Rules> }
 
 export interface SeatView {
   id: string
@@ -71,6 +73,7 @@ export interface View {
   openerPending: boolean
   starter: string | null
   round: number
+  rules: Rules
 }
 
 export type ServerMsg =
@@ -79,7 +82,7 @@ export type ServerMsg =
   | { t: 'denied'; error: string }
 
 export function emptyRoom(code: string): RoomState {
-  return { code, host: null, seats: [], game: null, phase: 'lobby', starter: null, round: 0, owner: null }
+  return { code, host: null, seats: [], game: null, phase: 'lobby', starter: null, round: 0, owner: null, rules: { ...DEFAULT_RULES } }
 }
 
 function cleanName(name: string): string {
@@ -165,6 +168,10 @@ export function anyoneHere(room: RoomState): boolean {
   return room.seats.some((s) => s.connected)
 }
 
+function rulesOf(room: RoomState): Rules {
+  return room.rules ?? DEFAULT_RULES
+}
+
 export function handle(room: RoomState, id: string, msg: ClientMsg, now: number): Outcome {
   const g = room.game
   switch (msg.t) {
@@ -179,7 +186,7 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       if (room.seats.length < MIN_PLAYERS) {
         return { events: [], error: 'need at least 2 people' }
       }
-      const made = newGame(room.seats.map((s) => ({ id: s.id, name: s.name })))
+      const made = newGame(room.seats.map((s) => ({ id: s.id, name: s.name })), Math.random, rulesOf(room))
       room.game = made.game
       room.phase = 'playing'
       room.round += 1
@@ -195,6 +202,22 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       }
       room.phase = 'lobby'
       room.game = null
+      return { events: [] }
+    }
+    case 'rules': {
+      if (room.host !== id) {
+        return { events: [], error: 'only the host can change the rules' }
+      }
+      if (room.phase === 'playing') {
+        return { events: [], error: 'wait for this game to end' }
+      }
+      const cur = rulesOf(room)
+      const r = msg.rules || {}
+      room.rules = {
+        heat: typeof r.heat === 'boolean' ? r.heat : cur.heat,
+        odd: typeof r.odd === 'boolean' ? r.odd : cur.odd,
+        halves: typeof r.halves === 'boolean' ? r.halves : cur.halves,
+      }
       return { events: [] }
     }
     case 'kick': {
@@ -296,6 +319,7 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     openerPending: g ? g.openerPending : false,
     starter: room.starter,
     round: room.round,
+    rules: rulesOf(room),
   }
 }
 

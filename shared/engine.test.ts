@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { callBluff, Card, fullDeck, Game, newGame, OPENER, pass, play, skip } from './engine'
+import { callBluff, Card, countsAs, fullDeck, Game, newGame, OPENER, pass, play, Rules, skip } from './engine'
 
 const T = 100000
 
@@ -16,12 +16,22 @@ function setup(n = 3) {
   return newGame(seats, seeded(7)).game
 }
 
-function rig(hands: Card[][]): Game {
+const PLAIN: Rules = { heat: false, odd: false, halves: false }
+
+function rig(hands: Card[][], rules: Rules = PLAIN): Game {
   const g = setup(hands.length)
+  g.rules = rules
   g.players.forEach((p, i) => {
     p.hand = hands[i]
   })
   g.turn = hands.findIndex((h) => h.includes(OPENER))
+  return g
+}
+
+function lead(hands: Card[][], rules: Rules): Game {
+  const g = rig(hands, rules)
+  g.openerPending = false
+  g.turn = 0
   return g
 }
 
@@ -233,5 +243,74 @@ describe('skip', () => {
     expect(g.turn).toBe(1)
     expect(g.openerPending).toBe(false)
     expect(play(g, 'p1', ['3H'], 'K', T).ok).toBe(true)
+  })
+})
+
+describe('heat', () => {
+  it('gives nothing extra on the first play', () => {
+    const g = rig([['AS', '2H'], ['3H', '3D'], ['4H']], { heat: true, odd: false, halves: false })
+    play(g, 'p0', ['AS', '2H'], 'A', T)
+    const r = callBluff(g, 'p1')
+    expect(r.ok && r.events[0].type === 'call' && r.events[0].given).toBe(0)
+    expect(g.players[0].hand.length).toBe(2)
+  })
+  it('makes the call winner hand over one card per play in the pile', () => {
+    const g = rig([['AS', '2H', '5C'], ['3H', '3D', '4C'], ['4H', '4D', '6C']], { heat: true, odd: false, halves: false })
+    play(g, 'p0', ['AS'], 'A', T)
+    play(g, 'p1', ['3H'], 'A', T + 2000)
+    const r = callBluff(g, 'p2', () => 0.5)
+    expect(r.ok && r.events[0].type === 'call' && r.events[0].heat).toBe(2)
+    expect(g.players[1].hand.length).toBe(6)
+    expect(g.players[2].hand.length).toBe(1)
+    expect(total(g)).toBe(9)
+  })
+  it('only hands over what the winner has', () => {
+    const g = rig([['AS', '2H'], ['3H', '3D'], ['4H', '4D'], ['5H']], { heat: true, odd: false, halves: false })
+    play(g, 'p0', ['AS'], 'A', T)
+    play(g, 'p1', ['3H'], 'A', T + 2000)
+    play(g, 'p2', ['4H'], 'A', T + 4000)
+    const r = callBluff(g, 'p3')
+    expect(r.ok && r.events[0].type === 'call' && r.events[0].given).toBe(1)
+    expect(g.finished).toEqual(['p3'])
+  })
+})
+
+describe('brvtal', () => {
+  it('adds two more for a wrong call on an odd rank', () => {
+    const g = rig([['AS', 'AH', '2H', '5C', '6C'], ['3H', '3D'], ['4H']], { heat: false, odd: true, halves: false })
+    play(g, 'p0', ['AS', 'AH'], 'A', T)
+    const r = callBluff(g, 'p1')
+    expect(r.ok && r.events[0].type === 'call' && r.events[0].odd).toBe(2)
+    expect(g.players[1].hand.length).toBe(6)
+    expect(g.players[0].hand.length).toBe(1)
+  })
+  it('does not add anything for even ranks or caught bluffs', () => {
+    const g = lead([['4H', '4D', '9C'], ['3H', '3D'], ['5H']], { heat: false, odd: true, halves: false })
+    play(g, 'p0', ['4H', '4D'], '4', T)
+    callBluff(g, 'p1')
+    expect(g.players[1].hand.length).toBe(4)
+    const h = lead([['3C', '4D', '9C'], ['3H', '3D'], ['5H']], { heat: false, odd: true, halves: false })
+    play(h, 'p0', ['3C', '4D'], '3', T)
+    callBluff(h, 'p1')
+    expect(h.players[0].hand.length).toBe(3)
+    expect(h.players[1].hand.length).toBe(2)
+  })
+  it('counts a half rank card as the claim', () => {
+    const rules = { heat: false, odd: false, halves: true }
+    expect(countsAs('2H', '4', rules)).toBe(true)
+    expect(countsAs('4C', '8', rules)).toBe(true)
+    expect(countsAs('AH', '2', rules)).toBe(true)
+    expect(countsAs('6D', 'Q', rules)).toBe(true)
+    expect(countsAs('5S', 'T', rules)).toBe(true)
+    expect(countsAs('3H', '7', rules)).toBe(false)
+    expect(countsAs('2H', '4', PLAIN)).toBe(false)
+    const g = lead([['2H', '4C', '9C'], ['3H', '3D'], ['5H']], rules)
+    play(g, 'p0', ['2H', '4C'], '4', T)
+    const r = callBluff(g, 'p1')
+    expect(r.ok && r.events[0].type === 'call' && r.events[0].bluff).toBe(false)
+    const h = lead([['2H', '4C', '9C'], ['3H', '3D'], ['5H']], PLAIN)
+    play(h, 'p0', ['2H', '4C'], '4', T)
+    const s = callBluff(h, 'p1')
+    expect(s.ok && s.events[0].type === 'call' && s.events[0].bluff).toBe(true)
   })
 })

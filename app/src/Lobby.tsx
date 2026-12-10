@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import type { ClientMsg, View } from '../../shared/room'
 import { MAX_PLAYERS } from '../../shared/engine'
 import type { Status } from './net'
-import { AudioControls, Button, Help, SEAT_COLORS, SettingsButton } from './ui'
+import { AudioControls, Button, Help, SEAT_COLORS, SettingsButton, Switch } from './ui'
 
 export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: ClientMsg) => void; status: Status; onLeave: () => void }) {
   const [copied, setCopied] = useState(false)
@@ -65,6 +65,31 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
             ))}
           </AnimatePresence>
         </ul>
+        <div className="label rules-label">rules</div>
+        <div className="rules">
+          <Switch
+            on={view.rules.heat}
+            disabled={!isHost}
+            onClick={() => send({ t: 'rules', rules: { heat: !view.rules.heat } })}
+            label="heat"
+            hint="the longer the pile, the more cards whoever's right dumps on whoever's wrong"
+          />
+          <div className="brvtal">brvtal mode</div>
+          <Switch
+            on={view.rules.odd}
+            disabled={!isHost}
+            onClick={() => send({ t: 'rules', rules: { odd: !view.rules.odd } })}
+            label="odd +2"
+            hint="call an honest A, 3, 5, 7, 9, J or K and you take 2 more"
+          />
+          <Switch
+            on={view.rules.halves}
+            disabled={!isHost}
+            onClick={() => send({ t: 'rules', rules: { halves: !view.rules.halves } })}
+            label="halves"
+            hint="half of an even rank counts as it, so a 2 passes as a 4 and a 4 as an 8"
+          />
+        </div>
         <div className="lobby-actions">
           {isHost ? (
             <Button color="blue" big disabled={here < 2} onClick={() => send({ t: 'start' })}>
