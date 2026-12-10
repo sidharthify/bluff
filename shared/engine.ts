@@ -127,6 +127,39 @@ export interface Game {
   loser: string | null
   openerPending: boolean
   rules: Rules
+  seed: number
+  opening: Opening
+  history: Action[]
+}
+
+export interface Opening {
+  hands: Card[][]
+  turn: number
+  seed: number
+}
+
+export type Action =
+  | { t: 'play'; id: string; cards: Card[]; claim: Rank; at: number }
+  | { t: 'pass'; id: string; at: number }
+  | { t: 'call'; id: string }
+  | { t: 'skip'; at: number }
+
+export interface Replay {
+  players: { id: string; name: string }[]
+  opening: Opening
+  rules: Rules
+  history: Action[]
+}
+
+export interface ReplayStep {
+  action: Action | null
+  events: GameEvent[]
+  hands: Card[][]
+  pile: Play[]
+  turn: number
+  rank: Rank | null
+  finished: string[]
+  discarded: number
 }
 
 export type Result = { ok: true; events: GameEvent[] } | { ok: false; error: string }
@@ -153,11 +186,12 @@ export function newGame(seats: { id: string; name: string }[], rand: () => numbe
     p.hand = sortHand(p.hand)
   }
   const starter = players.findIndex((p) => p.hand.includes(OPENER))
-  const game = blankGame(players, starter, rules)
+  const seed = Math.floor(rand() * 4294967296) | 0
+  const game = blankGame(players, starter, seed, rules)
   return { game, events: [{ type: 'start', starter: players[starter].id }] }
 }
 
-function blankGame(players: Player[], turn: number, rules: Rules): Game {
+function blankGame(players: Player[], turn: number, seed: number, rules: Rules): Game {
   return {
     players,
     turn,
@@ -172,7 +206,71 @@ function blankGame(players: Player[], turn: number, rules: Rules): Game {
     loser: null,
     openerPending: true,
     rules: { ...rules },
+    seed,
+    opening: { hands: players.map((p) => [...p.hand]), turn, seed },
+    history: [],
   }
+}
+
+function nextRand(game: Game): number {
+  game.seed = (game.seed + 0x6d2b79f5) | 0
+  let t = game.seed
+  t = Math.imul(t ^ (t >>> 15), t | 1)
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+
+export function act(game: Game, a: Action): Result {
+  let r: Result
+  if (a.t === 'play') {
+    r = play(game, a.id, a.cards, a.claim, a.at)
+  } else if (a.t === 'pass') {
+    r = pass(game, a.id, a.at)
+  } else if (a.t === 'call') {
+    r = callBluff(game, a.id)
+  } else {
+    r = skip(game, a.at)
+  }
+  if (r.ok && game.history) {
+    game.history.push(a)
+  }
+  return r
+}
+
+export function replayOf(game: Game): Replay | null {
+  if (!game.opening || !game.history) {
+    return null
+  }
+  return {
+    players: game.players.map((p) => ({ id: p.id, name: p.name })),
+    opening: game.opening,
+    rules: game.rules,
+    history: game.history,
+  }
+}
+
+export function replaySteps(r: Replay): ReplayStep[] {
+  const players: Player[] = r.players.map((p, i) => ({ id: p.id, name: p.name, hand: [...r.opening.hands[i]] }))
+  const game = blankGame(players, r.opening.turn, r.opening.seed, r.rules)
+  const snap = (action: Action | null, events: GameEvent[]): ReplayStep => ({
+    action,
+    events,
+    hands: game.players.map((p) => [...p.hand]),
+    pile: game.pile.map((p) => ({ ...p, cards: [...p.cards] })),
+    turn: game.turn,
+    rank: game.rank,
+    finished: [...game.finished],
+    discarded: game.discarded,
+  })
+  const steps: ReplayStep[] = [snap(null, [{ type: 'start', starter: players[r.opening.turn].id }])]
+  for (const a of r.history) {
+    const res = act(game, a)
+    if (!res.ok) {
+      break
+    }
+    steps.push(snap(a, res.events))
+  }
+  return steps
 }
 
 function seatOf(game: Game, id: string): number {
@@ -329,7 +427,7 @@ export function pass(game: Game, id: string, now: number, force = false): Result
   return { ok: true, events }
 }
 
-export function callBluff(game: Game, id: string, rand: () => number = Math.random): Result {
+export function callBluff(game: Game, id: string, rand?: () => number): Result {
   if (game.loser) {
     return { ok: false, error: 'game is over' }
   }
@@ -362,7 +460,7 @@ export function callBluff(game: Game, id: string, rand: () => number = Math.rand
     odd = 2
   }
   const winnerPlayer = game.players[winnerSeat]
-  const given = shuffle(winnerPlayer.hand, rand).slice(0, heat + odd)
+  const given = shuffle(winnerPlayer.hand, rand ?? (() => nextRand(game))).slice(0, heat + odd)
   winnerPlayer.hand = winnerPlayer.hand.filter((c) => !given.includes(c))
   loser.hand = sortHand([...loser.hand, ...given])
   endRound(game)

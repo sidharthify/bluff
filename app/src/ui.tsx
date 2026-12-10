@@ -6,6 +6,19 @@ import type { Toast } from './net'
 
 export const SEAT_COLORS = ['#f2b33d', '#4fb3ff', '#ff6b8b', '#7ee07a', '#c48bff', '#ff9f43']
 
+export function placeName(n: number) {
+  if (n === 1) {
+    return '1st'
+  }
+  if (n === 2) {
+    return '2nd'
+  }
+  if (n === 3) {
+    return '3rd'
+  }
+  return `${n}th`
+}
+
 export function Button({
   children,
   color = 'blue',

@@ -7,7 +7,8 @@ import { getSettings } from './settings'
 import { CardBack, CardFace } from './Card'
 import { sfx } from './audio'
 import { kickBackground } from './Background'
-import { AudioControls, Button, Help, SEAT_COLORS, SettingsButton, useCompact } from './ui'
+import { ReplayViewer } from './Replay'
+import { AudioControls, Button, Help, placeName, SEAT_COLORS, SettingsButton, useCompact } from './ui'
 
 type Room = ReturnType<typeof useRoom>
 type CallEvent = Extract<GameEvent, { type: 'call' }>
@@ -49,25 +50,13 @@ function countWords(n: number, r: Rank) {
   return `${n} ${rankName(r, n)}`
 }
 
-function placeName(n: number) {
-  if (n === 1) {
-    return '1st'
-  }
-  if (n === 2) {
-    return '2nd'
-  }
-  if (n === 3) {
-    return '3rd'
-  }
-  return `${n}th`
-}
-
 export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const { frames, tick, send, status } = room
   const cursor = useRef(frames.current.length)
   const busy = useRef(false)
   const [view, setView] = useState<View>(() => frames.current[frames.current.length - 1].view)
   const [reveal, setReveal] = useState<{ key: number; ev: CallEvent } | null>(null)
+  const [watching, setWatching] = useState(false)
   const [banner, setBanner] = useState<Banner | null>(null)
   const [bubbles, setBubbles] = useState<Bubble[]>([])
   const [log, setLog] = useState<{ key: number; text: string }[]>([])
@@ -721,7 +710,8 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       }} /> : null}</AnimatePresence>
 
       <AnimatePresence>
-        {view.phase === 'over' && !reveal ? <GameOver view={view} send={send} nameOf={nameOf} colorOf={colorOf} /> : null}
+        {view.phase === 'over' && !reveal && !watching ? <GameOver view={view} send={send} nameOf={nameOf} colorOf={colorOf} onReplay={() => setWatching(true)} /> : null}
+        {watching && view.replay ? <ReplayViewer key="replay" replay={view.replay} you={view.you} onClose={() => setWatching(false)} /> : null}
       </AnimatePresence>
 
     </div>
@@ -927,11 +917,13 @@ function GameOver({
   send,
   nameOf,
   colorOf,
+  onReplay,
 }: {
   view: View
   send: Room['send']
   nameOf: (id: string | null, cap?: boolean) => string
   colorOf: (id: string) => string
+  onReplay: () => void
 }) {
   const isHost = view.host === view.you
   const won = view.winner === view.you
@@ -963,6 +955,11 @@ function GameOver({
             </motion.li>
           ))}
         </ul>
+        {view.replay ? (
+          <button className="link replay-link" onClick={onReplay}>
+            watch the replay
+          </button>
+        ) : null}
         {isHost ? (
           <div className="over-actions">
             <Button color="blue" big onClick={() => send({ t: 'start' })}>

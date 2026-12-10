@@ -1,4 +1,4 @@
-import { callBluff, skip, Card, CALL_WINDOW_MS, DEFAULT_RULES, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pass, play, Rank, Rules } from './engine'
+import { act, Card, CALL_WINDOW_MS, DEFAULT_RULES, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, Rank, Replay, replayOf, Rules } from './engine'
 
 export interface Seat {
   id: string
@@ -18,6 +18,7 @@ export interface RoomState {
   round: number
   owner: string | null
   rules: Rules
+  replay: Replay | null
 }
 
 export type Notice =
@@ -74,6 +75,7 @@ export interface View {
   starter: string | null
   round: number
   rules: Rules
+  replay: Replay | null
 }
 
 export type ServerMsg =
@@ -82,7 +84,7 @@ export type ServerMsg =
   | { t: 'denied'; error: string }
 
 export function emptyRoom(code: string): RoomState {
-  return { code, host: null, seats: [], game: null, phase: 'lobby', starter: null, round: 0, owner: null, rules: { ...DEFAULT_RULES } }
+  return { code, host: null, seats: [], game: null, phase: 'lobby', starter: null, round: 0, owner: null, rules: { ...DEFAULT_RULES }, replay: null }
 }
 
 function cleanName(name: string): string {
@@ -242,12 +244,13 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       if (!stuck || stuck.connected) {
         return { events: [], error: "they're still here, give them a sec" }
       }
-      const r = skip(g, now)
+      const r = act(g, { t: 'skip', at: now })
       if (!r.ok) {
         return { events: [], error: r.error }
       }
       if (g.loser) {
         room.phase = 'over'
+        room.replay = replayOf(g)
         const w = room.seats.find((s) => s.id === g.winner)
         if (w) {
           w.wins += 1
@@ -263,17 +266,18 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       }
       let r
       if (msg.t === 'play') {
-        r = play(g, id, Array.isArray(msg.cards) ? msg.cards : [], msg.claim, now)
+        r = act(g, { t: 'play', id, cards: Array.isArray(msg.cards) ? [...msg.cards] : [], claim: msg.claim, at: now })
       } else if (msg.t === 'pass') {
-        r = pass(g, id, now)
+        r = act(g, { t: 'pass', id, at: now })
       } else {
-        r = callBluff(g, id)
+        r = act(g, { t: 'call', id })
       }
       if (!r.ok) {
         return { events: [], error: r.error }
       }
       if (g.loser) {
         room.phase = 'over'
+        room.replay = replayOf(g)
         const w = room.seats.find((s) => s.id === g.winner)
         if (w) {
           w.wins += 1
@@ -320,6 +324,7 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     starter: room.starter,
     round: room.round,
     rules: rulesOf(room),
+    replay: room.phase === 'playing' ? null : room.replay ?? null,
   }
 }
 

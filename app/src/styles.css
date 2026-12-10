@@ -2251,3 +2251,157 @@ button,
   font-size: 15px;
   color: var(--gold);
 }
+
+.replay-wrap {
+  z-index: 700;
+}
+
+.replay {
+  width: min(1040px, 96vw);
+  max-height: 92vh;
+  overflow: auto;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.replay-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.replay-head h2 {
+  margin: 0;
+  font-size: 32px;
+  color: var(--gold);
+}
+
+.replay-head .toggle {
+  margin-left: auto;
+}
+
+.replay-say {
+  min-height: 52px;
+  font-size: 21px;
+}
+
+.replay-body {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 16px;
+}
+
+.replay-hands {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.replay-seat {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 2px solid rgba(255, 255, 255, 0.04);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.replay-seat.turn {
+  border-color: var(--panel-hi);
+}
+
+.replay-seat.acting {
+  border-color: var(--gold);
+  background: rgba(242, 179, 61, 0.08);
+}
+
+.replay-seat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.replay-count {
+  margin-left: auto;
+}
+
+.mini-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.mini-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 26px;
+  height: 36px;
+  border-radius: 4px;
+  background: #f6f1e7;
+  font-size: 14px;
+  line-height: 1;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.mini-card.bad {
+  outline: 3px solid var(--red);
+  outline-offset: -1px;
+  background: #ffd9d4;
+}
+
+.replay-pile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.replay-play {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.replay-play.last {
+  border: 2px solid var(--panel-hi);
+}
+
+.replay-play-who {
+  margin-bottom: 5px;
+  font-size: 17px;
+}
+
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.replay-scrub {
+  flex: 1;
+  min-width: 160px;
+  accent-color: var(--gold);
+}
+
+.replay-link {
+  margin: 4px 0 10px;
+}
+
+@media (max-width: 760px) {
+  .replay {
+    padding: 14px;
+  }
+
+  .replay-body {
+    grid-template-columns: 1fr;
+  }
+
+  .replay-say {
+    font-size: 18px;
+  }
+}

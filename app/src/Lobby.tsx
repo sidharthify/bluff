@@ -4,9 +4,11 @@ import type { ClientMsg, View } from '../../shared/room'
 import { MAX_PLAYERS } from '../../shared/engine'
 import type { Status } from './net'
 import { AudioControls, Button, Help, SEAT_COLORS, SettingsButton, Switch } from './ui'
+import { ReplayViewer } from './Replay'
 
 export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: ClientMsg) => void; status: Status; onLeave: () => void }) {
   const [copied, setCopied] = useState(false)
+  const [watching, setWatching] = useState(false)
   const isHost = view.host === view.you
   const here = view.seats.filter((s) => s.connected).length
   const host = view.seats.find((s) => s.id === view.host)
@@ -105,10 +107,16 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
         <AudioControls />
         <SettingsButton />
         <Help />
+        {view.replay ? (
+          <button className="toggle" onClick={() => setWatching(true)}>
+            last game
+          </button>
+        ) : null}
         <button className="toggle" onClick={onLeave}>
           leave
         </button>
       </div>
+      <AnimatePresence>{watching && view.replay ? <ReplayViewer replay={view.replay} you={view.you} onClose={() => setWatching(false)} /> : null}</AnimatePresence>
     </div>
   )
 }
