@@ -11,6 +11,8 @@ import { Admin } from './Admin'
 import { Lobby } from './Lobby'
 import { Table } from './Table'
 import { Button, Toasts } from './ui'
+import { CardBack, CardFace } from './Card'
+import type { Card } from '../../shared/engine'
 
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
 
@@ -28,6 +30,35 @@ function readHash(): string {
     return h
   }
   return ''
+}
+
+const FAN: { card: Card | null; x: number; r: number; y: number }[] = [
+  { card: '7H', x: -150, r: -16, y: 22 },
+  { card: null, x: -76, r: -8, y: 6 },
+  { card: 'AS', x: 0, r: 0, y: 0 },
+  { card: null, x: 76, r: 8, y: 6 },
+  { card: 'KD', x: 150, r: 16, y: 22 },
+]
+
+function Fan() {
+  return (
+    <div className="fan" aria-hidden="true">
+      {FAN.map((f, i) => (
+        <motion.div
+          key={i}
+          className="card fan-card"
+          style={{ zIndex: i === 2 ? 5 : 5 - Math.abs(i - 2) }}
+          initial={{ x: 0, y: 160, rotate: 0, opacity: 0 }}
+          animate={{ x: f.x, y: f.y, rotate: f.r, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 300, damping: 20, delay: 0.25 + Math.abs(i - 2) * 0.07 }}
+        >
+          <div className="sway" style={{ animationDelay: `${i * -0.8}s` }}>
+            {f.card ? <CardFace card={f.card} /> : <CardBack />}
+          </div>
+        </motion.div>
+      ))}
+    </div>
+  )
 }
 
 function Title() {
@@ -74,6 +105,7 @@ function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSe
   }
   return (
     <div className="home">
+      <Fan />
       <Title />
       <p className="tag">lie to your friends, it's fine</p>
       <motion.div className="panel home-panel" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.4, type: 'spring', stiffness: 260, damping: 22 }}>
