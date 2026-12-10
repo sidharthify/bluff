@@ -171,7 +171,7 @@ export function Help() {
                 the whole game), or you pass.
               </p>
               <p>
-                If the person before you is lying, hit bluff before you move. Only you get to call it. Their cards get flipped. If they lied they take the whole pile, if
+                If you think the last play was a lie, hit bluff on your turn before you move. Only whoever's turn it is can call, and if they pass, the call goes to the next person. Their cards get flipped. If they lied they take the whole pile, if
                 they didn't then you take it. Whoever was right starts the next round with any rank they want.
               </p>
               <p>

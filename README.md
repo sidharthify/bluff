@@ -6,7 +6,7 @@ Bluff, the card game where you lie to your friends, but in a browser. I built th
 
 - The whole deck gets dealt out. Whoever has the ace of spades has to show it, and the game always starts with them putting it down. That first ace is never a bluff, but they can slip more cards in with it and call them aces too.
 - Then it goes around. You put down 1 to 4 cards and say they're the round's rank (they don't have to be), or you pass.
-- Only the next player can call bluff on a play, and they have to do it before they move. Liar takes the pile, or you do if they were honest. Whoever was right starts the next round with any rank.
+- Only the next player can call bluff on a play, and they have to do it before they move. If they pass, the call goes to the player after them, and so on until someone plays. Liar takes the pile, or you do if they were honest. Whoever was right starts the next round with any rank.
 - If everyone passes, the pile is gone for good and the person after whoever played last starts fresh.
 - First one out of cards wins, as long as their last play survives.
 

@@ -101,11 +101,23 @@ describe('rounds', () => {
     expect(callBluff(g, 'p2').ok).toBe(false)
     expect(callBluff(g, 'p1').ok).toBe(true)
   })
-  it('closes the call once the next player acts', () => {
+  it('hands the call on when the next player passes', () => {
+    const g = rig([['AS', 'KH', '2H'], ['3H', '3D'], ['4H', '4D'], ['5H']])
+    play(g, 'p0', ['AS', 'KH'], 'A', T)
+    pass(g, 'p1', T + 2000)
+    expect(callBluff(g, 'p3').ok).toBe(false)
+    const r = callBluff(g, 'p2')
+    expect(r.ok && r.events[0].type === 'call' && r.events[0].bluff).toBe(true)
+    expect(g.players[0].hand.length).toBe(3)
+    expect(g.turn).toBe(2)
+  })
+  it('keeps the call going around until someone plays', () => {
     const g = rig([['AS', '2H'], ['3H', '3D'], ['4H', '4D']])
     play(g, 'p0', ['AS'], 'A', T)
-    pass(g, 'p1', T + 2000)
-    expect(callBluff(g, 'p2').ok).toBe(false)
+    play(g, 'p1', ['3H'], 'A', T + 2000)
+    pass(g, 'p2', T + 4000)
+    expect(callBluff(g, 'p0').ok).toBe(true)
+    expect(g.players[1].hand.length).toBe(3)
   })
 })
 
@@ -113,7 +125,9 @@ describe('winning', () => {
   it('wins when the last play goes unchallenged', () => {
     const g = rig([['AS'], ['3H', '3D'], ['4H', '4D']])
     play(g, 'p0', ['AS'], 'A', T)
-    const r = pass(g, 'p1', T + 2000)
+    expect(pass(g, 'p1', T + 2000).ok).toBe(true)
+    expect(g.winner).toBe(null)
+    const r = pass(g, 'p2', T + 3000)
     expect(r.ok && r.events.some((e) => e.type === 'win')).toBe(true)
     expect(g.winner).toBe('p0')
   })

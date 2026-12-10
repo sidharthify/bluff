@@ -241,13 +241,13 @@ export function pass(game: Game, id: string, now: number, force = false): Result
     return { ok: false, error: 'hold on a sec' }
   }
   const events: GameEvent[] = []
-  if (settle(game, events)) {
-    return { ok: true, events }
-  }
   game.passes.push(id)
   events.push({ type: 'pass', by: id })
   const nxt = nextSeat(game, seat)
   if (game.players[nxt].id === game.lastPlay.by) {
+    if (settle(game, events)) {
+      return { ok: true, events }
+    }
     const lastSeat = seatOf(game, game.lastPlay.by)
     const count = pileCards(game).length
     game.discarded += count
