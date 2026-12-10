@@ -4,6 +4,10 @@ import { setSfx, setVolume, useAudio, startMusic } from './audio'
 import { setSetting, Settings, useSettings } from './settings'
 import type { Toast } from './net'
 
+export const MODAL_IN = { y: 0, opacity: 1 }
+export const MODAL_OUT = { y: 40, opacity: 0 }
+export const MODAL_SPRING = { type: 'spring', stiffness: 520, damping: 32 } as const
+
 export const SEAT_COLORS = ['#55a7e6', '#e8707c', '#6cc48a', '#b79ae6', '#e88f5c', '#4cc3c9']
 
 export function placeName(n: number) {
@@ -109,10 +113,10 @@ export function SettingsButton() {
           <motion.div className="modal-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)}>
             <motion.div
               className="panel modal settings"
-              initial={{ y: 60, scale: 0.9, rotate: 2 }}
-              animate={{ y: 0, scale: 1, rotate: 0 }}
-              exit={{ y: 60, scale: 0.9, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+              initial={MODAL_OUT}
+              animate={MODAL_IN}
+              exit={MODAL_OUT}
+              transition={MODAL_SPRING}
               onClick={(e) => e.stopPropagation()}
             >
               <h2>settings</h2>
@@ -161,10 +165,10 @@ export function Help() {
           <motion.div className="modal-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)}>
             <motion.div
               className="panel modal"
-              initial={{ y: 60, scale: 0.9, rotate: -2 }}
-              animate={{ y: 0, scale: 1, rotate: 0 }}
-              exit={{ y: 60, scale: 0.9, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+              initial={MODAL_OUT}
+              animate={MODAL_IN}
+              exit={MODAL_OUT}
+              transition={MODAL_SPRING}
               onClick={(e) => e.stopPropagation()}
             >
               <h2>how we play it</h2>
@@ -215,10 +219,10 @@ export function Toasts({ items }: { items: Toast[] }) {
           <motion.div
             key={t.id}
             className={`toast ${t.tone}`}
-            initial={{ y: 30, opacity: 0, scale: 0.8 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: -10, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 26 }}
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: -8, opacity: 0, transition: { duration: 0.15 } }}
+            transition={{ type: 'spring', stiffness: 600, damping: 30 }}
           >
             {t.text}
           </motion.div>

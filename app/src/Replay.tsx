@@ -127,7 +127,7 @@ export function ReplayViewer({ replay, you, onClose }: { replay: Replay; you: st
 
   return (
     <motion.div className="modal-wrap replay-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <motion.div className="panel replay" initial={{ y: 40, scale: 0.96 }} animate={{ y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 380, damping: 26 }}>
+      <motion.div className="panel replay" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 32 }}>
         <div className="replay-head">
           <h2>replay</h2>
           <span className="muted">

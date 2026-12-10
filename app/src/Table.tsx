@@ -416,10 +416,10 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             <motion.div
               key={claimWord}
               className={`claim${view.rank || view.openerPending ? '' : ' muted'}`}
-              initial={{ scale: 1.8, opacity: 0, rotate: -6 }}
+              initial={{ scale: 1.5, opacity: 0, rotate: -4 }}
               animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              exit={{ scale: 0.6, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 18 }}
+              exit={{ scale: 0.7, opacity: 0, transition: { duration: 0.1 } }}
+              transition={{ type: 'spring', stiffness: 600, damping: 16 }}
             >
               {claimWord}
             </motion.div>
@@ -439,7 +439,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           <ul>
             <AnimatePresence initial={false}>
               {log.map((l, i) => (
-                <motion.li key={l.key} layout initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1 - i * 0.12, x: 0 }} exit={{ opacity: 0 }}>
+                <motion.li key={l.key} layout="position" initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1 - i * 0.1, x: 0 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 34 }}>
                   {l.text}
                 </motion.li>
               ))}
@@ -506,10 +506,10 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                       <motion.div
                         key={b.key}
                         className="bubble"
-                        initial={{ y: 0, scale: 0.4, opacity: 0 }}
-                        animate={{ y: 40, scale: 1, opacity: 1 }}
-                        exit={{ y: 60, opacity: 0 }}
-                        transition={{ type: 'spring', stiffness: 500, damping: 16 }}
+                        initial={{ y: 0, scale: 0.5, opacity: 0 }}
+                        animate={{ y: 36, scale: 1, opacity: 1 }}
+                        exit={{ y: 48, opacity: 0, transition: { duration: 0.15 } }}
+                        transition={{ type: 'spring', stiffness: 700, damping: 18 }}
                       >
                         {b.text}
                       </motion.div>
@@ -556,10 +556,10 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                 <motion.div
                   key={banner.key}
                   className={`banner ${banner.tone ?? 'plain'}`}
-                  initial={{ scale: 2.4, opacity: 0, rotate: -8 }}
+                  initial={{ scale: 1.8, opacity: 0, rotate: -6 }}
                   animate={{ scale: 1, opacity: 1, rotate: -2 }}
-                  exit={{ scale: 0.8, opacity: 0, y: -20 }}
-                  transition={{ type: 'spring', stiffness: 520, damping: 17 }}
+                  exit={{ scale: 0.9, opacity: 0, y: -16, transition: { duration: 0.16 } }}
+                  transition={{ type: 'spring', stiffness: 640, damping: 17 }}
                 >
                   <div className="banner-big">{banner.big}</div>
                   {banner.small ? <div className="banner-small">{banner.small}</div> : null}
@@ -629,10 +629,10 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                   key={turnWho}
                   className={`turn-pill${myTurn ? ' mine' : ''}`}
                   style={{ '--seat': view.turn ? colorOf(view.turn) : undefined } as React.CSSProperties}
-                  initial={{ y: 14, scale: 0.7, opacity: 0 }}
-                  animate={{ y: 0, scale: 1, opacity: 1 }}
-                  exit={{ y: -10, scale: 0.9, opacity: 0 }}
-                  transition={{ type: 'spring', stiffness: 520, damping: 22 }}
+                  initial={{ y: 12, scale: 0.8, rotate: -3, opacity: 0 }}
+                  animate={{ y: 0, scale: 1, rotate: 0, opacity: 1 }}
+                  exit={{ y: -8, opacity: 0, transition: { duration: 0.12 } }}
+                  transition={{ type: 'spring', stiffness: 640, damping: 16 }}
                 >
                   {turnWho}
                 </motion.div>
@@ -943,14 +943,14 @@ function GameOver({
   const last = view.loser === view.you
   return (
     <motion.div className="modal-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <motion.div className="panel over" initial={{ y: 80, scale: 0.8, rotate: 3 }} animate={{ y: 0, scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 18, delay: 0.3 }}>
-        <motion.div className="over-title" initial={{ scale: 2.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 12, delay: 0.55 }}>
+      <motion.div className="panel over" initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 28, delay: 0.25 }}>
+        <motion.div className="over-title" initial={{ scale: 1.8, rotate: -4, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 600, damping: 14, delay: 0.45 }}>
           {won ? 'you win' : `${nameOf(view.winner, true)} wins`}
         </motion.div>
         <p className="muted">{won ? 'nobody could catch you, nice' : last ? 'most cards left, unlucky' : 'how everyone finished'}</p>
         <ul className="standings">
           {ranked.map((s, i) => (
-            <motion.li key={s.id} initial={{ x: -30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.7 + i * 0.08 }}>
+            <motion.li key={s.id} initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 600, damping: 30, delay: 0.6 + i * 0.06 }}>
               <span className="dot" style={{ background: colorOf(s.id) }} />
               <span className="seat-name">{s.id === view.you ? 'you' : s.name}</span>
               <span className="muted">{view.finished.includes(s.id) ? placeName(view.finished.indexOf(s.id) + 1) : s.id === view.loser ? `last, ${s.count} left` : `${s.count} left`}</span>
