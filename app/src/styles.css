@@ -1606,6 +1606,28 @@ html[data-vhs='on'] .back {
   color: var(--muted);
 }
 
+.credits {
+  position: absolute;
+  bottom: 10px;
+  margin: 0;
+  font-size: 17px;
+  color: var(--muted);
+}
+
+.credits a {
+  color: var(--text);
+  text-underline-offset: 3px;
+}
+
+.credits a:hover {
+  color: var(--gold);
+}
+
+.credits .sep {
+  margin: 0 8px;
+  opacity: 0.5;
+}
+
 /* turn cues */
 
 .turn-bar {
@@ -2151,7 +2173,12 @@ button,
   }
 
   .hint {
-    bottom: 18px;
+    bottom: 46px;
+  }
+
+  .credits {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    font-size: 15px;
   }
 }
 

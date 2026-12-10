@@ -147,6 +147,11 @@ function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSe
           </motion.p>
         ) : null}
       </AnimatePresence>
+      <p className="credits">
+        made by <a href="https://sidharthify.tech" target="_blank" rel="noopener">sidharthify</a>
+        <span className="sep">/</span>
+        <a href="https://github.com/sidharthify" target="_blank" rel="noopener">github</a>
+      </p>
     </div>
   )
 }
