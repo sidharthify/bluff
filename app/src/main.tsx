@@ -7,6 +7,7 @@ import { Background, kickBackground, setMood } from './Background'
 import { Effects } from './Effects'
 import { forgetTab, freshToken, SavedSeat, savedSeat, tabSeat, useRoom } from './net'
 import { startMusic, useAudio } from './audio'
+import { Admin } from './Admin'
 import { Lobby } from './Lobby'
 import { Table } from './Table'
 import { Button, Toasts } from './ui'
@@ -208,12 +209,18 @@ function Room({ code, seat, onLeave }: { code: string; seat: SavedSeat; onLeave:
   )
 }
 
+function isAdmin(): boolean {
+  return location.hash.toLowerCase() === '#admin'
+}
+
 function App() {
+  const [admin, setAdmin] = useState(isAdmin())
   const [code, setCode] = useState(readHash())
   const [seat, setSeat] = useState<SavedSeat | null>(() => (readHash() ? tabSeat(readHash()) : null))
   useEffect(() => {
     const on = () => {
       const c = readHash()
+      setAdmin(isAdmin())
       setCode(c)
       setSeat(c ? tabSeat(c) : null)
     }
@@ -238,6 +245,7 @@ function App() {
       forgetTab(code)
     }
     history.replaceState(null, '', location.pathname)
+    setAdmin(false)
     setCode('')
     setSeat(null)
   }
@@ -245,7 +253,9 @@ function App() {
     <>
       <Background />
       <Effects />
-      {code && seat ? (
+      {admin ? (
+        <Admin onLeave={leave} />
+      ) : code && seat ? (
         <Room key={`${code}-${seat.token}`} code={code} seat={seat} onLeave={leave} />
       ) : (
         <Home

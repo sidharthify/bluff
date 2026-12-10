@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ClientMsg, Notice, ServerMsg, View } from '../../shared/room'
 import type { GameEvent } from '../../shared/engine'
 
+export function httpBase(): string {
+  return serverBase().replace(/^ws/, 'http')
+}
+
 function serverBase(): string {
   const env = import.meta.env.VITE_SERVER as string | undefined
   if (env) {
