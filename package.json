@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "vite",
-    "dev:server": "cd worker && wrangler dev --port 8787",
+    "dev:server": "vite build && cd worker && wrangler dev --port 8787",
     "build": "vite build",
     "test": "vitest run --root . shared",
     "typecheck": "tsc -p . && tsc -p worker",
-    "deploy": "cd worker && wrangler deploy"
+    "deploy": "vite build && cd worker && wrangler deploy"
   },
   "type": "module",
   "dependencies": {

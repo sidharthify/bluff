@@ -8,7 +8,10 @@ function serverBase(): string {
     return env.replace(/\/$/, '')
   }
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-  return `${proto}://${location.hostname}:8787`
+  if (import.meta.env.DEV) {
+    return `${proto}://${location.hostname}:8787`
+  }
+  return `${proto}://${location.host}`
 }
 
 export interface SavedSeat {
