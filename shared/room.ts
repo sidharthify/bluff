@@ -66,6 +66,8 @@ export interface View {
   windowLeft: number
   discarded: number
   winner: string | null
+  finished: string[]
+  loser: string | null
   openerPending: boolean
   starter: string | null
   round: number
@@ -221,7 +223,7 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       if (!r.ok) {
         return { events: [], error: r.error }
       }
-      if (g.winner) {
+      if (g.loser) {
         room.phase = 'over'
         const w = room.seats.find((s) => s.id === g.winner)
         if (w) {
@@ -247,7 +249,7 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       if (!r.ok) {
         return { events: [], error: r.error }
       }
-      if (g.winner) {
+      if (g.loser) {
         room.phase = 'over'
         const w = room.seats.find((s) => s.id === g.winner)
         if (w) {
@@ -281,7 +283,7 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     you: id,
     seats: room.seats.map((s) => ({ id: s.id, name: s.name, connected: s.connected, wins: s.wins, count: counts.get(s.id) ?? 0 })),
     hand: me ? me.hand : [],
-    turn: g && !g.winner ? g.players[g.turn].id : null,
+    turn: g && !g.loser ? g.players[g.turn].id : null,
     rank: g ? g.rank : null,
     pile: g ? g.pile.map((p) => ({ by: p.by, count: p.cards.length, claim: p.claim, opener: p.opener })) : [],
     callOpen: g ? g.callOpen : false,
@@ -289,6 +291,8 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     windowLeft,
     discarded: g ? g.discarded : 0,
     winner: g ? g.winner : null,
+    finished: g ? g.finished : [],
+    loser: g ? g.loser : null,
     openerPending: g ? g.openerPending : false,
     starter: room.starter,
     round: room.round,

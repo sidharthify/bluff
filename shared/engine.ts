@@ -81,7 +81,8 @@ export type GameEvent =
   | { type: 'pass'; by: string }
   | { type: 'clear'; by: string; count: number; next: string }
   | { type: 'call'; caller: string; target: string; cards: Card[]; claim: Rank; bluff: boolean; loser: string; taken: number; next: string }
-  | { type: 'win'; by: string }
+  | { type: 'out'; by: string; place: number }
+  | { type: 'over'; loser: string }
   | { type: 'skip'; by: string }
 
 export interface Game {
@@ -94,6 +95,8 @@ export interface Game {
   passes: string[]
   discarded: number
   winner: string | null
+  finished: string[]
+  loser: string | null
   openerPending: boolean
 }
 
@@ -131,6 +134,8 @@ export function newGame(seats: { id: string; name: string }[], rand: () => numbe
     passes: [],
     discarded: 0,
     winner: null,
+    finished: [],
+    loser: null,
     openerPending: true,
   }
   return { game, events: [{ type: 'start', starter: players[starter].id }] }
@@ -141,11 +146,35 @@ function seatOf(game: Game, id: string): number {
 }
 
 function nextSeat(game: Game, seat: number): number {
-  return (seat + 1) % game.players.length
+  let s = seat
+  for (let i = 0; i < game.players.length; i++) {
+    s = (s + 1) % game.players.length
+    if (!game.finished.includes(game.players[s].id)) {
+      return s
+    }
+  }
+  return seat
 }
 
 function pileCards(game: Game): Card[] {
   return game.pile.flatMap((p) => p.cards)
+}
+
+function finish(game: Game, id: string, events: GameEvent[]): boolean {
+  game.finished.push(id)
+  if (!game.winner) {
+    game.winner = id
+  }
+  events.push({ type: 'out', by: id, place: game.finished.length })
+  const left = game.players.filter((p) => !game.finished.includes(p.id))
+  if (left.length > 1) {
+    return false
+  }
+  game.loser = left.length ? left[0].id : null
+  if (game.loser) {
+    events.push({ type: 'over', loser: game.loser })
+  }
+  return true
 }
 
 function settle(game: Game, events: GameEvent[]): boolean {
@@ -155,9 +184,7 @@ function settle(game: Game, events: GameEvent[]): boolean {
   game.callOpen = false
   const by = game.players[seatOf(game, game.lastPlay.by)]
   if (by.hand.length === 0) {
-    game.winner = by.id
-    events.push({ type: 'win', by: by.id })
-    return true
+    return finish(game, by.id, events)
   }
   return false
 }
@@ -171,7 +198,7 @@ function endRound(game: Game) {
 }
 
 export function play(game: Game, id: string, cards: Card[], claim: Rank, now: number): Result {
-  if (game.winner) {
+  if (game.loser) {
     return { ok: false, error: 'game is over' }
   }
   const seat = seatOf(game, id)
@@ -227,7 +254,7 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
 }
 
 export function pass(game: Game, id: string, now: number, force = false): Result {
-  if (game.winner) {
+  if (game.loser) {
     return { ok: false, error: 'game is over' }
   }
   const seat = seatOf(game, id)
@@ -255,13 +282,21 @@ export function pass(game: Game, id: string, now: number, force = false): Result
     if (settle(game, events)) {
       return { ok: true, events }
     }
+    if (game.finished.includes(game.players[nxt].id)) {
+      const count = pileCards(game).length
+      game.discarded += count
+      endRound(game)
+      game.turn = nextSeat(game, nxt)
+      events.push({ type: 'clear', by: game.players[nxt].id, count, next: game.players[game.turn].id })
+      return { ok: true, events }
+    }
   }
   game.turn = nxt
   return { ok: true, events }
 }
 
 export function callBluff(game: Game, id: string): Result {
-  if (game.winner) {
+  if (game.loser) {
     return { ok: false, error: 'game is over' }
   }
   const last = game.lastPlay
@@ -306,14 +341,13 @@ export function callBluff(game: Game, id: string): Result {
     next: game.players[next].id,
   })
   if (winnerPlayer.hand.length === 0) {
-    game.winner = winnerPlayer.id
-    events.push({ type: 'win', by: winnerPlayer.id })
+    finish(game, winnerPlayer.id, events)
   }
   return { ok: true, events }
 }
 
 export function skip(game: Game, now: number): Result {
-  if (game.winner) {
+  if (game.loser) {
     return { ok: false, error: 'game is over' }
   }
   const seat = game.turn

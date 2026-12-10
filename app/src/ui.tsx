@@ -177,7 +177,7 @@ export function Help() {
               <p>
                 If everyone passes, it comes back to whoever played last. They can put down more of the same rank, or pass too, and then the pile's gone for good and they start a new round with any rank.
               </p>
-              <p>First one out of cards wins. Your last play still has to survive a bluff call though, so don't get cocky.</p>
+              <p>First one out of cards wins. Your last play still has to survive a bluff call though, so don't get cocky. Everyone else keeps going for 2nd, 3rd and so on, until one person is left holding cards.</p>
               <h3>keys</h3>
               <p className="keys">
                 <kbd>space</kbd> play <kbd>p</kbd> pass <kbd>b</kbd> bluff <kbd>esc</kbd> unselect

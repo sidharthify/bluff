@@ -49,6 +49,19 @@ function countWords(n: number, r: Rank) {
   return `${n} ${rankName(r, n)}`
 }
 
+function placeName(n: number) {
+  if (n === 1) {
+    return '1st'
+  }
+  if (n === 2) {
+    return '2nd'
+  }
+  if (n === 3) {
+    return '3rd'
+  }
+  return `${n}th`
+}
+
 export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const { frames, tick, send, status } = room
   const cursor = useRef(frames.current.length)
@@ -161,6 +174,13 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           ? `${nameOf(call.caller, true)} caught ${nameOf(call.target)}, ${nameOf(call.target)} +${call.taken}`
           : `${nameOf(call.caller, true)} called wrong, +${call.taken}`,
       )
+      for (const e of f.events) {
+        if (e.type === 'out') {
+          sfx.win()
+          kickBackground(1.4)
+          pushLog(`${nameOf(e.by, true)} ${e.by === prev.you ? 'are' : 'is'} out, ${placeName(e.place)}`)
+        }
+      }
       await sleep(450)
     } else {
       for (const e of f.events) {
@@ -195,11 +215,17 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           exitTarget.current = gone && pile ? { x: gone.x - pile.x, y: gone.y - pile.y } : { x: -600, y: 0 }
           setEpoch((x) => x + 1)
           sfx.sweep()
-          showBanner({ big: 'pile cleared', small: e.next === f.view.you ? 'you lead' : `${nameOf(e.next)} leads`, tone: 'plain' })
+          if (!f.events.some((x) => x.type === 'out')) {
+            showBanner({ big: 'pile cleared', small: e.next === f.view.you ? 'you lead' : `${nameOf(e.next)} leads`, tone: 'plain' })
+          }
           pushLog(`everyone passed, pile cleared (${e.count})`)
-        } else if (e.type === 'win') {
+        } else if (e.type === 'out') {
           sfx.win()
           kickBackground(1.4)
+          showBanner({ big: e.by === f.view.you ? "you're out" : `${nameOf(e.by)} is out`, small: placeName(e.place), tone: 'gold' })
+          pushLog(`${nameOf(e.by, true)} ${e.by === f.view.you ? 'are' : 'is'} out, ${placeName(e.place)}`)
+        } else if (e.type === 'over') {
+          pushLog(`${nameOf(e.loser, true)} ${e.loser === f.view.you ? 'are' : 'is'} last`)
         }
       }
       setView(f.view)
@@ -345,8 +371,11 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     }
   } else if (view.phase === 'playing' && view.turn && view.turn !== view.you) {
     turnWho = stuck ? `${turnName} dropped off` : `${turnName}'s turn`
+    if (view.finished.includes(view.you)) {
+      turnHint = `you're out, ${placeName(view.finished.indexOf(view.you) + 1)}`
+    }
   }
-  const order = view.seats.map((x) => x.id)
+  const order = view.seats.map((x) => x.id).filter((x) => !view.finished.includes(x))
   const upNext = view.turn ? order[(order.indexOf(view.turn) + 1) % order.length] : null
 
   const claimWord = view.openerPending ? 'aces' : view.rank ? plural(view.rank) : 'anything'
@@ -435,6 +464,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             const off = n === 1 ? 0 : (i / (n - 1)) * 2 - 1
             const isTurn = view.turn === s.id
             const passed = view.passes.includes(s.id)
+            const place = view.finished.indexOf(s.id) + 1
             const next = upNext === s.id && !isTurn && view.phase === 'playing'
             return (
               <motion.div
@@ -464,6 +494,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                 {isTurn ? <div className="turn-arrow" /> : null}
                 <div className="seat-tags">
                   {!s.connected ? <span className="chip red">offline</span> : null}
+                  {place ? <span className="chip gold">{placeName(place)}</span> : null}
                   {next ? <span className="chip">up next</span> : null}
                   {passed && !isTurn ? <span className="chip">passed</span> : null}
                 </div>
@@ -875,20 +906,30 @@ function GameOver({
 }) {
   const isHost = view.host === view.you
   const won = view.winner === view.you
-  const ranked = useMemo(() => [...view.seats].sort((a, b) => a.count - b.count), [view.seats])
+  const ranked = useMemo(() => {
+    const placeOf = (id: string) => {
+      const i = view.finished.indexOf(id)
+      if (i >= 0) {
+        return i
+      }
+      return view.finished.length
+    }
+    return [...view.seats].sort((a, b) => placeOf(a.id) - placeOf(b.id) || a.count - b.count)
+  }, [view.seats, view.finished])
+  const last = view.loser === view.you
   return (
     <motion.div className="modal-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.div className="panel over" initial={{ y: 80, scale: 0.8, rotate: 3 }} animate={{ y: 0, scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 18, delay: 0.3 }}>
         <motion.div className="over-title" initial={{ scale: 2.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 12, delay: 0.55 }}>
           {won ? 'you win' : `${nameOf(view.winner, true)} wins`}
         </motion.div>
-        <p className="muted">{won ? 'nobody could catch you, nice' : 'cards left when it ended'}</p>
+        <p className="muted">{won ? 'nobody could catch you, nice' : last ? 'last one holding cards, unlucky' : 'how everyone finished'}</p>
         <ul className="standings">
           {ranked.map((s, i) => (
             <motion.li key={s.id} initial={{ x: -30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.7 + i * 0.08 }}>
               <span className="dot" style={{ background: colorOf(s.id) }} />
               <span className="seat-name">{s.id === view.you ? 'you' : s.name}</span>
-              <span className="muted">{s.count === 0 ? 'out' : `${s.count} left`}</span>
+              <span className="muted">{view.finished.includes(s.id) ? placeName(view.finished.indexOf(s.id) + 1) : s.id === view.loser ? `last, ${s.count} left` : `${s.count} left`}</span>
               {s.wins > 0 ? <span className="chip gold">{s.wins} {s.wins === 1 ? 'win' : 'wins'}</span> : null}
             </motion.li>
           ))}
