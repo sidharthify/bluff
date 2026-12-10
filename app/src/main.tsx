@@ -10,7 +10,7 @@ import { sfx, startMusic, useAudio } from './audio'
 import { Admin } from './Admin'
 import { Lobby } from './Lobby'
 import { Table } from './Table'
-import { Button, Toasts } from './ui'
+import { About, Button, Help, Toasts } from './ui'
 import { CardBack, CardFace } from './Card'
 import type { Card } from '../../shared/engine'
 
@@ -228,6 +228,10 @@ function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSe
           </>
         )}
       </motion.div>
+      <motion.div className="home-links" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
+        <Help />
+        <About />
+      </motion.div>
       <AnimatePresence>
         {blocked ? (
           <motion.p className="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ delay: 1.2 }}>
@@ -236,9 +240,19 @@ function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSe
         ) : null}
       </AnimatePresence>
       <p className="credits">
-        made by <a href="https://sidharthify.tech" target="_blank" rel="noopener">sidharthify</a>
+        <span>
+          made by <a href="https://sidharthify.tech" target="_blank" rel="noopener">sidharthify</a>
+        </span>
         <span className="sep">/</span>
         <a href="https://github.com/sidharthify" target="_blank" rel="noopener">github</a>
+        <span className="sep">/</span>
+        <span>
+          heavily inspired by <a href="https://www.playbalatro.com" target="_blank" rel="noopener">balatro</a>
+        </span>
+        <span className="sep">/</span>
+        <span>
+          music by LouisF, <a href="https://www.youtube.com/watch?v=eBZ-jlx3oeI" target="_blank" rel="noopener">mixed by Maxim Tsai</a>
+        </span>
       </p>
     </div>
   )

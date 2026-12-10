@@ -2368,7 +2368,7 @@ button,
   }
 
   .hint {
-    bottom: 46px;
+    bottom: 64px;
   }
 
   .credits {
@@ -2819,3 +2819,49 @@ button,
   box-shadow: 0 18px 0 rgba(0, 0, 0, 0.35);
 }
 
+.home-links {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.home-links .toggle {
+  width: auto;
+  margin: 0;
+  padding: 7px 16px;
+}
+
+.credits {
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  padding: 0 12px;
+  line-height: 1.5;
+}
+
+.credits > span {
+  white-space: nowrap;
+}
+
+.about h3 {
+  margin-top: 22px;
+}
+
+.about a,
+.modal a {
+  color: var(--gold);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.about a:hover,
+.modal a:hover {
+  color: var(--text);
+}
+
+.about .names {
+  color: var(--muted);
+}
