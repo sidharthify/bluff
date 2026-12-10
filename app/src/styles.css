@@ -68,6 +68,35 @@ input {
   outline-offset: 3px;
 }
 
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--panel-edge) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--panel-edge);
+  border: 3px solid var(--panel);
+  border-radius: var(--r-sm);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--panel-hi);
+}
+
+::selection {
+  background: var(--gold);
+  color: var(--ink);
+}
+
 .bg {
   position: fixed;
   inset: 0;
