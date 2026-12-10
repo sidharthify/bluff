@@ -1,0 +1,879 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion, useAnimate } from 'motion/react'
+import { Card, GameEvent, MAX_PLAY, OPENER, Rank, RANKS, rankLabel, rankName, rankOf } from '../../shared/engine'
+import type { View } from '../../shared/room'
+import { noticeText, type useRoom } from './net'
+import { getSettings } from './settings'
+import { CardBack, CardFace } from './Card'
+import { sfx } from './audio'
+import { kickBackground } from './Background'
+import { AudioControls, Button, Help, SEAT_COLORS, SettingsButton } from './ui'
+
+type Room = ReturnType<typeof useRoom>
+type CallEvent = Extract<GameEvent, { type: 'call' }>
+type Point = { x: number; y: number }
+
+interface Banner {
+  key: number
+  big: string
+  small?: string
+  tone?: 'gold' | 'red' | 'green' | 'plain'
+}
+
+interface Bubble {
+  key: number
+  id: string
+  text: string
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+function rand3(a: number, b: number, c: number): number {
+  const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453
+  return s - Math.floor(s)
+}
+
+function centerOf(el: Element | null | undefined): Point | null {
+  if (!el) {
+    return null
+  }
+  const r = el.getBoundingClientRect()
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+}
+
+function plural(r: Rank) {
+  return rankName(r, 2)
+}
+
+function countWords(n: number, r: Rank) {
+  return `${n} ${rankName(r, n)}`
+}
+
+export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
+  const { frames, tick, send, status } = room
+  const cursor = useRef(frames.current.length)
+  const busy = useRef(false)
+  const [view, setView] = useState<View>(() => frames.current[frames.current.length - 1].view)
+  const [reveal, setReveal] = useState<{ key: number; ev: CallEvent } | null>(null)
+  const [banner, setBanner] = useState<Banner | null>(null)
+  const [bubbles, setBubbles] = useState<Bubble[]>([])
+  const [log, setLog] = useState<{ key: number; text: string }[]>([])
+  const [epoch, setEpoch] = useState(0)
+  const [scope, animateEl] = useAnimate()
+  const shakeIt = useCallback(() => {
+    if (scope.current && getSettings().shake) {
+      animateEl(scope.current, { x: [0, -14, 12, -8, 6, -3, 0], rotate: [0, -0.6, 0.5, -0.3, 0] }, { duration: 0.5 })
+    }
+  }, [animateEl, scope])
+  const [windowEnd, setWindowEnd] = useState(0)
+  const [, rerender] = useState(0)
+  const [selected, setSelected] = useState<Card[]>([])
+  const [claim, setClaim] = useState<Rank | null>(null)
+  const exitTarget = useRef<Point>({ x: 0, y: -400 })
+  const pileRef = useRef<HTMLDivElement>(null)
+  const handRef = useRef<HTMLDivElement>(null)
+  const goneRef = useRef<HTMLDivElement>(null)
+  const seatRefs = useRef(new Map<string, HTMLDivElement>())
+  const keyN = useRef(0)
+  const viewRef = useRef(view)
+  viewRef.current = view
+
+  const nameOf = useCallback(
+    (id: string | null | undefined, cap = false) => {
+      const v = viewRef.current
+      if (id === v.you) {
+        return cap ? 'You' : 'you'
+      }
+      const s = v.seats.find((x) => x.id === id)
+      return s ? s.name : 'someone'
+    },
+    [],
+  )
+
+  const originOf = useCallback((id: string): Point => {
+    const pile = centerOf(pileRef.current)
+    let el: Element | null | undefined = seatRefs.current.get(id)
+    if (id === viewRef.current.you) {
+      el = handRef.current
+    }
+    const c = centerOf(el)
+    if (!pile || !c) {
+      return { x: 0, y: -300 }
+    }
+    return { x: c.x - pile.x, y: c.y - pile.y }
+  }, [])
+
+  const pushLog = (text: string) => {
+    keyN.current += 1
+    const key = keyN.current
+    setLog((l) => [{ key, text }, ...l].slice(0, 7))
+  }
+
+  const showBanner = (b: Omit<Banner, 'key'>) => {
+    keyN.current += 1
+    setBanner({ ...b, key: keyN.current })
+  }
+
+  const bubble = (id: string, text: string) => {
+    keyN.current += 1
+    const key = keyN.current
+    setBubbles((b) => [...b.filter((x) => x.id !== id), { key, id, text }])
+    setTimeout(() => setBubbles((b) => b.filter((x) => x.key !== key)), 1500)
+  }
+
+  useEffect(() => {
+    if (!banner) {
+      return
+    }
+    const t = setTimeout(() => setBanner((b) => (b && b.key === banner.key ? null : b)), 1700)
+    return () => clearTimeout(t)
+  }, [banner])
+
+  const apply = useCallback(async (f: (typeof frames.current)[number]) => {
+    const prev = viewRef.current
+    for (const n of f.notices) {
+      if ((n.type === 'joined' || n.type === 'back') && n.id === f.view.you) {
+        continue
+      }
+      pushLog(noticeText(n, f.view.you))
+    }
+    const call = f.events.find((e): e is CallEvent => e.type === 'call')
+    if (call) {
+      sfx.call()
+      kickBackground(1)
+      keyN.current += 1
+      setReveal({ key: keyN.current, ev: call })
+      await sleep(900 + call.cards.length * 420 + 1300)
+      exitTarget.current = originOf(call.loser)
+      setReveal(null)
+      setView(f.view)
+      setEpoch((e) => e + 1)
+      sfx.sweep()
+      const loser = nameOf(call.loser, true)
+      showBanner({
+        big: call.loser === prev.you ? `you +${call.taken}` : `${loser} +${call.taken}`,
+        small: call.next === prev.you ? 'you lead' : `${nameOf(call.next)} leads`,
+        tone: 'plain',
+      })
+      pushLog(
+        call.bluff
+          ? `${nameOf(call.caller, true)} caught ${nameOf(call.target)}, ${nameOf(call.target)} +${call.taken}`
+          : `${nameOf(call.caller, true)} called wrong, +${call.taken}`,
+      )
+      await sleep(450)
+    } else {
+      for (const e of f.events) {
+        if (e.type === 'start') {
+          setEpoch((x) => x + 1)
+          sfx.card(0)
+          sfx.card(1)
+          sfx.card(2)
+          showBanner({ big: 'ace of spades', small: e.starter === f.view.you ? 'you start' : `${nameOf(e.starter)} starts`, tone: 'gold' })
+          pushLog(`new game, ${nameOf(e.starter)} starts`)
+        } else if (e.type === 'play') {
+          for (let i = 0; i < e.count; i++) {
+            sfx.card(i)
+          }
+          if (e.fresh && !e.opener) {
+            showBanner({ big: plural(e.claim), small: e.by === f.view.you ? 'you picked' : `${nameOf(e.by)} picked`, tone: 'gold' })
+          }
+          pushLog(`${nameOf(e.by, true)}: ${countWords(e.count, e.claim)}`)
+        } else if (e.type === 'skip') {
+          sfx.pass()
+          bubble(e.by, 'skipped')
+          pushLog(`${nameOf(e.by, true)} got skipped`)
+        } else if (e.type === 'pass') {
+          if (!f.events.some((x) => x.type === 'skip')) {
+            sfx.pass()
+            bubble(e.by, 'pass')
+            pushLog(`${nameOf(e.by, true)} passed`)
+          }
+        } else if (e.type === 'clear') {
+          const gone = centerOf(goneRef.current)
+          const pile = centerOf(pileRef.current)
+          exitTarget.current = gone && pile ? { x: gone.x - pile.x, y: gone.y - pile.y } : { x: -600, y: 0 }
+          setEpoch((x) => x + 1)
+          sfx.sweep()
+          showBanner({ big: 'pile cleared', small: e.next === f.view.you ? 'you lead' : `${nameOf(e.next)} leads`, tone: 'plain' })
+          pushLog(`everyone passed, pile cleared (${e.count})`)
+        } else if (e.type === 'win') {
+          sfx.win()
+          kickBackground(1.4)
+        }
+      }
+      setView(f.view)
+    }
+    if (f.view.callOpen && f.view.windowLeft > 0) {
+      setWindowEnd(f.at + f.view.windowLeft)
+    }
+    if (f.view.turn === f.view.you && prev.turn !== f.view.you && f.view.phase === 'playing') {
+      setTimeout(() => sfx.turn(), 250)
+    }
+  }, [nameOf, originOf])
+
+  useEffect(() => {
+    const pump = async () => {
+      if (busy.current) {
+        return
+      }
+      busy.current = true
+      while (cursor.current < frames.current.length) {
+        const f = frames.current[cursor.current]
+        cursor.current += 1
+        await apply(f)
+      }
+      busy.current = false
+    }
+    pump()
+  }, [tick, frames, apply])
+
+  useEffect(() => {
+    const left = windowEnd - performance.now()
+    if (left <= 0) {
+      return
+    }
+    const t = setTimeout(() => rerender((n) => n + 1), left + 20)
+    return () => clearTimeout(t)
+  }, [windowEnd])
+
+  const myTurn = view.turn === view.you && view.phase === 'playing' && !reveal
+  const hand = view.hand
+  const fresh = view.rank === null && !view.openerPending
+  const lastPlay = view.pile.length ? view.pile[view.pile.length - 1] : null
+  const locked = performance.now() < windowEnd
+  const canCall = view.callOpen && lastPlay !== null && lastPlay.by !== view.you && view.phase === 'playing' && !reveal
+  const effectiveClaim: Rank | null = view.openerPending ? 'A' : view.rank ?? claim
+  const mustAS = myTurn && view.openerPending && hand.includes(OPENER)
+
+  useEffect(() => {
+    setSelected((s) => {
+      const kept = s.filter((c) => hand.includes(c))
+      if (mustAS && !kept.includes(OPENER)) {
+        return [OPENER, ...kept].slice(0, MAX_PLAY)
+      }
+      return kept
+    })
+  }, [hand, mustAS])
+
+  useEffect(() => {
+    setClaim(null)
+  }, [view.rank, view.turn])
+
+  const toggle = (c: Card) => {
+    if (mustAS && c === OPENER) {
+      return
+    }
+    setSelected((s) => {
+      if (s.includes(c)) {
+        sfx.deselect()
+        return s.filter((x) => x !== c)
+      }
+      if (s.length >= MAX_PLAY) {
+        return s
+      }
+      sfx.select()
+      return [...s, c]
+    })
+  }
+
+  const canPlay = myTurn && !locked && selected.length > 0 && effectiveClaim !== null
+  const canPass = myTurn && !locked && view.rank !== null
+  const doPlay = () => {
+    if (!canPlay || !effectiveClaim) {
+      return
+    }
+    send({ t: 'play', cards: selected, claim: effectiveClaim })
+    setSelected([])
+  }
+  const doPass = () => {
+    if (canPass) {
+      send({ t: 'pass' })
+    }
+  }
+  const doCall = () => {
+    if (canCall) {
+      send({ t: 'call' })
+    }
+  }
+
+  const keys = useRef({ doPlay, doPass, doCall })
+  keys.current = { doPlay, doPass, doCall }
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) {
+        return
+      }
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault()
+        keys.current.doPlay()
+      } else if (e.key === 'p' || e.key === 'P') {
+        keys.current.doPass()
+      } else if (e.key === 'b' || e.key === 'B') {
+        keys.current.doCall()
+      } else if (e.key === 'Escape') {
+        setSelected((s) => s.filter((c) => c === OPENER && viewRef.current.openerPending))
+      }
+    }
+    addEventListener('keydown', on)
+    return () => removeEventListener('keydown', on)
+  }, [])
+
+  const meIdx = view.seats.findIndex((s) => s.id === view.you)
+  const others = [...view.seats.slice(meIdx + 1), ...view.seats.slice(0, Math.max(0, meIdx))]
+  const colorOf = (id: string) => SEAT_COLORS[Math.max(0, view.seats.findIndex((s) => s.id === id)) % SEAT_COLORS.length]
+  const turnName = nameOf(view.turn)
+  const pileCount = view.pile.reduce((n, p) => n + p.count, 0)
+
+  const turnSeat = view.seats.find((x) => x.id === view.turn)
+  const stuck = view.phase === 'playing' && turnSeat !== undefined && !turnSeat.connected && turnSeat.id !== view.you
+  let turnWho = ''
+  let turnHint = ''
+  if (view.phase === 'playing' && myTurn) {
+    turnWho = 'your turn'
+    if (view.openerPending) {
+      turnHint = 'play the ace of spades'
+    } else if (fresh && selected.length === 0) {
+      turnHint = 'pick cards'
+    } else if (fresh && !claim) {
+      turnHint = 'now pick a rank'
+    } else if (fresh) {
+      turnHint = 'hit play'
+    } else if (view.rank) {
+      turnHint = `play ${plural(view.rank)} or pass`
+    }
+  } else if (view.phase === 'playing' && view.turn && view.turn !== view.you) {
+    turnWho = stuck ? `${turnName} dropped off` : `${turnName}'s turn`
+  }
+  const order = view.seats.map((x) => x.id)
+  const upNext = view.turn ? order[(order.indexOf(view.turn) + 1) % order.length] : null
+
+  const claimWord = view.openerPending ? 'aces' : view.rank ? plural(view.rank) : 'anything'
+
+  return (
+    <div className="table" ref={scope}>
+      <aside className="side panel">
+        <div className="side-block">
+          <div className="label">room</div>
+          <div className="room-code small">{view.code}</div>
+        </div>
+        <div className="side-block claim-block">
+          <div className="label">the claim</div>
+          <AnimatePresence mode="popLayout">
+            <motion.div
+              key={claimWord}
+              className={`claim${view.rank || view.openerPending ? '' : ' muted'}`}
+              initial={{ scale: 1.8, opacity: 0, rotate: -6 }}
+              animate={{ scale: 1, opacity: 1, rotate: 0 }}
+              exit={{ scale: 0.6, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 18 }}
+            >
+              {claimWord}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+        <div className="side-stats">
+          <div className="stat">
+            <div className="label">pile</div>
+            <Num n={pileCount} />
+          </div>
+          <div className="stat" ref={goneRef}>
+            <div className="label">gone</div>
+            <Num n={view.discarded} />
+          </div>
+        </div>
+        <div className="side-block log">
+          <div className="label">what happened</div>
+          <ul>
+            <AnimatePresence initial={false}>
+              {log.map((l, i) => (
+                <motion.li key={l.key} layout initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1 - i * 0.12, x: 0 }} exit={{ opacity: 0 }}>
+                  {l.text}
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ul>
+        </div>
+        <div className="side-foot">
+          <AudioControls />
+          <SettingsButton />
+          <Help />
+          <button className="toggle" onClick={onLeave}>
+            leave
+          </button>
+          {status !== 'open' ? <div className="muted">reconnecting<span className="dots" /></div> : null}
+        </div>
+      </aside>
+
+      <main className="felt">
+        <div className="seats">
+          {others.map((s, i) => {
+            const n = others.length
+            const off = n === 1 ? 0 : (i / (n - 1)) * 2 - 1
+            const isTurn = view.turn === s.id
+            const passed = view.passes.includes(s.id)
+            const next = upNext === s.id && !isTurn && view.phase === 'playing'
+            return (
+              <motion.div
+                key={s.id}
+                className={`seat${isTurn ? ' turn' : ''}${!s.connected ? ' offline' : ''}`}
+                style={{ '--seat': colorOf(s.id), y: Math.abs(off) * 26 } as React.CSSProperties}
+                ref={(el) => {
+                  if (el) {
+                    seatRefs.current.set(s.id, el)
+                  }
+                }}
+                animate={{ scale: isTurn ? 1.06 : 1 }}
+                transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+              >
+                <div className="seat-top">
+                  <span className="seat-name">{s.name}</span>
+                  {s.wins ? <span className="chip gold">{s.wins}</span> : null}
+                </div>
+                <div className="seat-cards">
+                  <div className="mini-stack">
+                    {Array.from({ length: Math.min(5, s.count) }).map((_, k) => (
+                      <div key={k} className="mini" style={{ transform: `translateX(${k * 5}px) rotate(${(k - 2) * 4}deg)` }} />
+                    ))}
+                  </div>
+                  <Num n={s.count} />
+                </div>
+                {isTurn ? <div className="turn-arrow" /> : null}
+                <div className="seat-tags">
+                  {!s.connected ? <span className="chip red">offline</span> : null}
+                  {next ? <span className="chip">up next</span> : null}
+                  {passed && !isTurn ? <span className="chip">passed</span> : null}
+                </div>
+                <AnimatePresence>
+                  {bubbles
+                    .filter((b) => b.id === s.id)
+                    .map((b) => (
+                      <motion.div
+                        key={b.key}
+                        className="bubble"
+                        initial={{ y: 0, scale: 0.4, opacity: 0 }}
+                        animate={{ y: 40, scale: 1, opacity: 1 }}
+                        exit={{ y: 60, opacity: 0 }}
+                        transition={{ type: 'spring', stiffness: 500, damping: 16 }}
+                      >
+                        {b.text}
+                      </motion.div>
+                    ))}
+                </AnimatePresence>
+              </motion.div>
+            )
+          })}
+        </div>
+
+        <div className="center">
+          <div className="pile" ref={pileRef}>
+            <div className="pile-ring" />
+            <AnimatePresence custom={exitTarget.current}>
+              {view.pile.flatMap((p, gi) =>
+                Array.from({ length: p.count }, (_, ci) => {
+                  const r1 = rand3(epoch, gi, ci)
+                  const r2 = rand3(gi, ci, epoch + 3)
+                  const r3 = rand3(ci, epoch + 7, gi)
+                  const x = (r1 - 0.5) * 70 + ci * 16 - (p.count - 1) * 8
+                  const y = (r2 - 0.5) * 40
+                  const rot = (r3 - 0.5) * 50 + ci * 5
+                  const from = originOf(p.by)
+                  const faceUp = p.opener && ci === 0
+                  const last = gi === view.pile.length - 1 && view.callOpen
+                  return (
+                    <motion.div
+                      key={`${epoch}-${gi}-${ci}`}
+                      className={`card pile-card${last ? ' fresh' : ''}`}
+                      custom={exitTarget.current}
+                      initial={{ x: from.x, y: from.y, rotate: rot + 160, scale: 0.85, opacity: 0 }}
+                      animate={{ x, y, rotate: rot, scale: 1, opacity: 1 }}
+                      exit={{ x: exitTarget.current.x, y: exitTarget.current.y, rotate: rot - 90, scale: 0.35, opacity: 0, transition: { duration: 0.45, delay: (gi * 3 + ci) * 0.012, ease: [0.5, 0, 0.75, 0] } }}
+                      transition={{ type: 'spring', stiffness: 260, damping: 22, delay: ci * 0.07 }}
+                      style={{ zIndex: gi * 4 + ci }}
+                    >
+                      {faceUp ? <CardFace card={OPENER} /> : <CardBack />}
+                    </motion.div>
+                  )
+                }),
+              )}
+            </AnimatePresence>
+            <AnimatePresence>
+              {banner ? (
+                <motion.div
+                  key={banner.key}
+                  className={`banner ${banner.tone ?? 'plain'}`}
+                  initial={{ scale: 2.4, opacity: 0, rotate: -8 }}
+                  animate={{ scale: 1, opacity: 1, rotate: -2 }}
+                  exit={{ scale: 0.8, opacity: 0, y: -20 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 17 }}
+                >
+                  <div className="banner-big">{banner.big}</div>
+                  {banner.small ? <div className="banner-small">{banner.small}</div> : null}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </div>
+          <div className={`claim-box${canCall ? ' callable' : ''}`}>
+            {lastPlay ? (
+              <>
+                <div className="claim-who">
+                  <span style={{ color: lastPlay.by === view.you ? undefined : colorOf(lastPlay.by) }}>{nameOf(lastPlay.by, true)}</span>
+                  {' played'}
+                </div>
+                <motion.div
+                  key={`${epoch}-${view.pile.length}`}
+                  className="claim-what"
+                  initial={{ scale: 1.7, rotate: -5, opacity: 0 }}
+                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 15 }}
+                >
+                  {countWords(lastPlay.count, lastPlay.claim)}
+                </motion.div>
+              </>
+            ) : view.phase === 'playing' ? (
+              <div className="claim-who muted">empty table</div>
+            ) : null}
+            <AnimatePresence>
+              {canCall && lastPlay ? (
+                <motion.div
+                  key="call"
+                  className="call-wrap"
+                  initial={{ height: 0, opacity: 0, scale: 0.6 }}
+                  animate={{ height: 'auto', opacity: 1, scale: 1 }}
+                  exit={{ height: 0, opacity: 0, scale: 0.6 }}
+                  transition={{ type: 'spring', stiffness: 500, damping: 26 }}
+                >
+                  <Button color="red" big onClick={doCall} hint="B" className="call-btn">
+                    call bluff
+                  </Button>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </div>
+        </div>
+
+        <div className="dock">
+          <div className="turn-bar">
+            <AnimatePresence mode="popLayout">
+              {turnWho ? (
+                <motion.div
+                  key={turnWho}
+                  className={`turn-pill${myTurn ? ' mine' : ''}`}
+                  style={{ '--seat': view.turn ? colorOf(view.turn) : undefined } as React.CSSProperties}
+                  initial={{ y: 14, scale: 0.7, opacity: 0 }}
+                  animate={{ y: 0, scale: 1, opacity: 1 }}
+                  exit={{ y: -10, scale: 0.9, opacity: 0 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 22 }}
+                >
+                  {turnWho}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+            <AnimatePresence mode="wait">
+              {turnHint ? (
+                <motion.span key={turnHint} className="turn-hint" initial={{ x: -8, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 8, opacity: 0 }} transition={{ duration: 0.16 }}>
+                  {turnHint}
+                </motion.span>
+              ) : null}
+            </AnimatePresence>
+          </div>
+          <AnimatePresence>
+            {myTurn && fresh ? (
+              <motion.div className="ranks" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}>
+                {RANKS.map((r, i) => (
+                  <motion.button
+                    key={r}
+                    className={`rank${claim === r ? ' on' : ''}`}
+                    onClick={() => {
+                      setClaim(r)
+                      sfx.select()
+                    }}
+                    initial={{ y: 20, opacity: 0 }}
+                    animate={{ y: claim === r ? -6 : 0, opacity: 1 }}
+                    transition={{ delay: claim ? 0 : i * 0.02, type: 'spring', stiffness: 600, damping: 20 }}
+                    whileHover={{ y: -4 }}
+                  >
+                    {rankLabel(r)}
+                  </motion.button>
+                ))}
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+          <div className="actions">
+            {myTurn ? (
+              <>
+                <Button color="blue" big disabled={!canPlay} onClick={doPlay} hint="space" className={locked ? 'locked' : ''}>
+                  {selected.length === 0
+                    ? 'play'
+                    : !effectiveClaim
+                      ? `play ${selected.length}`
+                      : `play ${countWords(selected.length, effectiveClaim)}`}
+                </Button>
+                {view.rank !== null ? (
+                  <Button color="gray" big disabled={!canPass} onClick={doPass} hint="P" className={locked ? 'locked' : ''}>
+                    pass
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
+            {stuck && view.host === view.you && !reveal ? (
+              <Button color="orange" big onClick={() => send({ t: 'skip' })}>
+                skip {turnName}
+              </Button>
+            ) : null}
+          </div>
+
+          <Hand cards={hand} selected={selected} toggle={toggle} handRef={handRef} active={myTurn} lockedCard={mustAS ? OPENER : null} match={myTurn ? effectiveClaim : null} />
+          <div className="me-plate" style={{ '--seat': colorOf(view.you) } as React.CSSProperties}>
+            <span className="seat-name">{nameOf(view.you, true)}</span>
+            <Num n={hand.length} />
+            <span className="muted">cards</span>
+          </div>
+        </div>
+      </main>
+
+      <AnimatePresence>{reveal ? <Reveal key={reveal.key} ev={reveal.ev} nameOf={nameOf} onStamp={(bluff) => {
+        if (bluff) {
+          shakeIt()
+        }
+      }} /> : null}</AnimatePresence>
+
+      <AnimatePresence>
+        {view.phase === 'over' && !reveal ? <GameOver view={view} send={send} nameOf={nameOf} colorOf={colorOf} /> : null}
+      </AnimatePresence>
+
+    </div>
+  )
+}
+
+function Num({ n }: { n: number }) {
+  return (
+    <span className="num">
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span key={n} initial={{ y: -14, opacity: 0, scale: 1.4 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 14, opacity: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 22 }}>
+          {n}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  )
+}
+
+function Hand({
+  cards,
+  selected,
+  toggle,
+  handRef,
+  active,
+  lockedCard,
+  match,
+}: {
+  cards: Card[]
+  selected: Card[]
+  toggle: (c: Card) => void
+  handRef: React.RefObject<HTMLDivElement | null>
+  active: boolean
+  lockedCard: Card | null
+  match: Rank | null
+}) {
+  const [box, setBox] = useState({ width: 900, cw: 92, ch: 128 })
+  useEffect(() => {
+    const el = handRef.current
+    if (!el) {
+      return
+    }
+    const measure = () => {
+      const css = getComputedStyle(el)
+      setBox({ width: el.clientWidth, cw: parseFloat(css.getPropertyValue('--cw')) || 92, ch: parseFloat(css.getPropertyValue('--ch')) || 128 })
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [handRef])
+  const n = cards.length
+  const { width, cw, ch } = box
+  const maxRot = Math.min(9, n * 1.1)
+  const overhang = ch * 1.2 * Math.sin((maxRot * Math.PI) / 180)
+  const spacing = n > 1 ? Math.max(8, Math.min(cw * 0.8, (width - cw - overhang * 2 - 10) / (n - 1))) : 0
+  const tight = spacing < cw * 0.5
+  return (
+    <div className={`hand${active ? ' active' : ''}${tight ? ' tight' : ''}`} ref={handRef}>
+      <AnimatePresence>
+        {cards.map((c, i) => {
+          const off = i - (n - 1) / 2
+          const sel = selected.includes(c)
+          const x = off * spacing
+          const norm = n > 1 ? off / ((n - 1) / 2) : 0
+          const y = norm * norm * 18 - (sel ? 30 : 0)
+          const rot = norm * maxRot
+          return (
+            <motion.div
+              key={c}
+              className={`card hand-card${sel ? ' selected' : ''}${lockedCard === c ? ' pinned' : ''}${match && rankOf(c) === match ? ' match' : ''}`}
+              initial={{ x, y: 220, rotate: rot + 30, opacity: 0 }}
+              animate={{ x, y, rotate: rot, opacity: 1 }}
+              exit={{ y: -320, opacity: 0, scale: 0.7, rotate: rot * 3, transition: { duration: 0.32, ease: [0.4, 0, 1, 1] } }}
+              transition={{ type: 'spring', stiffness: 380, damping: 26 }}
+              style={{ zIndex: i }}
+              onClick={() => toggle(c)}
+              onMouseMove={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                const px = (e.clientX - r.left) / r.width - 0.5
+                const py = (e.clientY - r.top) / r.height - 0.5
+                e.currentTarget.style.setProperty('--tx', `${(-py * 18).toFixed(2)}deg`)
+                e.currentTarget.style.setProperty('--ty', `${(px * 22).toFixed(2)}deg`)
+                e.currentTarget.style.setProperty('--gx', `${((px + 0.5) * 100).toFixed(1)}%`)
+                e.currentTarget.style.setProperty('--gy', `${((py + 0.5) * 100).toFixed(1)}%`)
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.setProperty('--tx', '0deg')
+                e.currentTarget.style.setProperty('--ty', '0deg')
+              }}
+            >
+              <div className="tilt" style={{ animationDelay: `${(i * -0.37).toFixed(2)}s` }}>
+                <CardFace card={c} />
+                <div className="shine" />
+              </div>
+            </motion.div>
+          )
+        })}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+function Reveal({ ev, nameOf, onStamp }: { ev: CallEvent; nameOf: (id: string, cap?: boolean) => string; onStamp: (bluff: boolean) => void }) {
+  const first = 900
+  const step = 420
+  const stampAt = first + ev.cards.length * step + 250
+  const [stamped, setStamped] = useState(false)
+  useEffect(() => {
+    const ts = ev.cards.map((_, i) => setTimeout(() => sfx.flip(), first + i * step))
+    ts.push(
+      setTimeout(() => {
+        setStamped(true)
+        if (ev.bluff) {
+          sfx.caught()
+        } else {
+          sfx.legit()
+        }
+        kickBackground(ev.bluff ? 1.6 : 0.8)
+        onStamp(ev.bluff)
+      }, stampAt),
+    )
+    return () => ts.forEach(clearTimeout)
+  }, [])
+  const caller = nameOf(ev.caller, true)
+  return (
+    <motion.div className="reveal" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }}>
+      <motion.div className="reveal-title" initial={{ y: -30, scale: 1.6, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 16 }}>
+        {caller} called bluff
+      </motion.div>
+      <div className="reveal-claim">
+        {nameOf(ev.target, true)} said {countWords(ev.cards.length, ev.claim)}
+      </div>
+      <div className="reveal-cards">
+        {ev.cards.map((c, i) => {
+          const ok = rankOf(c) === ev.claim
+          return (
+            <motion.div
+              key={c}
+              className="flip"
+              initial={{ y: 80, opacity: 0, rotate: (i - 1) * 4 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.1 + i * 0.06, type: 'spring', stiffness: 400, damping: 22 }}
+            >
+              <motion.div
+                className="flip-inner"
+                initial={{ rotateY: 180 }}
+                animate={{ rotateY: 0, scale: [1, 1.15, 1] }}
+                transition={{ delay: (first + i * step) / 1000, duration: 0.42, ease: 'easeOut' }}
+              >
+                <div className="card flip-front">
+                  <CardFace card={c} />
+                  <motion.div
+                    className={`mark ${ok ? 'ok' : 'bad'}`}
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ delay: (first + i * step + 260) / 1000, type: 'spring', stiffness: 700, damping: 14 }}
+                  />
+                </div>
+                <div className="card flip-back">
+                  <CardBack />
+                </div>
+              </motion.div>
+            </motion.div>
+          )
+        })}
+      </div>
+      <div className="stamp-slot">
+        <AnimatePresence>
+          {stamped ? (
+            <motion.div
+              className={`stamp ${ev.bluff ? 'red' : 'green'}`}
+              initial={{ scale: 3.2, opacity: 0, rotate: -18 }}
+              animate={{ scale: 1, opacity: 1, rotate: -6 }}
+              transition={{ type: 'spring', stiffness: 700, damping: 14 }}
+            >
+              {ev.bluff ? 'caught' : 'legit'}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+        <AnimatePresence>
+          {stamped ? (
+            <motion.div className="reveal-sub" initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }}>
+              {nameOf(ev.loser, true)} {nameOf(ev.loser) === 'you' ? 'take' : 'takes'} {ev.taken}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
+    </motion.div>
+  )
+}
+
+function GameOver({
+  view,
+  send,
+  nameOf,
+  colorOf,
+}: {
+  view: View
+  send: Room['send']
+  nameOf: (id: string | null, cap?: boolean) => string
+  colorOf: (id: string) => string
+}) {
+  const isHost = view.host === view.you
+  const won = view.winner === view.you
+  const ranked = useMemo(() => [...view.seats].sort((a, b) => a.count - b.count), [view.seats])
+  return (
+    <motion.div className="modal-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <motion.div className="panel over" initial={{ y: 80, scale: 0.8, rotate: 3 }} animate={{ y: 0, scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 18, delay: 0.3 }}>
+        <motion.div className="over-title" initial={{ scale: 2.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 12, delay: 0.55 }}>
+          {won ? 'you win' : `${nameOf(view.winner, true)} wins`}
+        </motion.div>
+        <p className="muted">{won ? 'nobody could catch you, nice' : 'cards left when it ended'}</p>
+        <ul className="standings">
+          {ranked.map((s, i) => (
+            <motion.li key={s.id} initial={{ x: -30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.7 + i * 0.08 }}>
+              <span className="dot" style={{ background: colorOf(s.id) }} />
+              <span className="seat-name">{s.id === view.you ? 'you' : s.name}</span>
+              <span className="muted">{s.count === 0 ? 'out' : `${s.count} left`}</span>
+              {s.wins > 0 ? <span className="chip gold">{s.wins} {s.wins === 1 ? 'win' : 'wins'}</span> : null}
+            </motion.li>
+          ))}
+        </ul>
+        {isHost ? (
+          <div className="over-actions">
+            <Button color="blue" big onClick={() => send({ t: 'start' })}>
+              deal again
+            </Button>
+            <Button color="gray" onClick={() => send({ t: 'lobby' })}>
+              back to lobby
+            </Button>
+          </div>
+        ) : (
+          <div className="waiting">waiting for the host<span className="dots" /></div>
+        )}
+      </motion.div>
+    </motion.div>
+  )
+}

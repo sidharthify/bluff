@@ -1,0 +1,89 @@
+import { useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import type { ClientMsg, View } from '../../shared/room'
+import { MAX_PLAYERS } from '../../shared/engine'
+import type { Status } from './net'
+import { AudioControls, Button, Help, SEAT_COLORS, SettingsButton } from './ui'
+
+export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: ClientMsg) => void; status: Status; onLeave: () => void }) {
+  const [copied, setCopied] = useState(false)
+  const isHost = view.host === view.you
+  const here = view.seats.filter((s) => s.connected).length
+  const host = view.seats.find((s) => s.id === view.host)
+  const link = `${location.origin}${location.pathname}#${view.code}`
+  const copy = () => {
+    navigator.clipboard.writeText(link)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1400)
+  }
+  return (
+    <div className="lobby">
+      <div className="panel lobby-panel">
+        <div className="lobby-head">
+          <div>
+            <div className="label">room</div>
+            <div className="room-code">
+              {view.code.split('').map((c, i) => (
+                <motion.span key={i} initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: i * 0.06, type: 'spring', stiffness: 500, damping: 15 }}>
+                  {c}
+                </motion.span>
+              ))}
+            </div>
+          </div>
+          <Button color={copied ? 'green' : 'orange'} onClick={copy}>
+            {copied ? 'copied' : 'copy link'}
+          </Button>
+        </div>
+        <p className="muted">send the link to whoever's playing, they'll show up here</p>
+        <div className="label">
+          players {here}/{MAX_PLAYERS}
+        </div>
+        <ul className="seat-list">
+          <AnimatePresence initial={false}>
+            {view.seats.map((s, i) => (
+              <motion.li
+                key={s.id}
+                className={s.connected ? '' : 'gone'}
+                layout
+                initial={{ x: -40, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                exit={{ x: 40, opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              >
+                <span className="dot" style={{ background: SEAT_COLORS[i % SEAT_COLORS.length] }} />
+                <span className="seat-name">{s.name}</span>
+                {s.id === view.you ? <span className="chip">you</span> : null}
+                {s.id === view.host ? <span className="chip gold">host</span> : null}
+                {!s.connected ? <span className="chip red">left</span> : null}
+                {s.wins > 0 ? <span className="chip">{s.wins} {s.wins === 1 ? 'win' : 'wins'}</span> : null}
+                {isHost && s.id !== view.you ? (
+                  <button className="kick" onClick={() => send({ t: 'kick', id: s.id })}>
+                    kick
+                  </button>
+                ) : null}
+              </motion.li>
+            ))}
+          </AnimatePresence>
+        </ul>
+        <div className="lobby-actions">
+          {isHost ? (
+            <Button color="blue" big disabled={here < 2} onClick={() => send({ t: 'start' })}>
+              {here < 2 ? 'need one more person' : 'deal'}
+            </Button>
+          ) : (
+            <div className="waiting">waiting for {host ? host.name : 'the host'} to deal<span className="dots" /></div>
+          )}
+        </div>
+        {status !== 'open' ? <div className="muted">reconnecting<span className="dots" /></div> : null}
+      </div>
+      <div className="lobby-side">
+        <AudioControls />
+        <SettingsButton />
+        <Help />
+        <button className="toggle" onClick={onLeave}>
+          leave
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,264 @@
+import { StrictMode, useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { AnimatePresence, motion } from 'motion/react'
+import '@fontsource/jersey-10/400.css'
+import './styles.css'
+import { Background, kickBackground, setMood } from './Background'
+import { Effects } from './Effects'
+import { forgetTab, freshToken, SavedSeat, savedSeat, tabSeat, useRoom } from './net'
+import { startMusic, useAudio } from './audio'
+import { Lobby } from './Lobby'
+import { Table } from './Table'
+import { Button, Toasts } from './ui'
+
+const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
+
+function newCode(): string {
+  let c = ''
+  for (let i = 0; i < 4; i++) {
+    c += ALPHA[Math.floor(Math.random() * ALPHA.length)]
+  }
+  return c
+}
+
+function readHash(): string {
+  const h = location.hash.replace('#', '').toUpperCase()
+  if (/^[A-Z]{4}$/.test(h)) {
+    return h
+  }
+  return ''
+}
+
+function Title() {
+  return (
+    <h1 className="title">
+      {'bluff'.split('').map((ch, i) => (
+        <motion.span
+          key={i}
+          initial={{ y: -60, opacity: 0, rotate: -20 }}
+          animate={{ y: 0, opacity: 1, rotate: 0 }}
+          transition={{ type: 'spring', stiffness: 400, damping: 14, delay: 0.08 * i }}
+        >
+          <span className="wobble" style={{ animationDelay: `${i * -0.35}s` }}>{ch}</span>
+        </motion.span>
+      ))}
+    </h1>
+  )
+}
+
+function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSeat) => void }) {
+  const saved = code ? savedSeat(code) : null
+  const { blocked } = useAudio()
+  useEffect(() => {
+    setMood('menu')
+    kickBackground(1.8)
+  }, [])
+  const [fresh, setFresh] = useState(!saved)
+  const [name, setName] = useState(localStorage.getItem('bluff.name') || '')
+  const [join, setJoin] = useState(code)
+  const ok = name.trim().length > 0
+  const go = (c: string) => {
+    if (!ok) {
+      return
+    }
+    startMusic()
+    localStorage.setItem('bluff.name', name.trim())
+    onGo(c, { token: freshToken(), name: name.trim(), at: Date.now() })
+  }
+  const rejoin = () => {
+    if (saved) {
+      startMusic()
+      onGo(code, saved)
+    }
+  }
+  return (
+    <div className="home">
+      <Title />
+      <p className="tag">lie to your friends, it's fine</p>
+      <motion.div className="panel home-panel" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.4, type: 'spring', stiffness: 260, damping: 22 }}>
+        {saved && !fresh ? (
+          <>
+            <p className="muted center-text">you were in room {code} before</p>
+            <Button color="blue" big onClick={rejoin}>
+              rejoin as {saved.name}
+            </Button>
+            <button className="link" onClick={() => setFresh(true)}>
+              join as someone new instead
+            </button>
+          </>
+        ) : (
+          <>
+            <label className="field">
+              <span>name</span>
+              <input
+                autoFocus
+                maxLength={16}
+                value={name}
+                placeholder="what do they call you"
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    go(code || (join.length === 4 ? join : newCode()))
+                  }
+                }}
+              />
+            </label>
+            {code ? (
+              <Button color="blue" big disabled={!ok} onClick={() => go(code)}>
+                join {code}
+              </Button>
+            ) : (
+              <>
+                <Button color="blue" big disabled={!ok} onClick={() => go(newCode())}>
+                  make a room
+                </Button>
+                <div className="or">or join one</div>
+                <div className="join-row">
+                  <input
+                    className="code-input"
+                    maxLength={4}
+                    value={join}
+                    placeholder="CODE"
+                    onChange={(e) => setJoin(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && join.length === 4) {
+                        go(join)
+                      }
+                    }}
+                  />
+                  <Button color="orange" disabled={!ok || join.length !== 4} onClick={() => go(join)}>
+                    join
+                  </Button>
+                </div>
+              </>
+            )}
+            {saved ? (
+              <button className="link" onClick={() => setFresh(false)}>
+                actually, rejoin as {saved.name}
+              </button>
+            ) : null}
+          </>
+        )}
+      </motion.div>
+      <AnimatePresence>
+        {blocked ? (
+          <motion.p className="hint" initial={{ opacity: 0 }} animate={{ opacity: [0.4, 1, 0.4] }} exit={{ opacity: 0 }} transition={{ duration: 2.4, repeat: Infinity }}>
+            click anywhere for music
+          </motion.p>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+function Room({ code, seat, onLeave }: { code: string; seat: SavedSeat; onLeave: () => void }) {
+  const room = useRoom(code, seat)
+  const latest = room.frames.current.length ? room.frames.current[room.frames.current.length - 1].view : null
+  const inGame = latest !== null && latest.phase !== 'lobby'
+  useEffect(() => {
+    setMood(inGame ? 'table' : 'lobby')
+    if (inGame) {
+      kickBackground(1.2)
+    }
+  }, [inGame])
+  let body
+  if (room.denied) {
+    body = (
+      <div className="home" key="denied">
+        <Title />
+        <div className="panel home-panel">
+          <p className="denied">{room.denied}</p>
+          <Button color="blue" onClick={onLeave}>
+            back
+          </Button>
+        </div>
+      </div>
+    )
+  } else if (!latest) {
+    body = (
+      <div className="home" key="loading">
+        <div className="loading">
+          connecting<span className="dots" />
+        </div>
+      </div>
+    )
+  } else if (inGame) {
+    body = (
+      <motion.div key="table" className="screen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <Table room={room} onLeave={onLeave} />
+      </motion.div>
+    )
+  } else {
+    body = (
+      <motion.div key="lobby" className="screen" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+        <Lobby view={latest} send={room.send} status={room.status} onLeave={onLeave} />
+      </motion.div>
+    )
+  }
+  return (
+    <>
+      <AnimatePresence mode="wait">{body}</AnimatePresence>
+      <Toasts items={room.toasts} />
+    </>
+  )
+}
+
+function App() {
+  const [code, setCode] = useState(readHash())
+  const [seat, setSeat] = useState<SavedSeat | null>(() => (readHash() ? tabSeat(readHash()) : null))
+  useEffect(() => {
+    const on = () => {
+      const c = readHash()
+      setCode(c)
+      setSeat(c ? tabSeat(c) : null)
+    }
+    addEventListener('hashchange', on)
+    return () => removeEventListener('hashchange', on)
+  }, [])
+  useEffect(() => {
+    const kick = () => {
+      startMusic()
+      removeEventListener('pointerdown', kick)
+      removeEventListener('keydown', kick)
+    }
+    addEventListener('pointerdown', kick)
+    addEventListener('keydown', kick)
+    return () => {
+      removeEventListener('pointerdown', kick)
+      removeEventListener('keydown', kick)
+    }
+  }, [])
+  const leave = () => {
+    if (code) {
+      forgetTab(code)
+    }
+    history.replaceState(null, '', location.pathname)
+    setCode('')
+    setSeat(null)
+  }
+  return (
+    <>
+      <Background />
+      <Effects />
+      {code && seat ? (
+        <Room key={`${code}-${seat.token}`} code={code} seat={seat} onLeave={leave} />
+      ) : (
+        <Home
+          key={code}
+          code={code}
+          onGo={(c, s) => {
+            history.replaceState(null, '', `#${c}`)
+            setCode(c)
+            setSeat(s)
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)

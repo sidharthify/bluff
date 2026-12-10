@@ -1,0 +1,215 @@
+import { ReactNode, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { setSfx, setVolume, useAudio, startMusic } from './audio'
+import { setSetting, Settings, useSettings } from './settings'
+import type { Toast } from './net'
+
+export const SEAT_COLORS = ['#f2b33d', '#4fb3ff', '#ff6b8b', '#7ee07a', '#c48bff', '#ff9f43']
+
+export function Button({
+  children,
+  color = 'blue',
+  big,
+  disabled,
+  onClick,
+  hint,
+  className,
+}: {
+  children: ReactNode
+  color?: 'blue' | 'red' | 'orange' | 'gray' | 'green'
+  big?: boolean
+  disabled?: boolean
+  onClick?: () => void
+  hint?: string
+  className?: string
+}) {
+  return (
+    <motion.button
+      className={`btn ${color}${big ? ' big' : ''}${className ? ' ' + className : ''}`}
+      disabled={disabled}
+      onClick={onClick}
+      whileHover={disabled ? undefined : { scale: 1.04, rotate: -1 }}
+      whileTap={disabled ? undefined : { scale: 0.94, y: 3 }}
+      transition={{ type: 'spring', stiffness: 600, damping: 18 }}
+    >
+      <span>{children}</span>
+      {hint ? <kbd>{hint}</kbd> : null}
+    </motion.button>
+  )
+}
+
+export function AudioControls() {
+  const { volume } = useAudio()
+  return (
+    <div className="audio">
+      <div className="audio-row">
+        <span className="label">music</span>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.01}
+          value={volume}
+          onChange={(e) => {
+            setVolume(Number(e.target.value))
+            startMusic()
+          }}
+          style={{ '--fill': `${volume * 100}%` } as React.CSSProperties}
+        />
+      </div>
+    </div>
+  )
+}
+
+function Switch({ on, onClick, label, hint }: { on: boolean; onClick: () => void; label: string; hint?: string }) {
+  return (
+    <button className={`switch${on ? ' on' : ''}`} onClick={onClick}>
+      <span className="switch-text">
+        <span>{label}</span>
+        {hint ? <span className="muted switch-hint">{hint}</span> : null}
+      </span>
+      <span className="knob">
+        <span />
+      </span>
+    </button>
+  )
+}
+
+function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="segmented">
+      {options.map((o) => (
+        <button key={o.v} className={o.v === value ? 'on' : ''} onClick={() => onChange(o.v)}>
+          {value === o.v ? <motion.span layoutId="seg" className="seg-bg" transition={{ type: 'spring', stiffness: 600, damping: 35 }} /> : null}
+          <span className="seg-label">{o.label}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function SettingsButton() {
+  const [open, setOpen] = useState(false)
+  const s = useSettings()
+  const { sfxOn } = useAudio()
+  const flip = (k: keyof Omit<Settings, 'background'>) => setSetting(k, !s[k])
+  return (
+    <>
+      <button className="toggle" onClick={() => setOpen(true)}>
+        settings
+      </button>
+      <AnimatePresence>
+        {open ? (
+          <motion.div className="modal-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)}>
+            <motion.div
+              className="panel modal settings"
+              initial={{ y: 60, scale: 0.9, rotate: 2 }}
+              animate={{ y: 0, scale: 1, rotate: 0 }}
+              exit={{ y: 60, scale: 0.9, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2>settings</h2>
+              <h3>sound</h3>
+              <AudioControls />
+              <Switch on={sfxOn} onClick={() => setSfx(!sfxOn)} label="sound effects" />
+              <h3>graphics</h3>
+              <div className="setting-row">
+                <span>background</span>
+                <Segmented
+                  value={s.background}
+                  onChange={(v) => setSetting('background', v)}
+                  options={[
+                    { v: 'moving', label: 'moving' },
+                    { v: 'still', label: 'still' },
+                    { v: 'off', label: 'off' },
+                  ]}
+                />
+              </div>
+              <Switch on={s.crt} onClick={() => flip('crt')} label="crt" hint="scanlines and dark corners" />
+              <Switch on={s.vhs} onClick={() => flip('vhs')} label="vhs" hint="color bleed, static, tracking lines" />
+              <Switch on={s.shake} onClick={() => flip('shake')} label="screen shake" hint="when a bluff gets caught" />
+              <Switch on={s.wobble} onClick={() => flip('wobble')} label="card wobble" hint="cards bob and tilt in your hand" />
+              <div className="modal-foot">
+                <Button color="blue" onClick={() => setOpen(false)}>
+                  done
+                </Button>
+              </div>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </>
+  )
+}
+
+export function Help() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button className="toggle" onClick={() => setOpen(true)}>
+        how to play
+      </button>
+      <AnimatePresence>
+        {open ? (
+          <motion.div className="modal-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)}>
+            <motion.div
+              className="panel modal"
+              initial={{ y: 60, scale: 0.9, rotate: -2 }}
+              animate={{ y: 0, scale: 1, rotate: 0 }}
+              exit={{ y: 60, scale: 0.9, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2>how we play it</h2>
+              <p>
+                Whoever has the ace of spades has to show it, and the game always starts with them putting it down. That first ace is never a bluff,
+                but they can slip more cards in with it and call those aces too.
+              </p>
+              <p>
+                Then it goes around. You either put down 1 to 4 cards and say they're whatever rank the round is on (they don't have to be, that's
+                the whole game), or you pass.
+              </p>
+              <p>
+                If you think someone's lying, hit bluff before the next person moves. Their cards get flipped. If they lied they take the whole pile, if
+                they didn't then you take it. Whoever was right starts the next round with any rank they want.
+              </p>
+              <p>
+                If everyone passes, the pile's gone for good and the person after whoever played last starts a new round, again with any rank.
+              </p>
+              <p>First one out of cards wins. Your last play still has to survive a bluff call though, so don't get cocky.</p>
+              <h3>keys</h3>
+              <p className="keys">
+                <kbd>space</kbd> play <kbd>p</kbd> pass <kbd>b</kbd> bluff <kbd>esc</kbd> unselect
+              </p>
+              <Button color="blue" onClick={() => setOpen(false)}>
+                got it
+              </Button>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </>
+  )
+}
+
+export function Toasts({ items }: { items: Toast[] }) {
+  return (
+    <div className="toasts">
+      <AnimatePresence>
+        {items.map((t) => (
+          <motion.div
+            key={t.id}
+            className={`toast ${t.tone}`}
+            initial={{ y: 30, opacity: 0, scale: 0.8 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: -10, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 26 }}
+          >
+            {t.text}
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  )
+}
