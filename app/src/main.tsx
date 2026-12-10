@@ -162,7 +162,7 @@ function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSe
     <div className="home">
       <Fan />
       <Title />
-      <p className="tag">lie to your friends, it's fine</p>
+      <p className="tag">the bluffing card game, for 2 to 6 players</p>
       <motion.div className="panel home-panel" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.4, type: 'spring', stiffness: 260, damping: 22 }}>
         {saved && !fresh ? (
           <>
