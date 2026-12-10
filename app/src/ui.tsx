@@ -4,7 +4,7 @@ import { setSfx, setVolume, useAudio, startMusic } from './audio'
 import { setSetting, Settings, useSettings } from './settings'
 import type { Toast } from './net'
 
-export const SEAT_COLORS = ['#f2b33d', '#4fb3ff', '#ff6b8b', '#7ee07a', '#c48bff', '#ff9f43']
+export const SEAT_COLORS = ['#f3a93b', '#55a7e6', '#e8707c', '#6cc48a', '#b79ae6', '#e88f5c']
 
 export function placeName(n: number) {
   if (n === 1) {
@@ -56,7 +56,7 @@ export function AudioControls() {
   return (
     <div className="audio">
       <div className="audio-row">
-        <span className="label">music</span>
+        <span className="label">music volume</span>
         <input
           type="range"
           min={0}
@@ -201,9 +201,11 @@ export function Help() {
               <p className="keys">
                 <kbd>space</kbd> play <kbd>p</kbd> pass <kbd>b</kbd> bluff <kbd>esc</kbd> unselect
               </p>
-              <Button color="blue" onClick={() => setOpen(false)}>
-                got it
-              </Button>
+              <div className="modal-foot">
+                <Button color="blue" onClick={() => setOpen(false)}>
+                  got it
+                </Button>
+              </div>
             </motion.div>
           </motion.div>
         ) : null}

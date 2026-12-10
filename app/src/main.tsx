@@ -90,7 +90,7 @@ function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSe
         ) : (
           <>
             <label className="field">
-              <span>name</span>
+              <span>your name</span>
               <input
                 autoFocus
                 maxLength={16}
@@ -143,7 +143,7 @@ function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSe
       </motion.div>
       <AnimatePresence>
         {blocked ? (
-          <motion.p className="hint" initial={{ opacity: 0 }} animate={{ opacity: [0.4, 1, 0.4] }} exit={{ opacity: 0 }} transition={{ duration: 2.4, repeat: Infinity }}>
+          <motion.p className="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ delay: 1.2 }}>
             click anywhere for music
           </motion.p>
         ) : null}

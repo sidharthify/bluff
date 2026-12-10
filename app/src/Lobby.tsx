@@ -23,8 +23,7 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
       <div className="panel lobby-panel">
         <div className="lobby-head">
           <div>
-            <div className="label">room</div>
-            <div className="room-code">
+            <div className="room-code" aria-label={`room ${view.code}`}>
               {view.code.split('').map((c, i) => (
                 <motion.span key={i} initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: i * 0.06, type: 'spring', stiffness: 500, damping: 15 }}>
                   {c}
@@ -36,9 +35,12 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
             {copied ? 'copied' : 'copy link'}
           </Button>
         </div>
-        <p className="muted">send the link to whoever's playing, they'll show up here</p>
-        <div className="label">
-          players {here}/{MAX_PLAYERS}
+        <p className="lobby-note">send the link to whoever's playing, they'll show up here</p>
+        <div className="section-head">
+          <span>players</span>
+          <span>
+            {here} of {MAX_PLAYERS}
+          </span>
         </div>
         <ul className="seat-list">
           <AnimatePresence initial={false}>
@@ -67,8 +69,11 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
             ))}
           </AnimatePresence>
         </ul>
-        <div className="label rules-label">rules</div>
-        <div className="rules">
+        <div className="section-head">
+          <span>house rules</span>
+          {!isHost ? <span>{host ? host.name : 'the host'} picks</span> : null}
+        </div>
+        <div className="rules inset">
           <Switch
             on={view.rules.heat}
             disabled={!isHost}
@@ -103,7 +108,7 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
         </div>
         {status !== 'open' ? <div className="muted">reconnecting<span className="dots" /></div> : null}
       </div>
-      <div className="lobby-side">
+      <div className="lobby-side panel">
         <AudioControls />
         <SettingsButton />
         <Help />
@@ -112,7 +117,7 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
             last game
           </button>
         ) : null}
-        <button className="toggle" onClick={onLeave}>
+        <button className="toggle danger" onClick={onLeave}>
           leave
         </button>
       </div>

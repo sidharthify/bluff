@@ -46,10 +46,10 @@ const BITMAPS: Record<Suit, string[]> = {
 }
 
 export const SUIT_COLOR: Record<Suit, string> = {
-  S: '#23243a',
-  H: '#d8343c',
-  D: '#2f6fd6',
-  C: '#2b8a57',
+  S: '#1d2427',
+  H: '#cf3b30',
+  D: '#2f74c9',
+  C: '#2b8452',
 }
 
 function paths(rows: string[]): string {
@@ -124,7 +124,7 @@ export function CardBack() {
   return (
     <div className="back">
       <div className="back-inner">
-        <Pip suit="S" size={16} color="rgba(255,255,255,0.22)" />
+        <Pip suit="S" size={14} color="#f4eddc" />
       </div>
     </div>
   )

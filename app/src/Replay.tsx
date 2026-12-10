@@ -202,7 +202,15 @@ export function ReplayViewer({ replay, you, onClose }: { replay: Replay; you: st
           <button className="toggle" onClick={() => go(end)}>
             end
           </button>
-          <input className="replay-scrub" type="range" min={0} max={end} value={i} onChange={(e) => go(Number(e.target.value))} />
+          <input
+            className="replay-scrub"
+            type="range"
+            min={0}
+            max={end}
+            value={i}
+            onChange={(e) => go(Number(e.target.value))}
+            style={{ '--fill': `${end ? (i / end) * 100 : 0}%` } as React.CSSProperties}
+          />
         </div>
       </motion.div>
     </motion.div>

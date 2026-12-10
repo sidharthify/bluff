@@ -406,12 +406,12 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
         {menuOpen ? <motion.div className="drawer-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMenuOpen(false)} /> : null}
       </AnimatePresence>
       <aside className={`side panel${menuOpen ? ' open' : ''}`}>
-        <div className="side-block">
-          <div className="label">room</div>
-          <div className="room-code small">{view.code}</div>
+        <div className="side-room">
+          <span>room</span>
+          <span className="room-code small">{view.code}</span>
         </div>
-        <div className="side-block claim-block">
-          <div className="label">the claim</div>
+        <div className="claim-block inset">
+          <div className="label">claim</div>
           <AnimatePresence mode="popLayout">
             <motion.div
               key={claimWord}
@@ -426,17 +426,16 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           </AnimatePresence>
         </div>
         <div className="side-stats">
-          <div className="stat">
+          <div className="stat inset">
             <div className="label">pile</div>
             <Num n={pileCount} />
           </div>
-          <div className="stat" ref={goneRef}>
-            <div className="label">gone</div>
+          <div className="stat inset" ref={goneRef}>
+            <div className="label">thrown out</div>
             <Num n={view.discarded} />
           </div>
         </div>
-        <div className="side-block log">
-          <div className="label">what happened</div>
+        <div className="log">
           <ul>
             <AnimatePresence initial={false}>
               {log.map((l, i) => (
@@ -451,7 +450,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           <AudioControls />
           <SettingsButton />
           <Help />
-          <button className="toggle" onClick={onLeave}>
+          <button className="toggle danger" onClick={onLeave}>
             leave
           </button>
           {status !== 'open' ? <div className="muted">reconnecting<span className="dots" /></div> : null}
@@ -471,18 +470,19 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
               <motion.div
                 key={s.id}
                 className={`seat${isTurn ? ' turn' : ''}${!s.connected ? ' offline' : ''}`}
-                style={{ '--seat': colorOf(s.id), y: Math.abs(off) * 26 } as React.CSSProperties}
+                style={{ '--seat': colorOf(s.id) } as React.CSSProperties}
                 ref={(el) => {
                   if (el) {
                     seatRefs.current.set(s.id, el)
                   }
                 }}
-                animate={{ scale: isTurn ? 1.06 : 1 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+                initial={false}
+                animate={{ y: Math.abs(off) * 26 - (isTurn ? 8 : 0) }}
+                transition={{ type: 'spring', stiffness: 500, damping: 24 }}
               >
                 <div className="seat-top">
                   <span className="seat-name">{s.name}</span>
-                  {s.wins ? <span className="chip gold">{s.wins}</span> : null}
+                  {s.wins ? <span className="chip">{s.wins} {s.wins === 1 ? 'win' : 'wins'}</span> : null}
                 </div>
                 <div className="seat-cards">
                   <div className="mini-stack">
@@ -522,7 +522,6 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
 
         <div className="center">
           <div className="pile" ref={pileRef}>
-            <div className="pile-ring" />
             <AnimatePresence custom={exitTarget.current}>
               {view.pile.flatMap((p, gi) =>
                 Array.from({ length: p.count }, (_, ci) => {
@@ -568,7 +567,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
               ) : null}
             </AnimatePresence>
           </div>
-          <div className={`claim-box${canCall ? ' callable' : ''}`}>
+          <div className={`claim-box${canCall ? ' callable' : ''}${lastPlay ? '' : ' empty'}`}>
             {lastPlay ? (
               <>
                 <div className="claim-who">
@@ -601,7 +600,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                 </AnimatePresence>
               </>
             ) : view.phase === 'playing' ? (
-              <div className="claim-who muted">empty table</div>
+              <div className="claim-who">nothing down yet</div>
             ) : null}
             <AnimatePresence>
               {canCall && lastPlay ? (
@@ -695,9 +694,13 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
 
           <Hand cards={hand} selected={selected} toggle={toggle} handRef={handRef} active={myTurn} lockedCard={mustAS ? OPENER : null} match={myTurn ? effectiveClaim : null} />
           <div className="me-plate" style={{ '--seat': colorOf(view.you) } as React.CSSProperties}>
-            <span className="seat-name">{nameOf(view.you, true)}</span>
-            <Num n={hand.length} />
-            <span className="muted">cards</span>
+            <div className="seat-top">
+              <span className="seat-name">{view.seats[meIdx]?.name ?? 'you'}</span>
+            </div>
+            <div className="me-count">
+              <Num n={hand.length} />
+              <span className="muted">{hand.length === 1 ? 'card' : 'cards'}</span>
+            </div>
           </div>
         </div>
       </main>

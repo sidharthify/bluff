@@ -73,7 +73,7 @@ void main() {
 }
 `
 
-const PALETTE = ['#100d22', '#211842', '#3a2269', '#1d5762', '#7a2e6e']
+const PALETTE = ['#0b1412', '#122720', '#19382b', '#51211c', '#b03f33']
 
 function hex(h: string): [number, number, number] {
   const n = parseInt(h.slice(1), 16)
