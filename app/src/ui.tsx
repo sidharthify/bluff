@@ -4,7 +4,7 @@ import { setSfx, setVolume, useAudio, startMusic } from './audio'
 import { setSetting, Settings, useSettings } from './settings'
 import type { Toast } from './net'
 
-export const SEAT_COLORS = ['#f3a93b', '#55a7e6', '#e8707c', '#6cc48a', '#b79ae6', '#e88f5c']
+export const SEAT_COLORS = ['#55a7e6', '#e8707c', '#6cc48a', '#b79ae6', '#e88f5c', '#4cc3c9']
 
 export function placeName(n: number) {
   if (n === 1) {
