@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { anyoneHere, ClientMsg, emptyRoom, handle, join, leave, Notice, RoomState, RoomSummary, ServerMsg, summaryOf, viewFor } from '../../shared/room'
+import { anyoneHere, CallSummary, ClientMsg, emptyRoom, handle, join, leave, Notice, RoomState, RoomSummary, ServerMsg, summaryOf, viewFor } from '../../shared/room'
 import { GameEvent } from '../../shared/engine'
 
 interface Env {
@@ -15,6 +15,7 @@ const STALE_MS = IDLE_MS + 10 * 60 * 1000
 
 export class Room extends DurableObject<Env> {
   room: RoomState | null = null
+  lastCall: CallSummary | null = null
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -132,6 +133,15 @@ export class Room extends DurableObject<Env> {
     if (!this.room) {
       return
     }
+    const room = this.room
+    for (const e of events) {
+      if (e.type === 'call') {
+        const nameOf = (id: string) => room.seats.find((s) => s.id === id)?.name ?? '?'
+        this.lastCall = { caller: nameOf(e.caller), target: nameOf(e.target), claim: e.claim, cards: e.cards, bluff: e.bluff, loser: nameOf(e.loser), at: now }
+      } else if (e.type === 'start') {
+        this.lastCall = null
+      }
+    }
     await this.ctx.storage.put('room', this.room)
     await this.ctx.storage.setAlarm(now + (anyoneHere(this.room) ? IDLE_MS : EMPTY_MS))
     for (const ws of this.ctx.getWebSockets()) {
@@ -145,7 +155,7 @@ export class Room extends DurableObject<Env> {
       this.send(ws, { t: 'state', view: viewFor(this.room, att.id, now), events, notices })
     }
     try {
-      await registry(this.env).report(summaryOf(this.room, now))
+      await registry(this.env).report(summaryOf(this.room, now, this.lastCall))
     } catch {
     }
   }

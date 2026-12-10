@@ -338,6 +338,24 @@ export interface PlayerSummary {
   count: number
   wins: number
   out: boolean
+  hand: Card[]
+}
+
+export interface PlaySummary {
+  by: string
+  claim: Rank
+  cards: Card[]
+  opener: boolean
+}
+
+export interface CallSummary {
+  caller: string
+  target: string
+  claim: Rank
+  cards: Card[]
+  bluff: boolean
+  loser: string
+  at: number
 }
 
 export interface RoomSummary {
@@ -345,37 +363,41 @@ export interface RoomSummary {
   phase: RoomState['phase']
   round: number
   rank: Rank | null
-  pile: number
+  pile: PlaySummary[]
   rules: Rules
   players: PlayerSummary[]
+  call: CallSummary | null
   at: number
 }
 
-export function summaryOf(room: RoomState, now: number): RoomSummary {
+export function summaryOf(room: RoomState, now: number, call: CallSummary | null): RoomSummary {
   const g = room.game
-  const counts = new Map<string, number>()
+  const hands = new Map<string, Card[]>()
   if (g) {
     for (const p of g.players) {
-      counts.set(p.id, p.hand.length)
+      hands.set(p.id, p.hand)
     }
   }
+  const nameOf = (id: string) => room.seats.find((s) => s.id === id)?.name ?? '?'
   const turn = g && !g.loser ? g.players[g.turn].id : null
   return {
     code: room.code,
     phase: room.phase,
     round: room.round,
     rank: g ? g.rank : null,
-    pile: g ? g.pile.reduce((n, p) => n + p.cards.length, 0) : 0,
+    pile: g ? g.pile.map((p) => ({ by: nameOf(p.by), claim: p.claim, cards: p.cards, opener: p.opener })) : [],
     rules: rulesOf(room),
     players: room.seats.map((s) => ({
       name: s.name,
       connected: s.connected,
       host: room.host === s.id,
       turn: turn === s.id,
-      count: counts.get(s.id) ?? 0,
+      count: hands.get(s.id)?.length ?? 0,
       wins: s.wins,
       out: g ? g.finished.includes(s.id) : false,
+      hand: hands.get(s.id) ?? [],
     })),
+    call: room.phase === 'lobby' ? null : call,
     at: now,
   }
 }
