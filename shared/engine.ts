@@ -275,6 +275,9 @@ export function callBluff(game: Game, id: string): Result {
   if (callerSeat < 0) {
     return { ok: false, error: "you're not in this game" }
   }
+  if (callerSeat !== game.turn) {
+    return { ok: false, error: "only the next player can call" }
+  }
   const checked = last.cards.filter((c) => !(last.opener && c === OPENER))
   const bluff = checked.some((c) => rankOf(c) !== last.claim)
   const targetSeat = seatOf(game, last.by)

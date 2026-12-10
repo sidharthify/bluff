@@ -61,10 +61,10 @@ describe('opening', () => {
   it('catches extra cards slipped in with the opener', () => {
     const g = rig([['AS', 'KH', '2H'], ['3H', '3D'], ['4H']])
     play(g, 'p0', ['AS', 'KH'], 'A', T)
-    const r = callBluff(g, 'p2')
+    const r = callBluff(g, 'p1')
     expect(r.ok && r.events[0].type === 'call' && r.events[0].bluff).toBe(true)
     expect(g.players[0].hand.length).toBe(3)
-    expect(g.turn).toBe(2)
+    expect(g.turn).toBe(1)
   })
 })
 
@@ -94,6 +94,12 @@ describe('rounds', () => {
     expect(pass(g, 'p2', T + 6000).ok).toBe(false)
     expect(play(g, 'p2', ['4H'], 'Q', T + 6000).ok).toBe(true)
     expect(total(g)).toBe(6)
+  })
+  it('only lets the next player call', () => {
+    const g = rig([['AS', '2H'], ['3H', '3D'], ['4H', '4D']])
+    play(g, 'p0', ['AS'], 'A', T)
+    expect(callBluff(g, 'p2').ok).toBe(false)
+    expect(callBluff(g, 'p1').ok).toBe(true)
   })
   it('closes the call once the next player acts', () => {
     const g = rig([['AS', '2H'], ['3H', '3D'], ['4H', '4D']])

@@ -243,7 +243,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const fresh = view.rank === null && !view.openerPending
   const lastPlay = view.pile.length ? view.pile[view.pile.length - 1] : null
   const locked = performance.now() < windowEnd
-  const canCall = view.callOpen && lastPlay !== null && lastPlay.by !== view.you && view.phase === 'playing' && !reveal
+  const canCall = view.callOpen && lastPlay !== null && lastPlay.by !== view.you && view.turn === view.you && view.phase === 'playing' && !reveal
   const effectiveClaim: Rank | null = view.openerPending ? 'A' : view.rank ?? claim
   const mustAS = myTurn && view.openerPending && hand.includes(OPENER)
 
