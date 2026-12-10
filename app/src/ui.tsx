@@ -160,6 +160,7 @@ export function SettingsButton() {
               <Switch on={s.vhs} onClick={() => flip('vhs')} label="vhs" hint="color bleed, static, tracking lines" />
               <Switch on={s.shake} onClick={() => flip('shake')} label="screen shake" hint="when a bluff gets caught" />
               <Switch on={s.wobble} onClick={() => flip('wobble')} label="card wobble" hint="cards bob and tilt in your hand" />
+              <Switch on={s.intro} onClick={() => flip('intro')} label="intro" hint="the card storm when you open the site" />
               <div className="modal-foot">
                 <Button color="blue" onClick={() => setOpen(false)}>
                   done

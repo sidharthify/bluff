@@ -6,6 +6,7 @@ export interface Settings {
   vhs: boolean
   shake: boolean
   wobble: boolean
+  intro: boolean
 }
 
 const DEFAULTS: Settings = {
@@ -14,6 +15,7 @@ const DEFAULTS: Settings = {
   vhs: false,
   shake: true,
   wobble: true,
+  intro: true,
 }
 
 function load(): Settings {

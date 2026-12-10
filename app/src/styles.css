@@ -2774,6 +2774,164 @@ button,
   }
 }
 
+/* intro */
+
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  overflow: hidden;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.intro-dark {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  animation: intro-dark 2.6s ease-in 0.3s forwards;
+}
+
+@keyframes intro-dark {
+  to { opacity: 0.2; }
+}
+
+.intro-flyers {
+  position: absolute;
+  inset: 0;
+}
+
+.intro-orbit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  animation: intro-orbit var(--dur) linear forwards;
+}
+
+@keyframes intro-orbit {
+  from { rotate: var(--a0); }
+  to { rotate: var(--a1); }
+}
+
+.intro-fly {
+  position: absolute;
+  left: calc(var(--cw) / -2);
+  top: calc(var(--ch) / -2);
+  animation: intro-fly var(--dur) cubic-bezier(0.55, 0, 0.9, 0.45) forwards;
+}
+
+@keyframes intro-fly {
+  0% { translate: 0 0; scale: 0.1; rotate: 0deg; opacity: 0; }
+  12% { opacity: 1; }
+  100% { translate: var(--dist) 0; scale: var(--s1); rotate: var(--spin); opacity: 1; }
+}
+
+.intro-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 900px;
+}
+
+.intro-hero {
+  --cw: 110px;
+  --ch: 153px;
+  animation:
+    intro-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 0.25s both,
+    sway 3.4s ease-in-out 0.75s infinite;
+}
+
+@keyframes intro-pop {
+  from { scale: 0; rotate: -20deg; }
+  to { scale: 1; rotate: 0deg; }
+}
+
+.intro-hero-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1), scale 0.5s ease-in;
+}
+
+.intro-hero-back,
+.intro-hero-front {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.intro-hero-front {
+  transform: rotateY(180deg);
+}
+
+.stage-flip .intro-hero-inner,
+.stage-flash .intro-hero-inner {
+  transform: rotateY(180deg);
+}
+
+.stage-flash .intro-hero-inner {
+  scale: 1.5;
+}
+
+.intro-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120vmax;
+  height: 120vmax;
+  margin: -60vmax 0 0 -60vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffaf0 0%, #fffaf0 6%, rgba(255, 250, 240, 0.6) 14%, rgba(255, 250, 240, 0.15) 26%, transparent 40%);
+  scale: 0;
+  opacity: 0;
+  animation: intro-glow 2s cubic-bezier(0.6, 0, 1, 0.6) 3s forwards;
+  pointer-events: none;
+}
+
+@keyframes intro-glow {
+  0% { scale: 0.05; opacity: 0; }
+  15% { opacity: 1; }
+  100% { scale: 2.4; opacity: 1; }
+}
+
+.intro-flash {
+  position: absolute;
+  inset: 0;
+  background: #fffaf0;
+  opacity: 0;
+  transition: opacity 0.45s ease-in;
+}
+
+.stage-flash .intro-flash {
+  opacity: 1;
+}
+
+.stage-fade .intro-dark,
+.stage-fade .intro-flyers,
+.stage-fade .intro-center,
+.stage-fade .intro-glow {
+  display: none;
+}
+
+.stage-fade {
+  pointer-events: none;
+}
+
+.stage-fade .intro-flash {
+  transition: none;
+  animation: intro-out var(--fade) ease-out forwards;
+}
+
+@keyframes intro-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
 /* home extras */
 
 .fan-slot {

@@ -11,6 +11,8 @@ import { Admin } from './Admin'
 import { Lobby } from './Lobby'
 import { Table } from './Table'
 import { About, Button, Help, Toasts } from './ui'
+import { Intro } from './Intro'
+import { getSettings } from './settings'
 import { CardBack, CardFace } from './Card'
 import type { Card } from '../../shared/engine'
 
@@ -122,8 +124,8 @@ function Title() {
       {'bluff'.split('').map((ch, i) => (
         <motion.span
           key={i}
-          initial={{ y: -60, opacity: 0, rotate: -20 }}
-          animate={{ y: 0, opacity: 1, rotate: 0 }}
+          initial={{ y: -60, opacity: 0, rotate: -20, filter: 'blur(6px)' }}
+          animate={{ y: 0, opacity: 1, rotate: 0, filter: 'blur(0px)' }}
           transition={{ type: 'spring', stiffness: 400, damping: 14, delay: 0.08 * i }}
         >
           <span className="wobble" style={{ animationDelay: `${i * -0.35}s` }}>{ch}</span>
@@ -314,7 +316,17 @@ function isAdmin(): boolean {
   return location.hash.toLowerCase() === '#admin'
 }
 
+function wantIntro(): boolean {
+  if (isAdmin() || !getSettings().intro || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return false
+  }
+  const c = readHash()
+  return !(c && tabSeat(c))
+}
+
 function App() {
+  const [intro, setIntro] = useState(wantIntro)
+  const [revealed, setRevealed] = useState(!intro)
   const [admin, setAdmin] = useState(isAdmin())
   const [code, setCode] = useState(readHash())
   const [seat, setSeat] = useState<SavedSeat | null>(() => (readHash() ? tabSeat(readHash()) : null))
@@ -354,7 +366,8 @@ function App() {
     <>
       <Background />
       <Effects />
-      {admin ? (
+      {intro ? <Intro onReveal={() => setRevealed(true)} onDone={() => setIntro(false)} /> : null}
+      {!revealed ? null : admin ? (
         <Admin onLeave={leave} />
       ) : code && seat ? (
         <Room key={`${code}-${seat.token}`} code={code} seat={seat} onLeave={leave} />
