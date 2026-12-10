@@ -37,17 +37,10 @@ export function Button({
   className?: string
 }) {
   return (
-    <motion.button
-      className={`btn ${color}${big ? ' big' : ''}${className ? ' ' + className : ''}`}
-      disabled={disabled}
-      onClick={onClick}
-      whileHover={disabled ? undefined : { scale: 1.04, rotate: -1 }}
-      whileTap={disabled ? undefined : { scale: 0.94, y: 3 }}
-      transition={{ type: 'spring', stiffness: 600, damping: 18 }}
-    >
+    <button className={`btn ${color}${big ? ' big' : ''}${className ? ' ' + className : ''}`} disabled={disabled} onClick={onClick}>
       <span>{children}</span>
       {hint ? <kbd>{hint}</kbd> : null}
-    </motion.button>
+    </button>
   )
 }
 
