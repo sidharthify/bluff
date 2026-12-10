@@ -1,0 +1,188 @@
+import { useEffect, useState } from 'react'
+
+const music = new Audio(`${import.meta.env.BASE_URL}audio/ost.opus`)
+music.loop = true
+music.preload = 'auto'
+
+const stored = localStorage.getItem('bluff.volume')
+let volume = stored === null ? 0.25 : Number(stored)
+let sfxOn = localStorage.getItem('bluff.sfx') !== 'off'
+music.volume = volume
+
+const listeners = new Set<() => void>()
+function notify() {
+  for (const l of listeners) {
+    l()
+  }
+}
+
+let blocked = false
+
+export function startMusic() {
+  if (music.paused && volume > 0) {
+    music
+      .play()
+      .then(() => {
+        blocked = false
+        notify()
+      })
+      .catch(() => {
+        blocked = true
+        notify()
+      })
+  }
+}
+
+export function setVolume(v: number) {
+  volume = Math.max(0, Math.min(1, v))
+  music.volume = volume
+  localStorage.setItem('bluff.volume', String(volume))
+  if (volume === 0) {
+    music.pause()
+  } else {
+    startMusic()
+  }
+  notify()
+}
+
+export function setSfx(on: boolean) {
+  sfxOn = on
+  localStorage.setItem('bluff.sfx', on ? 'on' : 'off')
+  notify()
+}
+
+export function useAudio() {
+  const [, force] = useState(0)
+  useEffect(() => {
+    const l = () => force((n) => n + 1)
+    listeners.add(l)
+    return () => {
+      listeners.delete(l)
+    }
+  }, [])
+  return { volume, sfxOn, blocked: blocked && volume > 0 }
+}
+
+let ctx: AudioContext | null = null
+function ac(): AudioContext {
+  if (!ctx) {
+    ctx = new AudioContext()
+  }
+  return ctx
+}
+
+function tone(freq: number, dur: number, type: OscillatorType, gain: number, slide = 0, delay = 0) {
+  const c = ac()
+  const t = c.currentTime + delay
+  const o = c.createOscillator()
+  const g = c.createGain()
+  o.type = type
+  o.frequency.setValueAtTime(freq, t)
+  if (slide) {
+    o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur)
+  }
+  g.gain.setValueAtTime(0, t)
+  g.gain.linearRampToValueAtTime(gain, t + 0.005)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  o.connect(g).connect(c.destination)
+  o.start(t)
+  o.stop(t + dur + 0.02)
+}
+
+function noise(dur: number, gain: number, cutoff: number, delay = 0) {
+  const c = ac()
+  const t = c.currentTime + delay
+  const len = Math.floor(c.sampleRate * dur)
+  const buf = c.createBuffer(1, len, c.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < len; i++) {
+    d[i] = (Math.random() * 2 - 1) * (1 - i / len)
+  }
+  const src = c.createBufferSource()
+  src.buffer = buf
+  const f = c.createBiquadFilter()
+  f.type = 'bandpass'
+  f.frequency.value = cutoff
+  const g = c.createGain()
+  g.gain.value = gain
+  src.connect(f).connect(g).connect(c.destination)
+  src.start(t)
+}
+
+export const sfx = {
+  card(i = 0) {
+    if (!sfxOn) {
+      return
+    }
+    noise(0.07, 0.5, 2200, i * 0.06)
+    tone(180, 0.06, 'triangle', 0.08, -60, i * 0.06)
+  },
+  select() {
+    if (!sfxOn) {
+      return
+    }
+    tone(660, 0.05, 'square', 0.03, 120)
+  },
+  deselect() {
+    if (!sfxOn) {
+      return
+    }
+    tone(520, 0.05, 'square', 0.03, -120)
+  },
+  pass() {
+    if (!sfxOn) {
+      return
+    }
+    tone(300, 0.12, 'triangle', 0.07, -120)
+  },
+  turn() {
+    if (!sfxOn) {
+      return
+    }
+    tone(784, 0.09, 'square', 0.035)
+    tone(1046, 0.14, 'square', 0.035, 0, 0.08)
+  },
+  flip(i = 0) {
+    if (!sfxOn) {
+      return
+    }
+    noise(0.05, 0.35, 3500, i)
+    tone(900, 0.05, 'triangle', 0.05, 300, i)
+  },
+  call() {
+    if (!sfxOn) {
+      return
+    }
+    tone(140, 0.35, 'sawtooth', 0.09, -60)
+    tone(220, 0.25, 'square', 0.05, -80)
+  },
+  caught() {
+    if (!sfxOn) {
+      return
+    }
+    tone(392, 0.12, 'square', 0.06)
+    tone(523, 0.12, 'square', 0.06, 0, 0.1)
+    tone(784, 0.3, 'square', 0.06, 0, 0.2)
+  },
+  legit() {
+    if (!sfxOn) {
+      return
+    }
+    tone(330, 0.18, 'square', 0.06)
+    tone(247, 0.4, 'square', 0.06, -40, 0.16)
+  },
+  sweep() {
+    if (!sfxOn) {
+      return
+    }
+    noise(0.35, 0.35, 900)
+  },
+  win() {
+    if (!sfxOn) {
+      return
+    }
+    ;[523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.25, 'square', 0.05, 0, i * 0.09))
+  },
+}
+
+startMusic()
