@@ -8,6 +8,7 @@ interface Env {
 
 const IDLE_MS = 3 * 60 * 60 * 1000
 const EMPTY_MS = 20 * 60 * 1000
+const LEAVE_GRACE_MS = 4000
 
 export class Room extends DurableObject<Env> {
   room: RoomState | null = null
@@ -98,12 +99,30 @@ export class Room extends DurableObject<Env> {
     if (!att || !att.id || !this.room) {
       return
     }
-    const stillHere = this.ctx.getWebSockets().some((o) => o !== ws && (o.deserializeAttachment() as { id: string | null }).id === att.id)
+    const id = att.id
+    setTimeout(() => {
+      this.ctx.blockConcurrencyWhile(async () => {
+        await this.finishLeave(id, ws)
+      })
+    }, LEAVE_GRACE_MS)
+  }
+
+  async finishLeave(id: string, gone: WebSocket) {
+    if (!this.room) {
+      return
+    }
+    const stillHere = this.ctx.getWebSockets().some((o) => {
+      if (o === gone || o.readyState !== WebSocket.OPEN) {
+        return false
+      }
+      const a = o.deserializeAttachment() as { id: string | null } | null
+      return a !== null && a.id === id
+    })
     if (stillHere) {
       return
     }
-    const notices = leave(this.room, att.id)
-    await this.commit([], Date.now(), notices, ws)
+    const notices = leave(this.room, id)
+    await this.commit([], Date.now(), notices, gone)
   }
 
   async commit(events: GameEvent[], now: number, notices: Notice[] = [], skip?: WebSocket) {
