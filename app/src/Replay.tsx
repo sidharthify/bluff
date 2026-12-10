@@ -4,7 +4,7 @@ import { Card, countsAs, OPENER, Play, rankLabel, rankName, rankOf, Replay, Repl
 import { Pip, SUIT_COLOR } from './Card'
 import { placeName, SEAT_COLORS } from './ui'
 
-function MiniCard({ card, bad }: { card: Card; bad?: boolean }) {
+export function MiniCard({ card, bad }: { card: Card; bad?: boolean }) {
   const s = suitOf(card)
   return (
     <span className={`mini-card${bad ? ' bad' : ''}`} style={{ color: SUIT_COLOR[s] }}>
@@ -14,7 +14,7 @@ function MiniCard({ card, bad }: { card: Card; bad?: boolean }) {
   )
 }
 
-function isLie(play: Play, card: Card, rules: Rules) {
+export function isLie(play: Pick<Play, 'opener' | 'claim'>, card: Card, rules: Rules) {
   if (play.opener && card === OPENER) {
     return false
   }

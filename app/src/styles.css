@@ -2437,7 +2437,7 @@ button,
 
 .admin-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
   gap: 14px;
   margin-bottom: 20px;
 }
@@ -2468,11 +2468,11 @@ button,
   background: var(--gray);
 }
 
-.admin-phase.playing {
+.admin-phase.phase-playing {
   background: var(--green);
 }
 
-.admin-phase.over {
+.admin-phase.phase-over {
   background: var(--orange);
 }
 
@@ -2512,4 +2512,49 @@ button,
 
 .admin-count {
   font-variant-numeric: tabular-nums;
+}
+
+.admin-players li {
+  flex-wrap: wrap;
+}
+
+.admin-hand {
+  flex-basis: 100%;
+  margin-bottom: 6px;
+}
+
+.admin-pile {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-play {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 17px;
+}
+
+.admin-play .mini-row {
+  flex-basis: 100%;
+}
+
+.admin-bluff,
+.admin-true {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 1px 7px;
+  border-radius: 6px;
+}
+
+.admin-bluff {
+  background: var(--red);
+}
+
+.admin-true {
+  background: var(--green);
 }

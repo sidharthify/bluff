@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { RoomSummary } from '../../shared/room'
 import { rankName } from '../../shared/engine'
 import { httpBase } from './net'
+import { isLie, MiniCard } from './Replay'
 import { Button } from './ui'
 
 const KEY = 'bluff.admin'
@@ -35,20 +36,29 @@ function rulesText(r: RoomSummary['rules']): string {
   return on.join(', ')
 }
 
+function tidy(room: RoomSummary): RoomSummary {
+  return {
+    ...room,
+    pile: Array.isArray(room.pile) ? room.pile : [],
+    call: room.call ?? null,
+    players: room.players.map((p) => ({ ...p, hand: p.hand ?? [] })),
+  }
+}
+
 function RoomCard({ room, now }: { room: RoomSummary; now: number }) {
   const here = room.players.filter((p) => p.connected).length
   return (
     <div className="panel admin-room">
       <div className="admin-room-head">
         <span className="admin-code">{room.code}</span>
-        <span className={`admin-phase ${room.phase}`}>{room.phase}</span>
+        <span className={`admin-phase phase-${room.phase}`}>{room.phase}</span>
         <span className="muted">
           {here}/{room.players.length} here, updated {ago(now - room.at)}
         </span>
       </div>
       <div className="muted admin-meta">
         round {room.round}
-        {room.phase === 'playing' && room.rank ? `, on ${rankName(room.rank, 2)}, ${room.pile} in the pile` : ''}
+        {room.phase === 'playing' && room.rank ? `, on ${rankName(room.rank, 2)}` : ''}
         {`, ${rulesText(room.rules)}`}
       </div>
       <ul className="admin-players">
@@ -64,9 +74,54 @@ function RoomCard({ room, now }: { room: RoomSummary; now: number }) {
               {p.out ? 'out ' : ''}
             </span>
             <span className="admin-count">{room.phase === 'lobby' ? `${p.wins} wins` : `${p.count} cards`}</span>
+            {p.hand.length ? (
+              <div className="mini-row admin-hand">
+                {p.hand.map((c) => (
+                  <MiniCard key={c} card={c} />
+                ))}
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>
+      {room.pile.length ? (
+        <div className="admin-pile">
+          <div className="label">pile</div>
+          {room.pile.map((play, i) => {
+            const lies = play.cards.filter((c) => isLie(play, c, room.rules)).length
+            return (
+              <div key={i} className="admin-play">
+                <span>
+                  {play.by} said {play.cards.length} {rankName(play.claim, play.cards.length)}
+                </span>
+                <span className={lies ? 'admin-bluff' : 'admin-true'}>{lies ? 'bluff' : 'true'}</span>
+                <div className="mini-row">
+                  {play.cards.map((c) => (
+                    <MiniCard key={c} card={c} bad={isLie(play, c, room.rules)} />
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      ) : null}
+      {room.call ? (
+        <div className="admin-pile">
+          <div className="label">last call, {ago(now - room.call.at)}</div>
+          <div className="admin-play">
+            <span>
+              {room.call.caller} called {room.call.target} on {room.call.cards.length} {rankName(room.call.claim, room.call.cards.length)}
+            </span>
+            <span className={room.call.bluff ? 'admin-bluff' : 'admin-true'}>{room.call.bluff ? 'bluff' : 'true'}</span>
+            <div className="mini-row">
+              {room.call.cards.map((c) => (
+                <MiniCard key={c} card={c} bad={isLie({ opener: false, claim: room.call!.claim }, c, room.rules)} />
+              ))}
+            </div>
+            <span className="muted">{room.call.loser} took the pile</span>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -97,7 +152,7 @@ export function Admin({ onLeave }: { onLeave: () => void }) {
         }
         const body = (await res.json()) as { rooms: RoomSummary[]; now: number }
         sessionStorage.setItem(KEY, pass)
-        setRooms(body.rooms)
+        setRooms(body.rooms.map(tidy))
         setNow(body.now)
         setError('')
       } catch {
