@@ -384,7 +384,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   return (
     <div className="table" ref={scope}>
       <div className="mbar panel">
-        <button className="mbar-menu" onClick={() => setMenuOpen(true)}>
+        <button className="mbar-menu" aria-label="menu" onClick={() => setMenuOpen(true)}>
           <span />
           <span />
           <span />
@@ -435,7 +435,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             <Num n={view.discarded} />
           </div>
         </div>
-        <div className="log">
+        <div className="log" aria-live="polite">
           <ul>
             <AnimatePresence initial={false}>
               {log.map((l, i) => (

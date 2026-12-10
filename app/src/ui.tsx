@@ -72,6 +72,7 @@ export function AudioControls() {
         <span className="label">music volume</span>
         <input
           type="range"
+          aria-label="music volume"
           min={0}
           max={1}
           step={0.01}
@@ -130,6 +131,8 @@ export function SettingsButton() {
           <motion.div className="modal-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)}>
             <motion.div
               className="panel modal settings"
+              role="dialog"
+              aria-label="settings"
               initial={MODAL_OUT}
               animate={MODAL_IN}
               exit={MODAL_OUT}
@@ -183,6 +186,8 @@ export function Help() {
           <motion.div className="modal-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)}>
             <motion.div
               className="panel modal"
+              role="dialog"
+              aria-label="how to play"
               initial={MODAL_OUT}
               animate={MODAL_IN}
               exit={MODAL_OUT}
