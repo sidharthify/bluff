@@ -1,12 +1,12 @@
-import { StrictMode, useEffect, useState } from 'react'
+import { StrictMode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AnimatePresence, motion, MotionConfig } from 'motion/react'
+import { AnimatePresence, motion, MotionConfig, useMotionValue, useSpring, useTransform, useVelocity } from 'motion/react'
 import '@fontsource/jersey-10/400.css'
 import './styles.css'
 import { Background, kickBackground, setMood } from './Background'
 import { Effects } from './Effects'
 import { forgetTab, freshToken, SavedSeat, savedSeat, tabSeat, useRoom } from './net'
-import { startMusic, useAudio } from './audio'
+import { sfx, startMusic, useAudio } from './audio'
 import { Admin } from './Admin'
 import { Lobby } from './Lobby'
 import { Table } from './Table'
@@ -40,22 +40,77 @@ const FAN: { card: Card | null; x: number; r: number; y: number }[] = [
   { card: 'KD', x: 150, r: 16, y: 22 },
 ]
 
+type FanSpot = (typeof FAN)[number]
+
+function FanCard({ f, i }: { f: FanSpot; i: number }) {
+  const [picked, setPicked] = useState(false)
+  const [held, setHeld] = useState(false)
+  const moved = useRef(false)
+  const x = useMotionValue(0)
+  const y = useMotionValue(0)
+  const tilt = useSpring(useTransform(useVelocity(x), [-1600, 1600], [-30, 30], { clamp: true }), { stiffness: 320, damping: 20 })
+  const depth = 5 - Math.abs(i - 2)
+  return (
+    <motion.div
+      className={`fan-slot${picked ? ' selected' : ''}${held ? ' dragging' : ''}`}
+      style={{ zIndex: held ? 30 : picked ? 10 + depth : depth }}
+      initial={{ x: 0, y: 40, opacity: 0, scale: 0.6 }}
+      animate={{ x: f.x, y: f.y, opacity: 1, scale: 1 }}
+      transition={{ type: 'spring', stiffness: 300, damping: 20, delay: 0.2 + Math.abs(i - 2) * 0.07 }}
+    >
+      <motion.div className="fan-lift" animate={{ y: picked ? -22 : 0 }} transition={{ type: 'spring', stiffness: 600, damping: 22 }}>
+        <motion.div
+          className="fan-grab"
+          drag
+          dragSnapToOrigin
+          dragElastic={1}
+          dragMomentum={false}
+          dragTransition={{ bounceStiffness: 520, bounceDamping: 24 }}
+          style={{ x, y, rotate: tilt }}
+          whileHover={{ scale: 1.06 }}
+          whileDrag={{ scale: 1.12 }}
+          onPointerDown={() => {
+            moved.current = false
+          }}
+          onDragStart={() => {
+            moved.current = true
+            setHeld(true)
+            sfx.card(0)
+          }}
+          onDragEnd={() => setHeld(false)}
+          onTap={() => {
+            if (moved.current) {
+              return
+            }
+            if (picked) {
+              sfx.deselect()
+            } else {
+              sfx.select()
+            }
+            setPicked(!picked)
+          }}
+        >
+          <motion.div
+            style={{ width: '100%', height: '100%' }}
+            initial={{ rotate: 0 }}
+            animate={{ rotate: f.r }}
+            transition={{ type: 'spring', stiffness: 300, damping: 20, delay: 0.2 + Math.abs(i - 2) * 0.07 }}
+          >
+            <div className="sway" style={{ animationDelay: `${i * -0.8}s` }}>
+              {f.card ? <CardFace card={f.card} /> : <CardBack />}
+            </div>
+          </motion.div>
+        </motion.div>
+      </motion.div>
+    </motion.div>
+  )
+}
+
 function Fan() {
   return (
     <div className="fan" aria-hidden="true">
       {FAN.map((f, i) => (
-        <motion.div
-          key={i}
-          className="card fan-card"
-          style={{ zIndex: i === 2 ? 5 : 5 - Math.abs(i - 2) }}
-          initial={{ x: 0, y: 160, rotate: 0, opacity: 0 }}
-          animate={{ x: f.x, y: f.y, rotate: f.r, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 20, delay: 0.25 + Math.abs(i - 2) * 0.07 }}
-        >
-          <div className="sway" style={{ animationDelay: `${i * -0.8}s` }}>
-            {f.card ? <CardFace card={f.card} /> : <CardBack />}
-          </div>
-        </motion.div>
+        <FanCard key={i} f={f} i={i} />
       ))}
     </div>
   )
