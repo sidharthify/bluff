@@ -944,7 +944,7 @@ function GameOver({
         <motion.div className="over-title" initial={{ scale: 2.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 12, delay: 0.55 }}>
           {won ? 'you win' : `${nameOf(view.winner, true)} wins`}
         </motion.div>
-        <p className="muted">{won ? 'nobody could catch you, nice' : last ? 'last one holding cards, unlucky' : 'how everyone finished'}</p>
+        <p className="muted">{won ? 'nobody could catch you, nice' : last ? 'most cards left, unlucky' : 'how everyone finished'}</p>
         <ul className="standings">
           {ranked.map((s, i) => (
             <motion.li key={s.id} initial={{ x: -30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.7 + i * 0.08 }}>

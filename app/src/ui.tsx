@@ -190,7 +190,7 @@ export function Help() {
               <p>
                 If everyone passes, it comes back to whoever played last. They can put down more of the same rank, or pass too, and then the pile's gone for good and they start a new round with any rank.
               </p>
-              <p>First one out of cards wins. Your last play still has to survive a bluff call though, so don't get cocky. Everyone else keeps going for 2nd, 3rd and so on, until one person is left holding cards.</p>
+              <p>First one out of cards wins. Your last play still has to survive a bluff call though, so don't get cocky. Everyone else keeps going until half the table is out (1 of 2 or 3 players, 2 of 4 or 5, 3 of 6). Then it ends, and whoever's holding the most cards is last.</p>
               <h3>house rules</h3>
               <p>
                 The host picks these in the lobby. With heat on, whoever wins a bluff call also hands the loser some of their own cards. That's half

@@ -8,7 +8,7 @@ Bluff, the card game where you lie to your friends, but in a browser. I built th
 - Then it goes around. You put down 1 to 4 cards and say they're the round's rank (they don't have to be), or you pass.
 - Only the next player can call bluff on a play, and they have to do it before they move. If they pass, the call goes to the player after them, and so on until someone plays. Liar takes the pile, or you do if they were honest. Whoever was right starts the next round with any rank.
 - If everyone passes, it comes back to whoever played last. They can add more of the same rank, or pass too, which throws the pile away and lets them start fresh.
-- First one out of cards wins, as long as their last play survives. The rest keep playing for the other places until only one person has cards left.
+- First one out of cards wins, as long as their last play survives. The rest keep playing until half the table is out (1 of 2 or 3 players, 2 of 4 or 5, 3 of 6). Then it ends, and whoever has the most cards left is last.
 
 ## house rules
 
