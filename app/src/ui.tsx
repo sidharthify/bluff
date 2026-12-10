@@ -4,6 +4,22 @@ import { setSfx, setVolume, useAudio, startMusic } from './audio'
 import { setSetting, Settings, useSettings } from './settings'
 import type { Toast } from './net'
 
+export function useEscape(on: boolean, close: () => void) {
+  useEffect(() => {
+    if (!on) {
+      return
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        close()
+      }
+    }
+    addEventListener('keydown', key, true)
+    return () => removeEventListener('keydown', key, true)
+  }, [on, close])
+}
+
 export const MODAL_IN = { y: 0, opacity: 1 }
 export const MODAL_OUT = { y: 40, opacity: 0 }
 export const MODAL_SPRING = { type: 'spring', stiffness: 520, damping: 32 } as const
@@ -103,6 +119,7 @@ export function SettingsButton() {
   const s = useSettings()
   const { sfxOn } = useAudio()
   const flip = (k: keyof Omit<Settings, 'background'>) => setSetting(k, !s[k])
+  useEscape(open, () => setOpen(false))
   return (
     <>
       <button className="toggle" onClick={() => setOpen(true)}>
@@ -155,6 +172,7 @@ export function SettingsButton() {
 
 export function Help() {
   const [open, setOpen] = useState(false)
+  useEscape(open, () => setOpen(false))
   return (
     <>
       <button className="toggle" onClick={() => setOpen(true)}>
