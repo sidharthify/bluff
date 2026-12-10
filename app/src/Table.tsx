@@ -7,7 +7,7 @@ import { getSettings } from './settings'
 import { CardBack, CardFace } from './Card'
 import { sfx } from './audio'
 import { kickBackground } from './Background'
-import { AudioControls, Button, Help, SEAT_COLORS, SettingsButton } from './ui'
+import { AudioControls, Button, Help, SEAT_COLORS, SettingsButton, useCompact } from './ui'
 
 type Room = ReturnType<typeof useRoom>
 type CallEvent = Extract<GameEvent, { type: 'call' }>
@@ -68,6 +68,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const [windowEnd, setWindowEnd] = useState(0)
   const [, rerender] = useState(0)
   const [selected, setSelected] = useState<Card[]>([])
+  const [menuOpen, setMenuOpen] = useState(false)
   const [claim, setClaim] = useState<Rank | null>(null)
   const exitTarget = useRef<Point>({ x: 0, y: -400 })
   const pileRef = useRef<HTMLDivElement>(null)
@@ -208,6 +209,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     }
     if (f.view.turn === f.view.you && prev.turn !== f.view.you && f.view.phase === 'playing') {
       setTimeout(() => sfx.turn(), 250)
+      navigator.vibrate?.(35)
     }
   }, [nameOf, originOf])
 
@@ -351,7 +353,29 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
 
   return (
     <div className="table" ref={scope}>
-      <aside className="side panel">
+      <div className="mbar panel">
+        <button className="mbar-menu" onClick={() => setMenuOpen(true)}>
+          <span />
+          <span />
+          <span />
+        </button>
+        <div className="mbar-claim">
+          <span className="label">claim</span>
+          <span className={`claim-mini${view.rank || view.openerPending ? '' : ' muted'}`}>{claimWord}</span>
+        </div>
+        <div className="mbar-stat">
+          <span className="label">pile</span>
+          <Num n={pileCount} />
+        </div>
+        <div className="mbar-stat">
+          <span className="label">you</span>
+          <Num n={hand.length} />
+        </div>
+      </div>
+      <AnimatePresence>
+        {menuOpen ? <motion.div className="drawer-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMenuOpen(false)} /> : null}
+      </AnimatePresence>
+      <aside className={`side panel${menuOpen ? ' open' : ''}`}>
         <div className="side-block">
           <div className="label">room</div>
           <div className="room-code small">{view.code}</div>
@@ -634,6 +658,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       <AnimatePresence>{reveal ? <Reveal key={reveal.key} ev={reveal.ev} nameOf={nameOf} onStamp={(bluff) => {
         if (bluff) {
           shakeIt()
+          navigator.vibrate?.([60, 40, 60])
         }
       }} /> : null}</AnimatePresence>
 
@@ -689,21 +714,27 @@ function Hand({
     ro.observe(el)
     return () => ro.disconnect()
   }, [handRef])
+  const compact = useCompact()
   const n = cards.length
   const { width, cw, ch } = box
-  const maxRot = Math.min(9, n * 1.1)
+  const maxRot = compact ? 0 : Math.min(9, n * 1.1)
   const overhang = ch * 1.2 * Math.sin((maxRot * Math.PI) / 180)
-  const spacing = n > 1 ? Math.max(8, Math.min(cw * 0.8, (width - cw - overhang * 2 - 10) / (n - 1))) : 0
+  let spacing = n > 1 ? Math.max(8, Math.min(cw * 0.8, (width - cw - overhang * 2 - 10) / (n - 1))) : 0
+  if (compact && n > 1) {
+    spacing = Math.min(cw * 0.8, Math.max(cw * 0.56, (width - cw - 16) / (n - 1)))
+  }
   const tight = spacing < cw * 0.5
+  const innerWidth = compact ? Math.max(width, (n - 1) * spacing + cw + 24) : width
   return (
-    <div className={`hand${active ? ' active' : ''}${tight ? ' tight' : ''}`} ref={handRef}>
+    <div className={`hand${active ? ' active' : ''}${tight ? ' tight' : ''}${compact ? ' compact' : ''}${compact && innerWidth > width + 1 ? ' scrolls' : ''}`} ref={handRef}>
+      <div className="hand-inner" style={{ width: innerWidth }}>
       <AnimatePresence>
         {cards.map((c, i) => {
           const off = i - (n - 1) / 2
           const sel = selected.includes(c)
           const x = off * spacing
           const norm = n > 1 ? off / ((n - 1) / 2) : 0
-          const y = norm * norm * 18 - (sel ? 30 : 0)
+          const y = compact ? (sel ? -20 : 0) : norm * norm * 18 - (sel ? 30 : 0)
           const rot = norm * maxRot
           return (
             <motion.div
@@ -737,6 +768,7 @@ function Hand({
           )
         })}
       </AnimatePresence>
+      </div>
     </div>
   )
 }

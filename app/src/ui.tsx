@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { setSfx, setVolume, useAudio, startMusic } from './audio'
 import { setSetting, Settings, useSettings } from './settings'
@@ -212,4 +212,17 @@ export function Toasts({ items }: { items: Toast[] }) {
       </AnimatePresence>
     </div>
   )
+}
+
+const COMPACT_QUERY = '(max-width: 760px), (max-height: 520px)'
+
+export function useCompact(): boolean {
+  const [on, setOn] = useState(() => matchMedia(COMPACT_QUERY).matches)
+  useEffect(() => {
+    const mq = matchMedia(COMPACT_QUERY)
+    const l = () => setOn(mq.matches)
+    mq.addEventListener('change', l)
+    return () => mq.removeEventListener('change', l)
+  }, [])
+  return on
 }
