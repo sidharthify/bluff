@@ -1,5 +1,6 @@
 name = "bluff"
 main = "src/index.ts"
+account_id = "d38dd2ed263bd1b7d4cc1db2996aebea"
 compatibility_date = "2026-12-01"
 workers_dev = false
 routes = [{ pattern = "bluff.sidharthify.tech", custom_domain = true }]
