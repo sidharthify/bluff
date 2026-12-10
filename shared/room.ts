@@ -1,0 +1,298 @@
+import { callBluff, skip, Card, CALL_WINDOW_MS, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pass, play, Rank } from './engine'
+
+export interface Seat {
+  id: string
+  token: string
+  name: string
+  connected: boolean
+  wins: number
+}
+
+export interface RoomState {
+  code: string
+  host: string | null
+  seats: Seat[]
+  game: Game | null
+  phase: 'lobby' | 'playing' | 'over'
+  starter: string | null
+  round: number
+  owner: string | null
+}
+
+export type Notice =
+  | { type: 'joined'; id: string; name: string }
+  | { type: 'left'; id: string; name: string }
+  | { type: 'back'; id: string; name: string }
+  | { type: 'host'; id: string; name: string }
+  | { type: 'kicked'; id: string; name: string }
+
+export type ClientMsg =
+  | { t: 'hello'; token: string; name: string }
+  | { t: 'start' }
+  | { t: 'play'; cards: Card[]; claim: Rank }
+  | { t: 'pass' }
+  | { t: 'call' }
+  | { t: 'lobby' }
+  | { t: 'kick'; id: string }
+  | { t: 'skip' }
+
+export interface SeatView {
+  id: string
+  name: string
+  connected: boolean
+  wins: number
+  count: number
+}
+
+export interface PileView {
+  by: string
+  count: number
+  claim: Rank
+  opener: boolean
+}
+
+export interface View {
+  code: string
+  phase: RoomState['phase']
+  host: string | null
+  you: string
+  seats: SeatView[]
+  hand: Card[]
+  turn: string | null
+  rank: Rank | null
+  pile: PileView[]
+  callOpen: boolean
+  passes: string[]
+  windowLeft: number
+  discarded: number
+  winner: string | null
+  openerPending: boolean
+  starter: string | null
+  round: number
+}
+
+export type ServerMsg =
+  | { t: 'state'; view: View; events: GameEvent[]; notices: Notice[] }
+  | { t: 'error'; error: string }
+  | { t: 'denied'; error: string }
+
+export function emptyRoom(code: string): RoomState {
+  return { code, host: null, seats: [], game: null, phase: 'lobby', starter: null, round: 0, owner: null }
+}
+
+function cleanName(name: string): string {
+  const n = (name || '').replace(/\s+/g, ' ').trim().slice(0, 16)
+  if (n) {
+    return n
+  }
+  return 'someone'
+}
+
+function randomId(): string {
+  return Math.random().toString(36).slice(2, 10)
+}
+
+export type Outcome = { events: GameEvent[]; notices?: Notice[]; error?: string; denied?: string; seat?: Seat; drop?: string }
+
+function setHost(room: RoomState, seat: Seat | undefined, notices: Notice[]) {
+  const next = seat ? seat.id : null
+  if (room.host === next) {
+    return
+  }
+  room.host = next
+  if (seat) {
+    notices.push({ type: 'host', id: seat.id, name: seat.name })
+  }
+}
+
+export function join(room: RoomState, token: string, name: string): Outcome {
+  const notices: Notice[] = []
+  const existing = room.seats.find((s) => s.token === token)
+  if (existing) {
+    const wasGone = !existing.connected
+    existing.connected = true
+    if (room.phase === 'lobby') {
+      existing.name = cleanName(name)
+    }
+    if (wasGone) {
+      notices.push({ type: 'back', id: existing.id, name: existing.name })
+    }
+    if (room.owner === token || !room.host) {
+      setHost(room, existing, notices)
+    }
+    return { events: [], notices, seat: existing }
+  }
+  if (room.phase !== 'lobby') {
+    return { events: [], denied: "they've already started, wait for this game to end" }
+  }
+  if (room.seats.filter((s) => s.connected).length >= MAX_PLAYERS) {
+    return { events: [], denied: 'room is full' }
+  }
+  if (room.seats.length >= MAX_PLAYERS) {
+    const gone = room.seats.findIndex((s) => !s.connected)
+    room.seats.splice(gone, 1)
+  }
+  const seat: Seat = { id: randomId(), token, name: cleanName(name), connected: true, wins: 0 }
+  room.seats.push(seat)
+  notices.push({ type: 'joined', id: seat.id, name: seat.name })
+  if (!room.owner) {
+    room.owner = token
+    room.host = seat.id
+  }
+  if (room.owner === token || !room.host) {
+    setHost(room, seat, notices)
+  }
+  return { events: [], notices, seat }
+}
+
+export function leave(room: RoomState, id: string): Notice[] {
+  const notices: Notice[] = []
+  const seat = room.seats.find((s) => s.id === id)
+  if (!seat || !seat.connected) {
+    return notices
+  }
+  seat.connected = false
+  notices.push({ type: 'left', id: seat.id, name: seat.name })
+  if (room.host === id) {
+    setHost(room, room.seats.find((s) => s.connected), notices)
+  }
+  return notices
+}
+
+export function anyoneHere(room: RoomState): boolean {
+  return room.seats.some((s) => s.connected)
+}
+
+export function handle(room: RoomState, id: string, msg: ClientMsg, now: number): Outcome {
+  const g = room.game
+  switch (msg.t) {
+    case 'start': {
+      if (room.host !== id) {
+        return { events: [], error: 'only the host can start' }
+      }
+      if (room.phase === 'playing') {
+        return { events: [], error: 'already playing' }
+      }
+      room.seats = room.seats.filter((s) => s.connected)
+      if (room.seats.length < MIN_PLAYERS) {
+        return { events: [], error: 'need at least 2 people' }
+      }
+      const made = newGame(room.seats.map((s) => ({ id: s.id, name: s.name })))
+      room.game = made.game
+      room.phase = 'playing'
+      room.round += 1
+      room.starter = made.game.players[made.game.turn].id
+      return { events: made.events }
+    }
+    case 'lobby': {
+      if (room.host !== id) {
+        return { events: [], error: 'only the host can do that' }
+      }
+      if (room.phase !== 'over') {
+        return { events: [], error: 'game is still going' }
+      }
+      room.phase = 'lobby'
+      room.game = null
+      return { events: [] }
+    }
+    case 'kick': {
+      if (room.host !== id || room.phase !== 'lobby' || msg.id === id) {
+        return { events: [], error: "can't kick right now" }
+      }
+      const gone = room.seats.find((s) => s.id === msg.id)
+      if (!gone) {
+        return { events: [], error: "they're not here" }
+      }
+      room.seats = room.seats.filter((s) => s.id !== msg.id)
+      return { events: [], notices: [{ type: 'kicked', id: gone.id, name: gone.name }], drop: gone.id }
+    }
+    case 'skip': {
+      if (!g || room.phase !== 'playing') {
+        return { events: [], error: 'no game running' }
+      }
+      if (room.host !== id) {
+        return { events: [], error: 'only the host can skip people' }
+      }
+      const stuck = room.seats.find((s) => s.id === g.players[g.turn].id)
+      if (!stuck || stuck.connected) {
+        return { events: [], error: "they're still here, give them a sec" }
+      }
+      const r = skip(g, now)
+      if (!r.ok) {
+        return { events: [], error: r.error }
+      }
+      if (g.winner) {
+        room.phase = 'over'
+        const w = room.seats.find((s) => s.id === g.winner)
+        if (w) {
+          w.wins += 1
+        }
+      }
+      return { events: r.events }
+    }
+    case 'play':
+    case 'pass':
+    case 'call': {
+      if (!g || room.phase !== 'playing') {
+        return { events: [], error: 'no game running' }
+      }
+      let r
+      if (msg.t === 'play') {
+        r = play(g, id, Array.isArray(msg.cards) ? msg.cards : [], msg.claim, now)
+      } else if (msg.t === 'pass') {
+        r = pass(g, id, now)
+      } else {
+        r = callBluff(g, id)
+      }
+      if (!r.ok) {
+        return { events: [], error: r.error }
+      }
+      if (g.winner) {
+        room.phase = 'over'
+        const w = room.seats.find((s) => s.id === g.winner)
+        if (w) {
+          w.wins += 1
+        }
+      }
+      return { events: r.events }
+    }
+    default:
+      return { events: [], error: 'unknown message' }
+  }
+}
+
+export function viewFor(room: RoomState, id: string, now: number): View {
+  const g = room.game
+  const counts = new Map<string, number>()
+  if (g) {
+    for (const p of g.players) {
+      counts.set(p.id, p.hand.length)
+    }
+  }
+  const me = g ? g.players.find((p) => p.id === id) : undefined
+  let windowLeft = 0
+  if (g && g.callOpen && g.lastPlay) {
+    windowLeft = Math.max(0, CALL_WINDOW_MS - (now - g.lastPlay.at))
+  }
+  return {
+    code: room.code,
+    phase: room.phase,
+    host: room.host,
+    you: id,
+    seats: room.seats.map((s) => ({ id: s.id, name: s.name, connected: s.connected, wins: s.wins, count: counts.get(s.id) ?? 0 })),
+    hand: me ? me.hand : [],
+    turn: g && !g.winner ? g.players[g.turn].id : null,
+    rank: g ? g.rank : null,
+    pile: g ? g.pile.map((p) => ({ by: p.by, count: p.cards.length, claim: p.claim, opener: p.opener })) : [],
+    callOpen: g ? g.callOpen : false,
+    passes: g ? g.passes : [],
+    windowLeft,
+    discarded: g ? g.discarded : 0,
+    winner: g ? g.winner : null,
+    openerPending: g ? g.openerPending : false,
+    starter: room.starter,
+    round: room.round,
+  }
+}
+
+export { OPENER }
