@@ -122,6 +122,35 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
             label="halves"
             hint="half of an even rank counts as it, so a 2 passes as a 4 and a 4 as an 8"
           />
+          <div className="brvtal faces">face cards</div>
+          <Switch
+            on={view.rules.jacks}
+            disabled={!isHost}
+            onClick={() => send({ t: 'rules', rules: { jacks: !view.rules.jacks } })}
+            label="jacks"
+            hint="get away with 2 or more jacks and you dump one more card face up"
+          />
+          <Switch
+            on={view.rules.queens}
+            disabled={!isHost}
+            onClick={() => send({ t: 'rules', rules: { queens: !view.rules.queens } })}
+            label="queens"
+            hint="get caught lying on 2 or more queens and you pick the rank whoever leads next has to play"
+          />
+          <Switch
+            on={view.rules.kings}
+            disabled={!isHost}
+            onClick={() => send({ t: 'rules', rules: { kings: !view.rules.kings } })}
+            label="kings"
+            hint="get called on 2 or more real kings and you peek at one of the caller's cards"
+          />
+          <Switch
+            on={view.rules.aces}
+            disabled={!isHost}
+            onClick={() => send({ t: 'rules', rules: { aces: !view.rules.aces } })}
+            label="aces"
+            hint="claim 4 aces after the first round and you snap duel the next player for who controls the call"
+          />
         </div>
         <div className="lobby-actions">
           {isHost ? (

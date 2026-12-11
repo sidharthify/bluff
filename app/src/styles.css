@@ -3815,3 +3815,248 @@ html[data-font='elite'] {
 .modal ul.rules li::marker {
   color: var(--gold);
 }
+
+/* face card abilities */
+
+.brvtal.faces {
+  color: var(--gold);
+}
+
+.ab-wrap {
+  z-index: 520;
+}
+
+.ab {
+  width: min(640px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+  padding: 20px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ab-title {
+  font-size: 40px;
+  line-height: 1;
+  color: var(--gold);
+  text-shadow: 0 3px 0 var(--gold-dark), 0 6px 0 var(--shadow);
+}
+
+.ab-text {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.35;
+  color: #d9d4c7;
+}
+
+.ab-foot {
+  font-size: 15px;
+  text-align: center;
+}
+
+.ab-cards {
+  --cw: 58px;
+  --ch: 81px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ab-card {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 0.08s;
+}
+
+.ab-card:hover:not(:disabled) {
+  transform: translateY(-6px);
+}
+
+.ab-card:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.ab-ranks {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.ab-timer {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--panel-dark);
+  overflow: hidden;
+}
+
+.ab-timer-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--gold);
+  transform-origin: left;
+  animation: ab-drain linear forwards;
+}
+
+.ab-timer-fill.static {
+  animation: none;
+}
+
+@keyframes ab-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.ab-wait {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 480;
+  width: min(460px, 92vw);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 19px;
+  text-align: center;
+}
+
+.seen {
+  width: min(420px, 92vw);
+  align-items: center;
+  text-align: center;
+  cursor: pointer;
+}
+
+.seen-cards {
+  --cw: 104px;
+  --ch: 145px;
+  gap: 14px;
+}
+
+.duel {
+  position: fixed;
+  inset: 0;
+  z-index: 510;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  background: rgba(7, 11, 12, 0.9);
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.duel-title {
+  font-size: 54px;
+  line-height: 1;
+  color: var(--red);
+  text-shadow: 0 4px 0 var(--red-dark), 0 8px 0 var(--shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.duel-vs {
+  font-size: 26px;
+}
+
+.duel-stakes,
+.duel-how {
+  font-size: 17px;
+  text-align: center;
+  max-width: 440px;
+}
+
+.duel-stage {
+  position: relative;
+  --cw: 128px;
+  --ch: 178px;
+  width: 320px;
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.duel-prev {
+  width: calc(var(--cw) * 0.62);
+  opacity: 0.55;
+  --cw: 80px;
+  --ch: 111px;
+}
+
+.duel-cur {
+  width: 128px;
+}
+
+.duel-count {
+  font-size: 110px;
+  color: var(--gold);
+  text-shadow: 0 6px 0 var(--gold-dark);
+}
+
+.duel-wait {
+  font-size: 22px;
+  color: var(--muted);
+}
+
+.duel-flash {
+  position: absolute;
+  top: 10px;
+  right: 0;
+  font-size: 44px;
+  pointer-events: none;
+}
+
+.duel-flash.good {
+  color: var(--green);
+}
+
+.duel-flash.bad {
+  color: var(--red);
+}
+
+.duel-timer {
+  width: min(320px, 80vw);
+}
+
+.duel-timer .ab-timer-fill {
+  background: var(--red);
+}
+
+.duel-score {
+  font-size: 30px;
+}
+
+.snap-btn {
+  min-width: 220px;
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+  .ab-title {
+    font-size: 32px;
+  }
+  .duel-title {
+    font-size: 40px;
+  }
+  .duel-stage {
+    --cw: 104px;
+    --ch: 145px;
+    height: 160px;
+  }
+  .duel-cur {
+    width: 104px;
+  }
+}

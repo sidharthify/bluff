@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useAnimate, useMotionValue, useSpring, useTransform, useVelocity } from 'motion/react'
 import { Card, countsAs, GameEvent, heatOf, MAX_PLAY, OPENER, Rank, RANKS, rankLabel, rankName, rankOf, rankValue, Rules, Suit, suitOf } from '../../shared/engine'
-import type { View } from '../../shared/room'
+import type { SeenView, View } from '../../shared/room'
 import { noticeText, type useRoom } from './net'
 import { getSettings } from './settings'
 import { CardBack, CardFace } from './Card'
+import { AbilityLayer, SeenCards } from './Abilities'
 import { sfx } from './audio'
 import { kickBackground, setHeat } from './Background'
 import { ReplayViewer } from './Replay'
@@ -95,6 +96,9 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const keyN = useRef(0)
   const viewRef = useRef(view)
   viewRef.current = view
+  const frameAt = useRef(performance.now())
+  const seenCount = useRef(view.seen?.length ?? 0)
+  const [seenShow, setSeenShow] = useState<SeenView | null>(null)
 
   const nameOf = useCallback(
     (id: string | null | undefined, cap = false) => {
@@ -168,6 +172,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       await sleep(900 + call.cards.length * 420 + 1300)
       exitTarget.current = originOf(call.loser)
       setReveal(null)
+      frameAt.current = f.at
       setView(f.view)
       setEpoch((e) => e + 1)
       sfx.sweep()
@@ -254,13 +259,45 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           pushLog({ kind: 'out', who: e.by, text: e.by === f.view.you ? 'are out' : 'is out', badge: placeName(e.place) })
         } else if (e.type === 'over') {
           pushLog({ kind: 'last', who: e.loser, text: e.loser === f.view.you ? 'are last' : 'is last' })
+        } else if (e.type === 'dump') {
+          sfx.card(0)
+          pushLog({ kind: 'extra', who: e.by, text: 'dumped one more face up', badge: `jacks, ${rankName(rankOf(e.card), 1)}` })
+        } else if (e.type === 'peek') {
+          const of = e.of === f.view.you ? 'your' : `${nameOf(e.of)}'s`
+          pushLog({ kind: 'note', who: e.by, text: e.from === 'hand' ? `peeked at one of ${of} cards` : `saw 2 of ${of} aces`, badge: e.from === 'hand' ? 'kings' : 'duel' })
+        } else if (e.type === 'force') {
+          sfx.select()
+          showBanner({ big: plural(e.rank), small: e.next === f.view.you ? `${nameOf(e.by)} says you lead with these` : `${nameOf(e.by, true)} picked for ${nameOf(e.next)}`, tone: 'gold' })
+          pushLog({ kind: 'note', who: e.by, text: `made ${e.next === f.view.you ? 'you' : nameOf(e.next)} lead ${plural(e.rank)}`, badge: 'queens' })
+        } else if (e.type === 'duel') {
+          sfx.call()
+          kickBackground(1.2)
+          pushLog({ kind: 'note', who: e.by, text: `called 4 aces and started a duel with ${e.vs === f.view.you ? 'you' : nameOf(e.vs)}`, badge: 'aces' })
+        } else if (e.type === 'duelEnd') {
+          let big = 'duel tied'
+          if (e.winner) {
+            big = e.winner === f.view.you ? 'you won the duel' : `${nameOf(e.winner)} won the duel`
+          }
+          if (e.winner === f.view.you) {
+            sfx.legit()
+          } else {
+            sfx.caught()
+          }
+          showBanner({ big, small: `${e.scores[0]} to ${e.scores[1]}`, tone: e.winner ? 'gold' : 'plain' })
+          pushLog({ kind: 'note', text: `${big}, ${e.scores[0]} to ${e.scores[1]}`, badge: 'aces' })
         }
       }
+      frameAt.current = f.at
       setView(f.view)
     }
     if (f.view.callOpen && f.view.windowLeft > 0) {
       setWindowEnd(f.at + f.view.windowLeft)
     }
+    const seen = f.view.seen ?? []
+    if (seen.length > seenCount.current) {
+      setSeenShow(seen[seen.length - 1])
+    }
+    seenCount.current = seen.length
     if (f.view.turn === f.view.you && prev.turn !== f.view.you && f.view.phase === 'playing') {
       setTimeout(() => sfx.turn(), 250)
       navigator.vibrate?.(35)
@@ -292,12 +329,15 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     return () => clearTimeout(t)
   }, [windowEnd])
 
-  const myTurn = view.turn === view.you && view.phase === 'playing' && !reveal
+  const pending = view.pending ?? null
+  const myTurn = view.turn === view.you && view.phase === 'playing' && !reveal && !pending
   const hand = view.hand
   const fresh = view.rank === null && !view.openerPending
   const lastPlay = view.pile.length ? view.pile[view.pile.length - 1] : null
   const locked = performance.now() < windowEnd
-  const canCall = view.callOpen && lastPlay !== null && lastPlay.by !== view.you && view.turn === view.you && view.phase === 'playing' && !reveal
+  const shielded = view.shield === view.you
+  const canCall = view.callOpen && lastPlay !== null && lastPlay.by !== view.you && view.turn === view.you && view.phase === 'playing' && !reveal && !pending && !shielded
+  const forcedLead = view.rank !== null && lastPlay === null && !view.openerPending
   const effectiveClaim: Rank | null = view.openerPending ? 'A' : view.rank ?? claim
   const mustAS = myTurn && view.openerPending && hand.includes(OPENER)
 
@@ -333,7 +373,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   }
 
   const canPlay = myTurn && !locked && selected.length > 0 && effectiveClaim !== null
-  const canPass = myTurn && !locked && view.rank !== null
+  const canPass = myTurn && !locked && lastPlay !== null
   const doPlay = () => {
     if (!canPlay || !effectiveClaim) {
       return
@@ -437,7 +477,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const others = [...view.seats.slice(meIdx + 1), ...view.seats.slice(0, Math.max(0, meIdx))]
   const colorOf = (id: string) => SEAT_COLORS[Math.max(0, view.seats.findIndex((s) => s.id === id)) % SEAT_COLORS.length]
   const turnName = nameOf(view.turn)
-  const pileCount = view.pile.reduce((n, p) => n + p.count, 0)
+  const pileCount = view.pile.reduce((n, p) => n + p.count + (p.shown?.length ?? 0), 0)
   const playing = view.phase === 'playing'
   useEffect(() => {
     setHeat(playing ? Math.min(1, pileCount / 16) : 0)
@@ -455,6 +495,10 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     turnWho = 'your turn'
     if (view.openerPending) {
       turnHint = 'play the ace of spades'
+    } else if (forcedLead && view.rank) {
+      turnHint = `you have to lead ${plural(view.rank)}`
+    } else if (shielded && view.rank) {
+      turnHint = `you lost the duel, so play ${plural(view.rank)} or pass`
     } else if (fresh && selected.length === 0) {
       turnHint = 'pick cards'
     } else if (fresh && !claim) {
@@ -638,16 +682,18 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           <div className="pile" ref={pileRef}>
             <AnimatePresence custom={exitTarget.current}>
               {view.pile.flatMap((p, gi) =>
-                Array.from({ length: p.count }, (_, ci) => {
+                Array.from({ length: p.count + (p.shown?.length ?? 0) }, (_, ci) => {
+                  const total = p.count + (p.shown?.length ?? 0)
                   const r1 = rand3(epoch, gi, ci)
                   const r2 = rand3(gi, ci, epoch + 3)
                   const r3 = rand3(ci, epoch + 7, gi)
-                  const x = (r1 - 0.5) * 70 + ci * 16 - (p.count - 1) * 8
+                  const x = (r1 - 0.5) * 70 + ci * 16 - (total - 1) * 8
                   const y = (r2 - 0.5) * 40
                   const rot = (r3 - 0.5) * 50 + ci * 5
                   const from = originOf(p.by)
+                  const dumped = ci >= p.count ? p.shown[ci - p.count] : null
                   const faceUp = p.opener && ci === 0
-                  const last = gi === view.pile.length - 1 && view.callOpen
+                  const last = gi === view.pile.length - 1 && view.callOpen && !dumped
                   return (
                     <motion.div
                       key={`${epoch}-${gi}-${ci}`}
@@ -659,7 +705,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                       transition={{ type: 'spring', stiffness: 260, damping: 22, delay: ci * 0.07 }}
                       style={{ zIndex: gi * 4 + ci }}
                     >
-                      {faceUp ? <CardFace card={OPENER} /> : <CardBack />}
+                      {dumped ? <CardFace card={dumped} /> : faceUp ? <CardFace card={OPENER} /> : <CardBack />}
                     </motion.div>
                   )
                 }),
@@ -811,7 +857,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                       ? `play ${selected.length}`
                       : `play ${countWords(selected.length, effectiveClaim)}`}
                 </Button>
-                {view.rank !== null ? (
+                {lastPlay !== null ? (
                   <Button color="gray" big disabled={!canPass} onClick={doPass} hint="P" className={locked ? 'locked' : ''}>
                     pass
                   </Button>
@@ -875,6 +921,10 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           sfx.fizzle()
         }
       }} /> : null}</AnimatePresence>
+
+      <AnimatePresence>{pending && !reveal && view.phase === 'playing' ? <AbilityLayer key={`${pending.kind}-${pending.by}`} p={pending} view={view} send={send} nameOf={nameOf} at={frameAt.current} /> : null}</AnimatePresence>
+
+      <AnimatePresence>{seenShow && !reveal ? <SeenCards key={`seen-${seenCount.current}`} seen={seenShow} nameOf={nameOf} onDone={() => setSeenShow(null)} /> : null}</AnimatePresence>
 
       <AnimatePresence>{burst ? <StreakBurst key={burst.key} level={burst.level} lost={burst.lost} onDone={() => setBurst(null)} /> : null}</AnimatePresence>
 

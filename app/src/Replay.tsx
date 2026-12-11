@@ -50,6 +50,16 @@ function describe(step: Shown, nameOf: (id: string) => string): string[] {
       out.push(`${nameOf(e.by)} ${e.by === step.you ? 'are' : 'is'} out, ${placeName(e.place)}`)
     } else if (e.type === 'over') {
       out.push(`${nameOf(e.loser)} ${e.loser === step.you ? 'are' : 'is'} last`)
+    } else if (e.type === 'dump') {
+      out.push(`${nameOf(e.by)} got away with jacks and dumped ${rankName(rankOf(e.card), 1)} face up`)
+    } else if (e.type === 'peek') {
+      out.push(e.from === 'hand' ? `${nameOf(e.by)} peeked at one of ${nameOf(e.of)}'s cards` : `${nameOf(e.by)} saw 2 of ${nameOf(e.of)}'s aces`)
+    } else if (e.type === 'force') {
+      out.push(`${nameOf(e.by)} made ${nameOf(e.next)} lead ${rankName(e.rank, 2)}`)
+    } else if (e.type === 'duel') {
+      out.push(`${nameOf(e.by)} called 4 aces, snap duel with ${nameOf(e.vs)}`)
+    } else if (e.type === 'duelEnd') {
+      out.push(e.winner ? `${nameOf(e.winner)} won the duel ${e.scores[0]} to ${e.scores[1]}` : `duel tied ${e.scores[0]} to ${e.scores[1]}`)
     }
   }
   return out
@@ -183,6 +193,9 @@ export function ReplayViewer({ replay, you, onClose }: { replay: Replay; you: st
                 <div className="mini-row">
                   {p.cards.map((c) => (
                     <MiniCard key={c} card={c} bad={isLie(p, c, replay.rules)} />
+                  ))}
+                  {(p.shown ?? []).map((c) => (
+                    <MiniCard key={c} card={c} />
                   ))}
                 </div>
               </div>
