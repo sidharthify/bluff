@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 export interface Settings {
   background: 'moving' | 'still' | 'off'
+  pattern: 'rangoli' | 'swirl'
   crt: boolean
   vhs: boolean
   shake: boolean
@@ -11,6 +12,7 @@ export interface Settings {
 
 const DEFAULTS: Settings = {
   background: 'moving',
+  pattern: 'rangoli',
   crt: true,
   vhs: false,
   shake: true,

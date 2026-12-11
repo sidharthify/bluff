@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useEffect, useState } from 'react'
+import { ReactNode, useCallback, useEffect, useId, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { setSfx, setVolume, useAudio, startMusic } from './audio'
 import { setSetting, Settings, useSettings } from './settings'
@@ -103,11 +103,12 @@ export function Switch({ on, onClick, label, hint, disabled }: { on: boolean; on
 }
 
 function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void }) {
+  const id = useId()
   return (
     <div className="segmented">
       {options.map((o) => (
         <button key={o.v} className={o.v === value ? 'on' : ''} onClick={() => onChange(o.v)}>
-          {value === o.v ? <motion.span layoutId="seg" className="seg-bg" transition={{ type: 'spring', stiffness: 600, damping: 35 }} /> : null}
+          {value === o.v ? <motion.span layoutId={id} className="seg-bg" transition={{ type: 'spring', stiffness: 600, damping: 35 }} /> : null}
           <span className="seg-label">{o.label}</span>
         </button>
       ))}
@@ -119,7 +120,7 @@ export function SettingsButton() {
   const [open, setOpen] = useState(false)
   const s = useSettings()
   const { sfxOn } = useAudio()
-  const flip = (k: keyof Omit<Settings, 'background'>) => setSetting(k, !s[k])
+  const flip = (k: keyof Omit<Settings, 'background' | 'pattern'>) => setSetting(k, !s[k])
   useEscape(open, () => setOpen(false))
   return (
     <>
@@ -153,6 +154,17 @@ export function SettingsButton() {
                     { v: 'moving', label: 'moving' },
                     { v: 'still', label: 'still' },
                     { v: 'off', label: 'off' },
+                  ]}
+                />
+              </div>
+              <div className="setting-row">
+                <span>pattern</span>
+                <Segmented
+                  value={s.pattern}
+                  onChange={(v) => setSetting('pattern', v)}
+                  options={[
+                    { v: 'rangoli', label: 'rangoli' },
+                    { v: 'swirl', label: 'swirl' },
                   ]}
                 />
               </div>

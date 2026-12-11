@@ -6,7 +6,7 @@ import { noticeText, type useRoom } from './net'
 import { getSettings } from './settings'
 import { CardBack, CardFace } from './Card'
 import { sfx } from './audio'
-import { kickBackground } from './Background'
+import { kickBackground, setHeat } from './Background'
 import { ReplayViewer } from './Replay'
 import { AudioControls, Button, Help, placeName, SEAT_COLORS, SettingsButton, useCompact } from './ui'
 
@@ -368,6 +368,11 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const colorOf = (id: string) => SEAT_COLORS[Math.max(0, view.seats.findIndex((s) => s.id === id)) % SEAT_COLORS.length]
   const turnName = nameOf(view.turn)
   const pileCount = view.pile.reduce((n, p) => n + p.count, 0)
+  const playing = view.phase === 'playing'
+  useEffect(() => {
+    setHeat(playing ? Math.min(1, pileCount / 16) : 0)
+  }, [playing, pileCount])
+  useEffect(() => () => setHeat(0), [])
   const pileHeat = view.rules ? heatOf(view.pile.length, view.rules) : 0
   const oddLive = view.rules !== undefined && view.rules.odd && view.rank !== null && view.pile.length > 0 && rankValue(view.rank) % 2 === 1
 

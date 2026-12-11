@@ -8,7 +8,7 @@ void main() {
 }
 `
 
-const FRAG = `
+const HEAD = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -18,6 +18,7 @@ uniform vec2 res;
 uniform float time;
 uniform float kick;
 uniform float mood;
+uniform float heat;
 uniform vec3 c0;
 uniform vec3 c1;
 uniform vec3 c2;
@@ -48,18 +49,9 @@ float fbm(vec2 p) {
   return v;
 }
 
-void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / res.y;
-  float r = length(uv) + 0.001;
-  float a = atan(uv.y, uv.x + 0.0001);
-  float spin = time * (0.05 + 0.13 * mood);
-  float twist = (0.9 + 1.4 * mood + kick * 1.6) / (r + 0.35);
-  float ang = a + spin + twist;
-  vec2 p = vec2(cos(ang), sin(ang)) * r * 2.6;
-  float w = fbm(p * 0.8 + time * 0.03);
-  float n = fbm(p + w * 1.6 - time * 0.02);
-  float arms = 0.5 + 0.5 * sin(a * 3.0 + log(r) * 5.0 - time * (0.25 + 0.4 * mood) + w * 3.0);
-  float v = mix(n, arms, 0.3 + 0.25 * mood);
+`
+
+const TAIL = `
   float q = floor(v * 6.0) / 5.0;
   vec3 col = c0;
   col = mix(col, c1, step(0.35, q));
@@ -73,7 +65,53 @@ void main() {
 }
 `
 
-const PALETTE = ['#0b1412', '#122720', '#19382b', '#51211c', '#b03f33']
+const OPEN = `
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * res) / res.y;
+  float r = length(uv) + 0.001;
+  float a = atan(uv.y, uv.x + 0.0001);
+`
+
+const SWIRL = `
+  float spin = time * (0.05 + 0.13 * mood);
+  float twist = (0.9 + 1.4 * mood + kick * 1.6) / (r + 0.35);
+  float ang = a + spin + twist;
+  vec2 p = vec2(cos(ang), sin(ang)) * r * 2.6;
+  float w = fbm(p * 0.8 + time * 0.03);
+  float n = fbm(p + w * 1.6 - time * 0.02);
+  float arms = 0.5 + 0.5 * sin(a * 3.0 + log(r) * 5.0 - time * (0.25 + 0.4 * mood) + w * 3.0);
+  float v = mix(n, arms, 0.3 + 0.25 * mood);
+`
+
+const RANGOLI = `
+  float w = fbm(uv * 2.5 + time * 0.04);
+  float k = (r + (w - 0.5) * 0.04) * 11.0 - time * (0.3 + heat * 0.5);
+  float ring = fract(k);
+  float id = floor(k);
+  float dir = mod(id, 2.0) * 2.0 - 1.0;
+  float n = 8.0 + 8.0 * mod(id, 2.0);
+  float a2 = a + id * 0.37 + dir * time * 0.03;
+  float petal = abs(cos(a2 * n * 0.5));
+  float tone = mod(id, 3.0);
+  float v = 0.2 + 0.25 * step(0.5, fract(a2 * n / 6.2831853 + 0.5));
+  if (petal > ring * 1.15 + 0.08) {
+    v = tone < 0.5 ? 0.8 : 0.62;
+  } else if (ring > 0.9 && petal > 0.85) {
+    v = 1.0;
+  }
+`
+
+const FRAGS: Record<Pattern, string> = {
+  swirl: HEAD + OPEN + SWIRL + TAIL,
+  rangoli: HEAD + OPEN + RANGOLI + TAIL,
+}
+
+type Pattern = 'rangoli' | 'swirl'
+
+const PALETTES: Record<Pattern, string[]> = {
+  swirl: ['#0b1412', '#122720', '#19382b', '#51211c', '#b03f33'],
+  rangoli: ['#0a1b15', '#0f3126', '#1b4b38', '#6d1a1a', '#c9a44c'],
+}
 
 function hex(h: string): [number, number, number] {
   const n = parseInt(h.slice(1), 16)
@@ -83,6 +121,11 @@ function hex(h: string): [number, number, number] {
 let kickTarget = 0
 export function kickBackground(amount = 1) {
   kickTarget = Math.max(kickTarget, amount)
+}
+
+let heatTarget = 0
+export function setHeat(h: number) {
+  heatTarget = Math.max(0, Math.min(1, h))
 }
 
 let moodTarget = 1
@@ -98,10 +141,10 @@ export function setMood(m: 'menu' | 'lobby' | 'table') {
 
 type Renderer = {
   resize: (w: number, h: number) => void
-  draw: (time: number, kick: number, mood: number) => void
+  draw: (time: number, kick: number, mood: number, heat: number) => void
 }
 
-function glRenderer(canvas: HTMLCanvasElement): Renderer | null {
+function glRenderer(canvas: HTMLCanvasElement, pattern: Pattern): Renderer | null {
   const gl = (canvas.getContext('webgl', { antialias: false, alpha: false }) || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null
   if (!gl) {
     return null
@@ -120,7 +163,7 @@ function glRenderer(canvas: HTMLCanvasElement): Renderer | null {
     return s
   }
   const vs = sh(gl.VERTEX_SHADER, VERT)
-  const fs = sh(gl.FRAGMENT_SHADER, FRAG)
+  const fs = sh(gl.FRAGMENT_SHADER, FRAGS[pattern])
   const prog = gl.createProgram()
   if (!vs || !fs || !prog) {
     return null
@@ -142,7 +185,8 @@ function glRenderer(canvas: HTMLCanvasElement): Renderer | null {
   const uTime = gl.getUniformLocation(prog, 'time')
   const uKick = gl.getUniformLocation(prog, 'kick')
   const uMood = gl.getUniformLocation(prog, 'mood')
-  PALETTE.forEach((c, i) => gl.uniform3fv(gl.getUniformLocation(prog, `c${i}`), hex(c)))
+  const uHeat = gl.getUniformLocation(prog, 'heat')
+  PALETTES[pattern].forEach((c, i) => gl.uniform3fv(gl.getUniformLocation(prog, `c${i}`), hex(c)))
   return {
     resize(w, h) {
       canvas.width = w
@@ -150,8 +194,9 @@ function glRenderer(canvas: HTMLCanvasElement): Renderer | null {
       gl.viewport(0, 0, w, h)
       gl.uniform2f(uRes, w, h)
     },
-    draw(time, kick, mood) {
+    draw(time, kick, mood, heat) {
       gl.uniform1f(uTime, time)
+      gl.uniform1f(uHeat, heat)
       gl.uniform1f(uKick, kick)
       gl.uniform1f(uMood, mood)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -159,7 +204,7 @@ function glRenderer(canvas: HTMLCanvasElement): Renderer | null {
   }
 }
 
-function cpuRenderer(canvas: HTMLCanvasElement): Renderer | null {
+function cpuRenderer(canvas: HTMLCanvasElement, pattern: Pattern): Renderer | null {
   const ctx = canvas.getContext('2d')
   if (!ctx) {
     return null
@@ -206,7 +251,7 @@ function cpuRenderer(canvas: HTMLCanvasElement): Renderer | null {
     const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)))
     return t * t * (3 - 2 * t)
   }
-  const pal = PALETTE.map(hex)
+  const pal = PALETTES[pattern].map(hex)
   let img: ImageData | null = null
   return {
     resize(w, h) {
@@ -214,7 +259,7 @@ function cpuRenderer(canvas: HTMLCanvasElement): Renderer | null {
       canvas.height = h
       img = ctx.createImageData(w, h)
     },
-    draw(time, kick, mood) {
+    draw(time, kick, mood, heat) {
       if (!img) {
         return
       }
@@ -234,13 +279,34 @@ function cpuRenderer(canvas: HTMLCanvasElement): Renderer | null {
           const uy = (h - py - 0.5 * h) / h
           const r = Math.hypot(ux, uy) + 0.001
           const a = Math.atan2(uy, ux + 0.0001)
-          const ang = a + spin + twistBase / (r + 0.35)
-          const qx = Math.cos(ang) * r * 2.6
-          const qy = Math.sin(ang) * r * 2.6
-          const wv = fbm(qx * 0.8 + time * 0.03, qy * 0.8 + time * 0.03)
-          const n = fbm(qx + wv * 1.6 - time * 0.02, qy + wv * 1.6 - time * 0.02)
-          const arms = 0.5 + 0.5 * Math.sin(a * 3 + Math.log(r) * 5 - armSpeed + wv * 3)
-          const v = n + (arms - n) * mixAmt
+          let v = 0
+          if (pattern === 'swirl') {
+            const ang = a + spin + twistBase / (r + 0.35)
+            const qx = Math.cos(ang) * r * 2.6
+            const qy = Math.sin(ang) * r * 2.6
+            const wv = fbm(qx * 0.8 + time * 0.03, qy * 0.8 + time * 0.03)
+            const n = fbm(qx + wv * 1.6 - time * 0.02, qy + wv * 1.6 - time * 0.02)
+            const arms = 0.5 + 0.5 * Math.sin(a * 3 + Math.log(r) * 5 - armSpeed + wv * 3)
+            v = n + (arms - n) * mixAmt
+          } else {
+            const wv = fbm(ux * 2.5 + time * 0.04, uy * 2.5 + time * 0.04)
+            const k = (r + (wv - 0.5) * 0.04) * 11 - time * (0.3 + heat * 0.5)
+            const id = Math.floor(k)
+            const ring = k - id
+            const odd = ((id % 2) + 2) % 2
+            const dir = odd * 2 - 1
+            const n = 8 + 8 * odd
+            const a2 = a + id * 0.37 + dir * time * 0.03
+            const petal = Math.abs(Math.cos(a2 * n * 0.5))
+            const tone = ((id % 3) + 3) % 3
+            const fr = a2 * n / (Math.PI * 2) + 0.5
+            v = 0.2 + 0.25 * (fr - Math.floor(fr) >= 0.5 ? 1 : 0)
+            if (petal > ring * 1.15 + 0.08) {
+              v = tone < 0.5 ? 0.8 : 0.62
+            } else if (ring > 0.9 && petal > 0.85) {
+              v = 1
+            }
+          }
           const q = Math.floor(v * 6) / 5
           let band = 0
           if (q >= 0.35) {
@@ -274,16 +340,17 @@ export function Background() {
   const ref = useRef<HTMLCanvasElement>(null)
   const settings = useSettings()
   const mode = settings.background
+  const pattern = settings.pattern
   useEffect(() => {
     if (mode === 'off') {
       return
     }
     const canvas = ref.current!
-    let r = glRenderer(canvas)
+    let r = glRenderer(canvas, pattern)
     let scale = 5
     let frameGap = 0
     if (!r) {
-      r = cpuRenderer(canvas)
+      r = cpuRenderer(canvas, pattern)
       scale = 10
       frameGap = 1000 / 24
       document.documentElement.dataset.bg = 'cpu'
@@ -295,12 +362,13 @@ export function Background() {
     let raf = 0
     let kick = 0
     let mood = moodTarget
+    let heat = heatTarget
     let clock = 6
     let last = performance.now()
     let lastDraw = 0
     const resize = () => {
       renderer.resize(Math.ceil(innerWidth / scale), Math.ceil(innerHeight / scale))
-      renderer.draw(clock, kick, mood)
+      renderer.draw(clock, kick, mood, heat)
     }
     resize()
     addEventListener('resize', resize)
@@ -311,12 +379,14 @@ export function Background() {
       kickTarget *= Math.pow(0.15, dt)
       const moodMoving = Math.abs(moodTarget - mood) > 0.002
       mood += (moodTarget - mood) * Math.min(1, dt * 1.5)
+      const heatMoving = Math.abs(heatTarget - heat) > 0.002
+      heat += (heatTarget - heat) * Math.min(1, dt * 1.2)
       if (mode === 'moving') {
-        clock += dt * (1 + kick * 6 + mood * 0.6)
+        clock += dt * (1 + kick * 6 + mood * 0.6 + heat * 1.5)
       }
-      if (now - lastDraw >= frameGap && (mode === 'moving' || kick > 0.01 || moodMoving)) {
+      if (now - lastDraw >= frameGap && (mode === 'moving' || kick > 0.01 || moodMoving || heatMoving)) {
         lastDraw = now
-        renderer.draw(clock, kick, mood)
+        renderer.draw(clock, kick, mood, heat)
       }
       raf = requestAnimationFrame(frame)
     }
@@ -325,9 +395,9 @@ export function Background() {
       cancelAnimationFrame(raf)
       removeEventListener('resize', resize)
     }
-  }, [mode])
+  }, [mode, pattern])
   if (mode === 'off') {
     return <div className="bg bg-off" />
   }
-  return <canvas key={mode} ref={ref} className="bg" />
+  return <canvas key={`${mode}-${pattern}`} ref={ref} className="bg" />
 }
