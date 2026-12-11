@@ -30,6 +30,11 @@
   --lift: 5px;
   --cw: 92px;
   --ch: 128px;
+  --crown: #c9a44c;
+  --ink-S: #2b2a6b;
+  --ink-H: #b33a22;
+  --ink-D: #c46a12;
+  --ink-C: #2e6b3f;
   color-scheme: dark;
 }
 
@@ -3300,4 +3305,97 @@ button,
     line-height: 1;
     color: var(--gold);
   }
+}
+
+/* card styles */
+
+.face.s-S {
+  color: var(--ink-S);
+}
+
+.face.s-H {
+  color: var(--ink-H);
+}
+
+.face.s-D {
+  color: var(--ink-D);
+}
+
+.face.s-C {
+  color: var(--ink-C);
+}
+
+html[data-cards='block'] {
+  --card-edge: #f7eedb;
+}
+
+html[data-cards='block'] .face {
+  background:
+    repeating-radial-gradient(circle at 0 0, rgba(140, 60, 30, 0.07) 0 1px, transparent 1px 6px),
+    var(--card);
+}
+
+html[data-cards='block'] .frame {
+  border-style: dotted;
+  border-width: max(2px, 2.4cqw);
+  opacity: 0.42;
+}
+
+html[data-cards='block'] .back-inner {
+  background:
+    repeating-linear-gradient(45deg, transparent 0 7px, rgba(201, 164, 76, 0.35) 7px 8px),
+    repeating-linear-gradient(-45deg, transparent 0 7px, rgba(201, 164, 76, 0.35) 7px 8px),
+    var(--back);
+  border: 2px dotted rgba(201, 164, 76, 0.7);
+}
+
+html[data-cards='pixel'] {
+  --card: #f4eddc;
+  --back: #b8382d;
+  --back-dark: #8e2a22;
+  --crown: #f3a93b;
+  --ink-S: #1d2427;
+  --ink-H: #cf3b30;
+  --ink-D: #2f74c9;
+  --ink-C: #2b8452;
+}
+
+html[data-cards='riso'] {
+  --card: #f3eee2;
+  --back: #2a6fdb;
+  --back-dark: #1f55ab;
+  --crown: #ff4f8b;
+  --ink-S: #2a6fdb;
+  --ink-C: #2a6fdb;
+  --ink-H: #ff4f8b;
+  --ink-D: #ff4f8b;
+}
+
+html[data-cards='riso'] .face.s-S,
+html[data-cards='riso'] .face.s-C {
+  --off: rgba(255, 79, 139, 0.75);
+}
+
+html[data-cards='riso'] .face.s-H,
+html[data-cards='riso'] .face.s-D {
+  --off: rgba(42, 111, 219, 0.7);
+}
+
+html[data-cards='riso'] .face .pip,
+html[data-cards='riso'] .face .crown {
+  filter: drop-shadow(max(1px, 1.6cqw) max(1px, 1cqw) 0 var(--off));
+}
+
+html[data-cards='riso'] .corner span,
+html[data-cards='riso'] .court-letter {
+  text-shadow: max(1px, 1.6cqw) max(1px, 1cqw) 0 var(--off);
+}
+
+html[data-cards='riso'] .frame {
+  inset: 0;
+  border: 0;
+  border-radius: 0;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.5) 0.8px, transparent 1px);
+  background-size: 4px 4px;
+  opacity: 0.18;
 }

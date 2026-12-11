@@ -119,12 +119,12 @@ function cells(rows: string[], ch: string): string {
   return paths(rows.map((r) => r.replace(/./g, (c) => (c === ch ? 'X' : '.'))))
 }
 
-function Crown({ rank, color }: { rank: 'J' | 'Q' | 'K'; color: string }) {
+function Crown({ rank }: { rank: 'J' | 'Q' | 'K' }) {
   const rows = CROWNS[rank]
   return (
     <svg viewBox={`0 0 11 ${rows.length}`} shapeRendering="crispEdges" className="crown">
-      <path d={cells(rows, 'o')} fill="#f3a93b" />
-      <path d={cells(rows, 'X')} fill={color} />
+      <path d={cells(rows, 'o')} fill="var(--crown)" />
+      <path d={cells(rows, 'X')} fill="currentColor" />
     </svg>
   )
 }
@@ -159,12 +159,11 @@ export function CardFace({ card }: { card: CardT }) {
   const s = suitOf(card)
   const label = rankLabel(r)
   const special = card === 'AS'
-  const color = SUIT_COLOR[s]
   let body
   if (r === 'J' || r === 'Q' || r === 'K') {
     const half = (
       <div className="court-half">
-        <Crown rank={r} color={color} />
+        <Crown rank={r} />
         <span className="court-letter">{label}</span>
       </div>
     )
@@ -196,7 +195,7 @@ export function CardFace({ card }: { card: CardT }) {
     )
   }
   return (
-    <div className={`face${special ? ' special' : ''}`} style={{ color }}>
+    <div className={`face s-${s}${special ? ' special' : ''}`}>
       <div className="frame" />
       <div className="corner tl">
         <span>{label}</span>

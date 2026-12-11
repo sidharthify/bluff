@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 export interface Settings {
   background: 'moving' | 'still' | 'off'
   pattern: 'rangoli' | 'swirl'
+  cards: 'block' | 'riso' | 'pixel'
   crt: boolean
   vhs: boolean
   shake: boolean
@@ -13,6 +14,7 @@ export interface Settings {
 const DEFAULTS: Settings = {
   background: 'moving',
   pattern: 'rangoli',
+  cards: 'block',
   crt: true,
   vhs: false,
   shake: true,
@@ -36,6 +38,7 @@ function apply() {
   root.dataset.crt = current.crt ? 'on' : 'off'
   root.dataset.vhs = current.vhs ? 'on' : 'off'
   root.dataset.wobble = current.wobble ? 'on' : 'off'
+  root.dataset.cards = current.cards
 }
 apply()
 

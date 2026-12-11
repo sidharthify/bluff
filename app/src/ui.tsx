@@ -120,7 +120,7 @@ export function SettingsButton() {
   const [open, setOpen] = useState(false)
   const s = useSettings()
   const { sfxOn } = useAudio()
-  const flip = (k: keyof Omit<Settings, 'background' | 'pattern'>) => setSetting(k, !s[k])
+  const flip = (k: keyof Omit<Settings, 'background' | 'pattern' | 'cards'>) => setSetting(k, !s[k])
   useEscape(open, () => setOpen(false))
   return (
     <>
@@ -165,6 +165,18 @@ export function SettingsButton() {
                   options={[
                     { v: 'rangoli', label: 'rangoli' },
                     { v: 'swirl', label: 'swirl' },
+                  ]}
+                />
+              </div>
+              <div className="setting-row">
+                <span>cards</span>
+                <Segmented
+                  value={s.cards}
+                  onChange={(v) => setSetting('cards', v)}
+                  options={[
+                    { v: 'block', label: 'block print' },
+                    { v: 'riso', label: 'riso' },
+                    { v: 'pixel', label: 'pixel' },
                   ]}
                 />
               </div>
