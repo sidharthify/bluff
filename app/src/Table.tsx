@@ -323,6 +323,13 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     }
   }
 
+  const compact = useCompact()
+  const clearable = selected.some((c) => !(mustAS && c === OPENER))
+  const doClear = () => {
+    sfx.deselect()
+    setSelected((s) => s.filter((c) => mustAS && c === OPENER))
+  }
+
   const keys = useRef({ doPlay, doPass, doCall })
   keys.current = { doPlay, doPass, doCall }
   useEffect(() => {
@@ -686,6 +693,11 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                 ) : null}
               </>
             ) : null}
+            {compact && clearable ? (
+              <Button color="gray" onClick={doClear} className="clear-btn">
+                clear
+              </Button>
+            ) : null}
             {stuck && view.host === view.you && !reveal ? (
               <Button color="orange" big onClick={() => send({ t: 'skip' })}>
                 skip {turnName}
@@ -734,15 +746,7 @@ function Num({ n }: { n: number }) {
   )
 }
 
-function Hand({
-  cards,
-  selected,
-  toggle,
-  handRef,
-  active,
-  lockedCard,
-  match,
-}: {
+interface HandProps {
   cards: Card[]
   selected: Card[]
   toggle: (c: Card) => void
@@ -750,7 +754,9 @@ function Hand({
   active: boolean
   lockedCard: Card | null
   match: Rank | null
-}) {
+}
+
+function useHandBox(handRef: React.RefObject<HTMLDivElement | null>) {
   const [box, setBox] = useState({ width: 900, cw: 92, ch: 128 })
   useEffect(() => {
     const el = handRef.current
@@ -766,22 +772,33 @@ function Hand({
     ro.observe(el)
     return () => ro.disconnect()
   }, [handRef])
-  const compact = useCompact()
-  const n = cards.length
-  const { width, cw, ch } = box
-  const maxRot = compact ? 0 : Math.min(9, n * 1.1)
-  const overhang = ch * 1.2 * Math.sin((maxRot * Math.PI) / 180)
-  let spacing = n > 1 ? Math.max(8, Math.min(cw * 0.8, (width - cw - overhang * 2 - 10) / (n - 1))) : 0
-  if (compact && n > 1) {
-    spacing = Math.min(cw * 0.8, Math.max(cw * 0.56, (width - cw - 16) / (n - 1)))
-  }
-  const tight = spacing < cw * 0.5
-  const innerWidth = compact ? Math.max(width, (n - 1) * spacing + cw + 24) : width
-  const scrolls = compact && innerWidth > width + 1
+  return box
+}
+
+function useOrder(cards: Card[]) {
   const [order, setOrder] = useState<Card[]>(cards)
-  const [drag, setDrag] = useState<{ card: Card; from: number; to: number } | null>(null)
   const kept = order.filter((c) => cards.includes(c))
   const settled = [...kept, ...cards.filter((c) => !kept.includes(c))]
+  return [settled, setOrder] as const
+}
+
+function Hand(props: HandProps) {
+  const compact = useCompact()
+  if (compact) {
+    return <TouchHand {...props} />
+  }
+  return <DeskHand {...props} />
+}
+
+function DeskHand({ cards, selected, toggle, handRef, active, lockedCard, match }: HandProps) {
+  const { width, cw, ch } = useHandBox(handRef)
+  const n = cards.length
+  const maxRot = Math.min(9, n * 1.1)
+  const overhang = ch * 1.2 * Math.sin((maxRot * Math.PI) / 180)
+  const spacing = n > 1 ? Math.max(8, Math.min(cw * 0.8, (width - cw - overhang * 2 - 10) / (n - 1))) : 0
+  const tight = spacing < cw * 0.5
+  const [settled, setOrder] = useOrder(cards)
+  const [drag, setDrag] = useState<{ card: Card; from: number; to: number } | null>(null)
   const live = drag !== null && settled.includes(drag.card)
   let shown = settled
   if (live) {
@@ -793,13 +810,13 @@ function Hand({
     const norm = n > 1 ? off / ((n - 1) / 2) : 0
     return {
       x: off * spacing,
-      y: compact ? (sel ? -20 : 0) : norm * norm * 18 - (sel ? 30 : 0),
+      y: norm * norm * 18 - (sel ? 30 : 0),
       rot: norm * maxRot,
     }
   }
   return (
-    <div className={`hand${active ? ' active' : ''}${tight ? ' tight' : ''}${compact ? ' compact' : ''}${scrolls ? ' scrolls' : ''}`} ref={handRef}>
-      <div className="hand-inner" style={{ width: innerWidth }}>
+    <div className={`hand${active ? ' active' : ''}${tight ? ' tight' : ''}`} ref={handRef}>
+      <div className="hand-inner" style={{ width }}>
         <AnimatePresence>
           {shown.map((c, i) => {
             const sel = selected.includes(c)
@@ -815,7 +832,7 @@ function Hand({
                 held={held}
                 pinned={lockedCard === c}
                 match={match !== null && rankOf(c) === match}
-                draggable={!scrolls && n > 1}
+                draggable={n > 1}
                 onPick={() => toggle(c)}
                 onGrab={() => {
                   const from = settled.indexOf(c)
@@ -836,6 +853,223 @@ function Hand({
                   setDrag(null)
                 }}
               />
+            )
+          })}
+        </AnimatePresence>
+      </div>
+    </div>
+  )
+}
+
+const TAP_SLOP = 9
+const HOLD_MS = 330
+const HAND_PAD = 8
+const HAND_BASE = 8
+
+type Gesture = {
+  id: number
+  sx: number
+  sy: number
+  card: Card | null
+  mode: 'press' | 'scrub' | 'move'
+  timer: number
+}
+
+function buzz(ms: number) {
+  navigator.vibrate?.(ms)
+}
+
+function TouchHand({ cards, selected, toggle, handRef, active, lockedCard, match }: HandProps) {
+  const { width, cw, ch } = useHandBox(handRef)
+  const n = cards.length
+  const usable = Math.max(0, width - cw - HAND_PAD * 2)
+  const minGap = Math.max(22, cw * 0.42)
+  const cap = Math.max(1, Math.floor(usable / minGap) + 1)
+  const rows = Math.min(3, Math.max(1, Math.ceil(n / cap)))
+  const per = Math.max(1, Math.ceil(n / rows))
+  const gap = per > 1 ? Math.min(cw * 0.86, usable / (per - 1)) : 0
+  const step = Math.round(ch * 0.47)
+  const tight = gap < cw * 0.5
+  const height = ch + (rows - 1) * step + HAND_BASE + 26
+
+  const [settled, setOrder] = useOrder(cards)
+  const [peek, setPeek] = useState<Card | null>(null)
+  const [held, setHeld] = useState<{ card: Card; to: number; x: number; y: number } | null>(null)
+  const gesture = useRef<Gesture | null>(null)
+
+  const live = held !== null && settled.includes(held.card)
+  let shown = settled
+  if (live) {
+    shown = settled.filter((c) => c !== held.card)
+    shown.splice(held.to, 0, held.card)
+  }
+
+  const base = (i: number) => {
+    const row = Math.floor(i / per)
+    const col = i - row * per
+    const inRow = Math.min(per, n - row * per)
+    return { x: (col - (inRow - 1) / 2) * gap, y: -(rows - 1 - row) * step }
+  }
+
+  const local = (cx: number, cy: number) => {
+    const r = handRef.current!.getBoundingClientRect()
+    return { x: cx - (r.left + r.width / 2), y: cy - (r.bottom - HAND_BASE) }
+  }
+
+  const cardAt = (cx: number, cy: number, list: Card[]) => {
+    const p = local(cx, cy)
+    for (let i = list.length - 1; i >= 0; i--) {
+      const b = base(i)
+      const inX = p.x >= b.x - cw / 2 && p.x <= b.x + cw / 2
+      const inY = p.y <= b.y && p.y >= b.y - ch
+      if (inX && inY) {
+        return list[i]
+      }
+    }
+    return null
+  }
+
+  const nearestSlot = (cx: number, cy: number) => {
+    const p = local(cx, cy)
+    let best = 0
+    let bestD = Infinity
+    for (let i = 0; i < n; i++) {
+      const b = base(i)
+      const d = (p.x - b.x) ** 2 + ((p.y - (b.y - ch / 2)) * 1.6) ** 2
+      if (d < bestD) {
+        bestD = d
+        best = i
+      }
+    }
+    return best
+  }
+
+  const end = () => {
+    const g = gesture.current
+    if (g) {
+      clearTimeout(g.timer)
+    }
+    gesture.current = null
+    setPeek(null)
+  }
+
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (gesture.current || e.button > 0) {
+      return
+    }
+    const card = cardAt(e.clientX, e.clientY, settled)
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const g: Gesture = { id: e.pointerId, sx: e.clientX, sy: e.clientY, card, mode: 'press', timer: 0 }
+    if (card && n > 1) {
+      g.timer = window.setTimeout(() => {
+        if (gesture.current !== g || g.mode !== 'press') {
+          return
+        }
+        g.mode = 'move'
+        setPeek(null)
+        setHeld({ card, to: settled.indexOf(card), x: 0, y: 0 })
+        sfx.card(0)
+        buzz(18)
+      }, HOLD_MS)
+    }
+    gesture.current = g
+    setPeek(card)
+  }
+
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current
+    if (!g || g.id !== e.pointerId) {
+      return
+    }
+    const dx = e.clientX - g.sx
+    const dy = e.clientY - g.sy
+    if (g.mode === 'press' && Math.hypot(dx, dy) > TAP_SLOP) {
+      g.mode = 'scrub'
+      clearTimeout(g.timer)
+    }
+    if (g.mode === 'scrub') {
+      const c = cardAt(e.clientX, e.clientY, settled)
+      if (c !== peek) {
+        setPeek(c)
+        if (c) {
+          buzz(4)
+        }
+      }
+    } else if (g.mode === 'move' && held) {
+      const to = nearestSlot(e.clientX, e.clientY)
+      setHeld({ ...held, to, x: dx, y: dy })
+    }
+  }
+
+  const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current
+    if (!g || g.id !== e.pointerId) {
+      return
+    }
+    if (g.mode === 'press' && g.card) {
+      toggle(g.card)
+      buzz(8)
+    } else if (g.mode === 'move') {
+      setOrder(shown)
+      setHeld(null)
+    }
+    end()
+  }
+
+  const onCancel = () => {
+    if (held) {
+      setHeld(null)
+    }
+    end()
+  }
+
+  return (
+    <div
+      className={`hand touch${active ? ' active' : ''}${tight ? ' tight' : ''}${held ? ' moving' : ''}`}
+      ref={handRef}
+      style={{ height }}
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerCancel={onCancel}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <div className="hand-inner" style={{ width }}>
+        <AnimatePresence>
+          {shown.map((c, i) => {
+            const sel = selected.includes(c)
+            const isHeld = live && held.card === c
+            const isPeek = !held && peek === c
+            const from = isHeld ? base(settled.indexOf(c)) : null
+            const b = base(i)
+            let x = b.x
+            let y = b.y - (sel ? 16 : 0)
+            let scale = 1
+            let z = i
+            if (isPeek) {
+              y = b.y - ch * 0.62
+              scale = 1.32
+              z = 500
+            } else if (isHeld && from) {
+              x = from.x + held.x
+              y = from.y + held.y - ch * 0.35
+              scale = 1.12
+              z = 600
+            }
+            return (
+              <motion.div
+                key={c}
+                className={`card hand-card${sel ? ' selected' : ''}${isHeld ? ' held' : ''}${isPeek ? ' peek' : ''}${lockedCard === c ? ' pinned' : ''}${match !== null && rankOf(c) === match ? ' match' : ''}`}
+                initial={{ x, y: 220, opacity: 0 }}
+                animate={{ x, y, scale, opacity: 1 }}
+                exit={{ y: -320, opacity: 0, scale: 0.7, transition: { duration: 0.32, ease: [0.4, 0, 1, 1] } }}
+                transition={isHeld ? { type: 'spring', stiffness: 1400, damping: 60 } : { type: 'spring', stiffness: 520, damping: 32 }}
+                style={{ zIndex: z }}
+              >
+                <div className="tilt" style={{ animationDelay: `${(i * -0.37).toFixed(2)}s` }}>
+                  <CardFace card={c} />
+                </div>
+              </motion.div>
             )
           })}
         </AnimatePresence>

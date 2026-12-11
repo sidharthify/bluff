@@ -2292,6 +2292,12 @@ button,
     padding: 11px 12px;
   }
 
+  .actions .clear-btn {
+    flex: 0 0 auto;
+    font-size: 17px;
+    padding: 11px 14px;
+  }
+
   .claim-box .btn.big {
     min-width: 170px;
     font-size: 19px;
@@ -2308,20 +2314,37 @@ button,
     margin: 0;
   }
 
-  .hand.compact {
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+  .hand.touch {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
 
-  .hand.compact::-webkit-scrollbar {
-    display: none;
-  }
-
-  .hand.compact .hand-card {
+  .hand.touch .hand-card {
     bottom: 8px;
     transform-origin: 50% 100%;
+  }
+
+  .hand.touch .hand-card.peek .face {
+    box-shadow: 0 14px 0 rgba(0, 0, 0, 0.35);
+  }
+
+  .hand.touch .hand-card.peek.selected .face {
+    box-shadow:
+      0 0 0 3px var(--gold),
+      0 14px 0 rgba(0, 0, 0, 0.35);
+  }
+
+  .hand.tight .hand-card.peek .face .center,
+  .hand.tight .hand-card.peek .corner.br,
+  .hand.tight .hand-card.held .face .center,
+  .hand.tight .hand-card.held .corner.br {
+    opacity: 1;
+  }
+
+  .hand.touch.moving .hand-card:not(.held) .face {
+    filter: brightness(0.8);
   }
 
   .hand-card.pinned .face::after {
@@ -2397,12 +2420,6 @@ button,
   .credits {
     bottom: calc(12px + env(safe-area-inset-bottom));
     font-size: 15px;
-  }
-}
-
-@media (max-width: 760px), (max-height: 520px) {
-  .hand.compact.scrolls {
-    mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 28px), transparent 100%);
   }
 }
 
