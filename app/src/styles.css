@@ -1961,6 +1961,11 @@ html[data-vhs='on'] .back {
   text-shadow: 0 2px 0 var(--shadow);
 }
 
+.home > .hint {
+  position: static;
+  flex-shrink: 0;
+}
+
 .home > .credits {
   position: static;
   margin: auto 0 0;
