@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion, useAnimate } from 'motion/react'
+import { AnimatePresence, motion, useAnimate, useMotionValue, useSpring, useTransform, useVelocity } from 'motion/react'
 import { Card, countsAs, GameEvent, heatOf, MAX_PLAY, OPENER, Rank, RANKS, rankLabel, rankName, rankOf, rankValue, Rules, suitOf } from '../../shared/engine'
 import type { View } from '../../shared/room'
 import { noticeText, type useRoom } from './net'
@@ -776,51 +776,158 @@ function Hand({
   }
   const tight = spacing < cw * 0.5
   const innerWidth = compact ? Math.max(width, (n - 1) * spacing + cw + 24) : width
+  const scrolls = compact && innerWidth > width + 1
+  const [order, setOrder] = useState<Card[]>(cards)
+  const [drag, setDrag] = useState<{ card: Card; from: number; to: number } | null>(null)
+  const kept = order.filter((c) => cards.includes(c))
+  const settled = [...kept, ...cards.filter((c) => !kept.includes(c))]
+  const live = drag !== null && settled.includes(drag.card)
+  let shown = settled
+  if (live) {
+    shown = settled.filter((c) => c !== drag.card)
+    shown.splice(drag.to, 0, drag.card)
+  }
+  const slot = (i: number, sel: boolean) => {
+    const off = i - (n - 1) / 2
+    const norm = n > 1 ? off / ((n - 1) / 2) : 0
+    return {
+      x: off * spacing,
+      y: compact ? (sel ? -20 : 0) : norm * norm * 18 - (sel ? 30 : 0),
+      rot: norm * maxRot,
+    }
+  }
   return (
-    <div className={`hand${active ? ' active' : ''}${tight ? ' tight' : ''}${compact ? ' compact' : ''}${compact && innerWidth > width + 1 ? ' scrolls' : ''}`} ref={handRef}>
+    <div className={`hand${active ? ' active' : ''}${tight ? ' tight' : ''}${compact ? ' compact' : ''}${scrolls ? ' scrolls' : ''}`} ref={handRef}>
       <div className="hand-inner" style={{ width: innerWidth }}>
-      <AnimatePresence>
-        {cards.map((c, i) => {
-          const off = i - (n - 1) / 2
-          const sel = selected.includes(c)
-          const x = off * spacing
-          const norm = n > 1 ? off / ((n - 1) / 2) : 0
-          const y = compact ? (sel ? -20 : 0) : norm * norm * 18 - (sel ? 30 : 0)
-          const rot = norm * maxRot
-          return (
-            <motion.div
-              key={c}
-              className={`card hand-card${sel ? ' selected' : ''}${lockedCard === c ? ' pinned' : ''}${match && rankOf(c) === match ? ' match' : ''}`}
-              initial={{ x, y: 220, rotate: rot + 30, opacity: 0 }}
-              animate={{ x, y, rotate: rot, opacity: 1 }}
-              exit={{ y: -320, opacity: 0, scale: 0.7, rotate: rot * 3, transition: { duration: 0.32, ease: [0.4, 0, 1, 1] } }}
-              transition={{ type: 'spring', stiffness: 380, damping: 26 }}
-              style={{ zIndex: i }}
-              onClick={() => toggle(c)}
-              onMouseMove={(e) => {
-                const r = e.currentTarget.getBoundingClientRect()
-                const px = (e.clientX - r.left) / r.width - 0.5
-                const py = (e.clientY - r.top) / r.height - 0.5
-                e.currentTarget.style.setProperty('--tx', `${(-py * 18).toFixed(2)}deg`)
-                e.currentTarget.style.setProperty('--ty', `${(px * 22).toFixed(2)}deg`)
-                e.currentTarget.style.setProperty('--gx', `${((px + 0.5) * 100).toFixed(1)}%`)
-                e.currentTarget.style.setProperty('--gy', `${((py + 0.5) * 100).toFixed(1)}%`)
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.setProperty('--tx', '0deg')
-                e.currentTarget.style.setProperty('--ty', '0deg')
-              }}
-            >
-              <div className="tilt" style={{ animationDelay: `${(i * -0.37).toFixed(2)}s` }}>
-                <CardFace card={c} />
-                <div className="shine" />
-              </div>
-            </motion.div>
-          )
-        })}
-      </AnimatePresence>
+        <AnimatePresence>
+          {shown.map((c, i) => {
+            const sel = selected.includes(c)
+            const held = live && drag.card === c
+            return (
+              <HandCard
+                key={c}
+                card={c}
+                at={slot(held ? drag.from : i, sel)}
+                z={held ? 400 : i}
+                bob={i}
+                sel={sel}
+                held={held}
+                pinned={lockedCard === c}
+                match={match !== null && rankOf(c) === match}
+                draggable={!scrolls && n > 1}
+                onPick={() => toggle(c)}
+                onGrab={() => {
+                  const from = settled.indexOf(c)
+                  setDrag({ card: c, from, to: from })
+                  sfx.card(0)
+                }}
+                onMove={(dx) => {
+                  setDrag((d) => {
+                    if (!d || d.card !== c || spacing <= 0) {
+                      return d
+                    }
+                    const to = Math.max(0, Math.min(n - 1, d.from + Math.round(dx / spacing)))
+                    return to === d.to ? d : { ...d, to }
+                  })
+                }}
+                onDrop={() => {
+                  setOrder(shown)
+                  setDrag(null)
+                }}
+              />
+            )
+          })}
+        </AnimatePresence>
       </div>
     </div>
+  )
+}
+
+function HandCard({
+  card,
+  at,
+  z,
+  bob,
+  sel,
+  held,
+  pinned,
+  match,
+  draggable,
+  onPick,
+  onGrab,
+  onMove,
+  onDrop,
+}: {
+  card: Card
+  at: { x: number; y: number; rot: number }
+  z: number
+  bob: number
+  sel: boolean
+  held: boolean
+  pinned: boolean
+  match: boolean
+  draggable: boolean
+  onPick: () => void
+  onGrab: () => void
+  onMove: (dx: number) => void
+  onDrop: () => void
+}) {
+  const moved = useRef(false)
+  const dx = useMotionValue(0)
+  const dy = useMotionValue(0)
+  const tilt = useSpring(useTransform(useVelocity(dx), [-1600, 1600], [-28, 28], { clamp: true }), { stiffness: 320, damping: 20 })
+  return (
+    <motion.div
+      className={`card hand-card${sel ? ' selected' : ''}${held ? ' held' : ''}${pinned ? ' pinned' : ''}${match ? ' match' : ''}`}
+      initial={{ x: at.x, y: 220, rotate: at.rot + 30, opacity: 0 }}
+      animate={{ x: at.x, y: at.y, rotate: at.rot, opacity: 1 }}
+      exit={{ y: -320, opacity: 0, scale: 0.7, rotate: at.rot * 3, transition: { duration: 0.32, ease: [0.4, 0, 1, 1] } }}
+      transition={{ type: 'spring', stiffness: 380, damping: 26 }}
+      style={{ zIndex: z }}
+      onMouseMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect()
+        const px = (e.clientX - r.left) / r.width - 0.5
+        const py = (e.clientY - r.top) / r.height - 0.5
+        e.currentTarget.style.setProperty('--tx', `${(-py * 18).toFixed(2)}deg`)
+        e.currentTarget.style.setProperty('--ty', `${(px * 22).toFixed(2)}deg`)
+        e.currentTarget.style.setProperty('--gx', `${((px + 0.5) * 100).toFixed(1)}%`)
+        e.currentTarget.style.setProperty('--gy', `${((py + 0.5) * 100).toFixed(1)}%`)
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.setProperty('--tx', '0deg')
+        e.currentTarget.style.setProperty('--ty', '0deg')
+      }}
+    >
+      <motion.div
+        className={`hand-drag${draggable ? ' grabbable' : ''}`}
+        drag={draggable}
+        dragSnapToOrigin
+        dragElastic={1}
+        dragMomentum={false}
+        dragTransition={{ bounceStiffness: 520, bounceDamping: 26 }}
+        style={{ x: dx, y: dy, rotate: tilt }}
+        whileDrag={{ scale: 1.08 }}
+        onPointerDown={() => {
+          moved.current = false
+        }}
+        onDragStart={() => {
+          moved.current = true
+          onGrab()
+        }}
+        onDrag={(_, info) => onMove(info.offset.x)}
+        onDragEnd={onDrop}
+        onTap={() => {
+          if (!moved.current) {
+            onPick()
+          }
+        }}
+      >
+        <div className="tilt" style={{ animationDelay: `${(bob * -0.37).toFixed(2)}s` }}>
+          <CardFace card={card} />
+          <div className="shine" />
+        </div>
+      </motion.div>
+    </motion.div>
   )
 }
 
