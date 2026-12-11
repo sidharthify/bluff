@@ -272,7 +272,7 @@ function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSe
         </span>
         <span className="sep">/</span>
         <span>
-          music by LouisF, <a href="https://www.youtube.com/watch?v=eBZ-jlx3oeI" target="_blank" rel="noopener">mixed by Maxim Tsai</a>
+          music, "Apes n' Japes" by Siddhi
         </span>
       </p>
     </div>

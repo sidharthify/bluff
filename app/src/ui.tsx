@@ -484,11 +484,8 @@ export function About({ className }: { className?: string }) {
           Balatro
         </a>{' '}
         by LocalThunk, and the pixel art and the way the cards move still owe a lot to it. The rangoli, the block print cards and the Hindi
-        are ours. The music is still LouisF's Balatro soundtrack for now, in{' '}
-        <a href="https://www.youtube.com/watch?v=eBZ-jlx3oeI" target="_blank" rel="noopener">
-          Maxim Tsai's mix where every track plays at once
-        </a>
-        . None of that is mine, it's here because it fits.
+        are ours. The music is ours too, it's "Apes n' Japes" by Siddhi (that's me), a lofi loop in 7/4 on raga Kafi with a vibraphone, a
+        tanpura and finger snaps.
       </p>
       <p>
         History from{' '}
