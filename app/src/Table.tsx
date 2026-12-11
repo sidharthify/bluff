@@ -8,6 +8,7 @@ import { CardBack, CardFace } from './Card'
 import { sfx } from './audio'
 import { kickBackground, setHeat } from './Background'
 import { ReplayViewer } from './Replay'
+import { PixelFire, StreakBurst } from './Streak'
 import { AudioControls, Button, Help, placeName, SEAT_COLORS, SettingsButton, useCompact } from './ui'
 
 type Room = ReturnType<typeof useRoom>
@@ -21,7 +22,7 @@ interface Banner {
   tone?: 'gold' | 'red' | 'green' | 'plain'
 }
 
-type LogKind = 'play' | 'pass' | 'skip' | 'caught' | 'wrong' | 'extra' | 'out' | 'last' | 'clear' | 'start' | 'note'
+type LogKind = 'streak' | 'play' | 'pass' | 'skip' | 'caught' | 'wrong' | 'extra' | 'out' | 'last' | 'clear' | 'start' | 'note'
 
 interface LogLine {
   key: number
@@ -71,6 +72,10 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const [bubbles, setBubbles] = useState<Bubble[]>([])
   const [log, setLog] = useState<LogLine[]>([])
   const [epoch, setEpoch] = useState(0)
+  const streaks = useRef(new Map<string, number>())
+  const stampStreak = useRef<{ level: number; lost: number } | null>(null)
+  const [myStreak, setMyStreak] = useState(0)
+  const [burst, setBurst] = useState<{ key: number; level: number; lost: boolean } | null>(null)
   const [scope, animateEl] = useAnimate()
   const shakeIt = useCallback(() => {
     if (scope.current && getSettings().shake) {
@@ -153,6 +158,10 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     const call = f.events.find((e): e is CallEvent => e.type === 'call')
     if (call) {
       sfx.call()
+      const before = streaks.current.get(call.caller) ?? 0
+      const after = call.bluff ? before + 1 : 0
+      streaks.current.set(call.caller, after)
+      stampStreak.current = call.caller === f.view.you ? { level: after, lost: call.bluff ? 0 : before } : null
       kickBackground(1)
       keyN.current += 1
       setReveal({ key: keyN.current, ev: call })
@@ -172,6 +181,14 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
         pushLog({ kind: 'caught', who: call.caller, text: `caught ${nameOf(call.target)} bluffing`, badge: `${nameOf(call.target)} +${call.taken}` })
       } else {
         pushLog({ kind: 'wrong', who: call.caller, text: 'called bluff wrong', badge: `+${call.taken}` })
+      }
+      if (call.caller === f.view.you) {
+        setMyStreak(after)
+      }
+      if (after >= 2) {
+        pushLog({ kind: 'streak', who: call.caller, text: call.caller === f.view.you ? 'are on fire' : 'is on fire', badge: `${after} caught in a row` })
+      } else if (!call.bluff && before >= 2) {
+        pushLog({ kind: 'note', text: `${call.caller === f.view.you ? 'your' : `${nameOf(call.caller)}'s`} streak of ${before} burned out` })
       }
       if (call.given > 0) {
         const parts = []
@@ -194,6 +211,8 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     } else {
       for (const e of f.events) {
         if (e.type === 'start') {
+          streaks.current.clear()
+          setMyStreak(0)
           setEpoch((x) => x + 1)
           sfx.card(0)
           sfx.card(1)
@@ -472,8 +491,8 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           <span className="label">pile</span>
           <Num n={pileCount} />
         </div>
-        <div className="mbar-stat">
-          <span className="label">you</span>
+        <div className={`mbar-stat${myStreak >= 2 ? ' hot' : ''}`}>
+          <span className="label">{myStreak >= 2 ? `${myStreak} caught` : 'you'}</span>
           <Num n={hand.length} />
         </div>
         <button className="mbar-sort" onClick={() => pickSort(sort === 'rank' ? 'suit' : 'rank')}>
@@ -707,8 +726,9 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                   exit={{ height: 0, opacity: 0, scale: 0.6 }}
                   transition={{ type: 'spring', stiffness: 500, damping: 26 }}
                 >
-                  <Button color="red" big onClick={doCall} hint="B" className="call-btn">
-                    call bluff
+                  <Button color="red" big onClick={doCall} hint="B" className={`call-btn${myStreak >= 2 ? ' hot' : ''}`}>
+                    {myStreak >= 2 ? <PixelFire className="btn-fire" cell={3} cool={2.3} /> : null}
+                    <span className="btn-label">call bluff</span>
                     <span className="hi" lang="hi">झूठ पकड़ो</span>
                   </Button>
                 </motion.div>
@@ -822,7 +842,8 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
               </button>
             </div>
           </div>
-          <div className="me-plate" style={{ '--seat': colorOf(view.you) } as React.CSSProperties}>
+          <div className={`me-plate${myStreak >= 2 ? ' hot' : ''}`} style={{ '--seat': colorOf(view.you) } as React.CSSProperties}>
+            {myStreak >= 2 ? <PixelFire className="plate-fire" cell={3} cool={2.6} /> : null}
             <div className="seat-top">
               <span className="seat-name">{view.seats[meIdx]?.name ?? 'you'}</span>
             </div>
@@ -830,6 +851,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
               <Num n={hand.length} />
               <span className="muted">{hand.length === 1 ? 'card' : 'cards'}</span>
             </div>
+            {myStreak >= 2 ? <div className="me-streak">{myStreak} bluffs caught in a row</div> : null}
           </div>
         </div>
       </main>
@@ -839,7 +861,22 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           shakeIt()
           navigator.vibrate?.([60, 40, 60])
         }
+        const s = stampStreak.current
+        stampStreak.current = null
+        if (s && bluff && s.level >= 2) {
+          keyN.current += 1
+          setBurst({ key: keyN.current, level: s.level, lost: false })
+          sfx.streak(s.level)
+          kickBackground(1.6 + Math.min(4, s.level) * 0.4)
+          navigator.vibrate?.([40, 30, 40, 30, 120])
+        } else if (s && !bluff && s.lost >= 2) {
+          keyN.current += 1
+          setBurst({ key: keyN.current, level: s.lost, lost: true })
+          sfx.fizzle()
+        }
       }} /> : null}</AnimatePresence>
+
+      <AnimatePresence>{burst ? <StreakBurst key={burst.key} level={burst.level} lost={burst.lost} onDone={() => setBurst(null)} /> : null}</AnimatePresence>
 
       <AnimatePresence>
         {view.phase === 'over' && !reveal && !watching ? <GameOver view={view} send={send} nameOf={nameOf} colorOf={colorOf} onReplay={() => setWatching(true)} /> : null}

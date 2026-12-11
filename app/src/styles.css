@@ -3577,3 +3577,224 @@ html[data-font='elite'] {
     padding: 6px 10px;
   }
 }
+
+/* bluff streak */
+
+.streak-burst {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  pointer-events: none;
+  overflow: hidden;
+  --fire-a: #fff4cc;
+  --fire-b: #ffc24d;
+  --fire-c: #e8622a;
+  --fire-d: #a4161a;
+}
+
+.streak-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 120%, rgba(232, 98, 42, calc(0.2 + var(--heat) * 0.2)), transparent 60%);
+  animation: streak-glow 2.2s ease-out forwards;
+}
+
+@keyframes streak-glow {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  70% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+.pixel-fire {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.flames {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(24vh + var(--heat) * 18vh);
+}
+
+.flames.left,
+.flames.right {
+  width: 100vh;
+  right: auto;
+  height: calc(9vw + var(--heat) * 5vw);
+  transform-origin: 0 100%;
+}
+
+.flames.left {
+  bottom: 100vh;
+  rotate: 90deg;
+}
+
+.flames.right {
+  left: 100vw;
+  bottom: 0;
+  rotate: -90deg;
+}
+
+.embers {
+  position: absolute;
+  inset: 0;
+}
+
+.ember {
+  position: absolute;
+  bottom: -10px;
+  background: var(--fire-b);
+  opacity: 0;
+  animation: ember var(--dur) cubic-bezier(0.2, 0.6, 0.4, 1) var(--delay) forwards;
+}
+
+.ember.hot {
+  background: var(--fire-a);
+}
+
+@keyframes ember {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg); }
+  10% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--drift), calc(var(--rise) * -1)) rotate(180deg); }
+}
+
+.streak-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 22%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: streak-out 2.3s ease-in forwards;
+}
+
+@keyframes streak-out {
+  0%, 70% { translate: 0 0; opacity: 1; }
+  100% { translate: 0 -40px; opacity: 0; }
+}
+
+.streak-word {
+  font-size: clamp(64px, 11vw, 140px);
+  line-height: 0.9;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, var(--fire-a) 8%, var(--fire-b) 38%, var(--fire-c) 70%, var(--fire-d) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 0 #3a0c08) drop-shadow(4px 0 0 #3a0c08);
+  animation: streak-flicker 0.12s steps(2) infinite;
+}
+
+@keyframes streak-flicker {
+  0% { translate: 0 0; }
+  100% { translate: 1px -1px; }
+}
+
+.streak-text .hi {
+  font-size: clamp(20px, 3vw, 34px);
+  color: var(--fire-b);
+  opacity: 1;
+  text-shadow: 0 2px 0 #3a0c08;
+}
+
+.streak-burst.lost .streak-text {
+  top: 30%;
+  font-size: clamp(34px, 6vw, 64px);
+  color: var(--muted);
+  text-shadow: 0 3px 0 var(--shadow);
+  animation: none;
+}
+
+.streak-burst.lost .streak-text .hi {
+  color: var(--muted);
+  font-size: 0.5em;
+}
+
+/* still burning while the streak lasts */
+
+.me-plate.hot {
+  border-color: #e2501f;
+  animation: hot-edge 0.36s steps(1) infinite;
+}
+
+@keyframes hot-edge {
+  0% { border-color: #e2501f; }
+  50% { border-color: #ffb347; }
+}
+
+.mbar-stat.hot .label,
+.mbar-stat.hot .num {
+  color: #ffc24d;
+}
+
+.me-streak {
+  padding: 0 12px 8px;
+  font-size: 18px;
+  color: #ffc24d;
+  text-shadow: 0 2px 0 #3a0c08;
+}
+
+.btn-fire,
+.plate-fire {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.call-btn.hot {
+  overflow: hidden;
+}
+
+.call-btn.hot .btn-label,
+.call-btn.hot .hi,
+.call-btn.hot kbd {
+  position: relative;
+  z-index: 1;
+}
+
+.call-btn.hot .btn-label {
+  text-shadow: 0 2px 0 #3a0c08;
+}
+
+.me-plate.hot {
+  overflow: hidden;
+}
+
+.me-plate.hot > :not(.plate-fire) {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ember,
+  .streak-word,
+  .me-plate.hot {
+    animation: none;
+  }
+
+  .ember {
+    display: none;
+  }
+}
+
+.streak-sub {
+  margin-bottom: 4px;
+  font-size: clamp(20px, 2.6vw, 30px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fire-a);
+  text-shadow: 0 3px 0 #3a0c08;
+}

@@ -109,6 +109,30 @@ function noise(dur: number, gain: number, cutoff: number, delay = 0) {
   src.start(t)
 }
 
+function whoosh(dur: number, gain: number, from: number, to: number, delay = 0, type: BiquadFilterType = 'bandpass') {
+  const c = ac()
+  const t = c.currentTime + delay
+  const len = Math.floor(c.sampleRate * dur)
+  const buf = c.createBuffer(1, len, c.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < len; i++) {
+    d[i] = Math.random() * 2 - 1
+  }
+  const src = c.createBufferSource()
+  src.buffer = buf
+  const f = c.createBiquadFilter()
+  f.type = type
+  f.Q.value = 0.8
+  f.frequency.setValueAtTime(from, t)
+  f.frequency.exponentialRampToValueAtTime(to, t + dur)
+  const g = c.createGain()
+  g.gain.setValueAtTime(0, t)
+  g.gain.linearRampToValueAtTime(gain, t + dur * 0.3)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  src.connect(f).connect(g).connect(c.destination)
+  src.start(t)
+}
+
 export const sfx = {
   card(i = 0) {
     if (!sfxOn) {
@@ -176,6 +200,27 @@ export const sfx = {
       return
     }
     noise(0.35, 0.35, 900)
+  },
+  streak(level: number) {
+    if (!sfxOn) {
+      return
+    }
+    const up = Math.pow(2, (Math.min(level, 6) - 2) / 6)
+    whoosh(0.9, 0.5, 300, 4200)
+    ;[392, 523, 659, 784, 1046].forEach((f, i) => tone(f * up, 0.16, 'square', 0.045, 0, 0.05 + i * 0.055))
+    tone(130 * up, 0.9, 'sawtooth', 0.05, 30, 0.32)
+    tone(196 * up, 0.9, 'sawtooth', 0.035, 40, 0.32)
+    tone(1568 * up, 0.5, 'triangle', 0.03, 0, 0.36)
+    for (let i = 0; i < 8 + level * 2; i++) {
+      noise(0.025, 0.35, 2500 + Math.random() * 3000, 0.3 + Math.random() * 1.2)
+    }
+  },
+  fizzle() {
+    if (!sfxOn) {
+      return
+    }
+    whoosh(0.8, 0.35, 2400, 200, 0, 'lowpass')
+    tone(260, 0.5, 'triangle', 0.05, -150, 0.05)
   },
   win() {
     if (!sfxOn) {
