@@ -338,8 +338,25 @@ input {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: max(16px, env(safe-area-inset-top)) 0 max(12px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.home::before {
+  content: '';
+  margin-top: auto;
+}
+
+.home > * {
+  flex-shrink: 0;
+}
+
+.home > :last-child:not(.credits) {
+  margin-bottom: auto;
 }
 
 .fan {
@@ -1818,6 +1835,12 @@ html[data-vhs='on'] .back {
   font-size: 19px;
   color: var(--muted);
   text-shadow: 0 2px 0 var(--shadow);
+}
+
+.home > .credits {
+  position: static;
+  margin: auto 0 0;
+  padding-top: 20px;
 }
 
 .credits {
