@@ -18,6 +18,16 @@ The host turns these on in the lobby.
 - Brvtal mode, odd +2. Call an honest play on an odd rank (A, 3, 5, 7, 9, J, K) and you take 2 extra cards.
 - Brvtal mode, halves. On even ranks a card worth exactly half counts as the claim. A passes as 2, 2 as 4, 3 as 6, 4 as 8, 5 as 10 and 6 as Q.
 
+## bots
+
+If nobody's around, hit "play with bots" on the home screen, or have the host add some in the lobby next to your friends. There are three of them.
+
+- Easy plays whatever it has, bluffs with a bunch of cards at once and calls more or less at random.
+- Normal plays honestly when it can, bluffs a single card when the pile is small and calls when the odds look bad for you.
+- Hard counts cards. It remembers every card it's seen (its own, everything flipped in a call and who picked up which pile), works out how likely each claim is and learns how often each player lies. It won't let you go out on a lie it can smell.
+
+They only ever get what a player at the table would see, so they can't peek either. They run on the room server, so they keep playing even if the host's tab is in the background.
+
 ## running it locally
 
 ```
@@ -34,6 +44,7 @@ Everything runs on one Cloudflare Worker at [bluff.sidharthify.tech](https://blu
 
 - `shared/engine.ts` is the rules, with tests next to it
 - `shared/room.ts` handles seats, the host and what each player is allowed to see
+- `shared/bot.ts` is the bots, with tests next to it
 - `worker/` is the room server
 - `app/` is everything you see
 
