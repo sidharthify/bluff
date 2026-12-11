@@ -483,6 +483,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                 <div className="seat-top">
                   <span className="seat-name">{s.name}</span>
                   {s.wins ? <span className="chip">{s.wins} {s.wins === 1 ? 'win' : 'wins'}</span> : null}
+                  {s.bot ? <span className="chip">{s.bot}</span> : null}
                 </div>
                 <div className="seat-cards">
                   <div className="mini-stack">
@@ -494,7 +495,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                 </div>
                 {isTurn ? <div className="turn-arrow" /> : null}
                 <div className="seat-tags">
-                  {!s.connected ? <span className="chip red">offline</span> : null}
+                  {!s.connected && !s.bot ? <span className="chip red">offline</span> : null}
                   {place ? <span className="chip gold">{placeName(place)}</span> : null}
                   {next ? <span className="chip">up next</span> : null}
                   {passed && !isTurn ? <span className="chip">passed</span> : null}

@@ -3050,3 +3050,68 @@ button,
     0 0 0 3px var(--gold),
     0 18px 0 rgba(0, 0, 0, 0.35);
 }
+
+.add-bots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -2px 0 6px;
+}
+
+.add-bots .muted {
+  flex: 1;
+  font-size: 18px;
+}
+
+.add-bots .toggle {
+  width: auto;
+  margin: 0;
+  padding: 5px 14px 6px;
+}
+
+.add-bots .toggle:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: none;
+}
+
+.toggle.bot-easy {
+  --tone: var(--green);
+  --tone-dark: var(--green-dark);
+}
+
+.toggle.bot-normal {
+  --tone: var(--blue);
+  --tone-dark: var(--blue-dark);
+}
+
+.toggle.bot-hard {
+  --tone: var(--red);
+  --tone-dark: var(--red-dark);
+}
+
+.chip.bot-easy {
+  background: var(--green-dark);
+}
+
+.chip.bot-normal {
+  background: var(--blue-dark);
+}
+
+.chip.bot-hard {
+  background: var(--red-dark);
+}
+
+.add-bots .muted {
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .add-bots {
+    gap: 6px;
+  }
+
+  .add-bots .toggle {
+    padding: 5px 10px 6px;
+  }
+}

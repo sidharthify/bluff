@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ClientMsg, View } from '../../shared/room'
 import { MAX_PLAYERS } from '../../shared/engine'
+import { BOT_LEVELS } from '../../shared/bot'
 import type { Status } from './net'
 import { AudioControls, Button, Help, SEAT_COLORS, SettingsButton, Switch } from './ui'
 import { ReplayViewer } from './Replay'
@@ -13,6 +14,20 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
   const here = view.seats.filter((s) => s.connected).length
   const host = view.seats.find((s) => s.id === view.host)
   const link = `${location.origin}${location.pathname}#${view.code}`
+  const full = here >= MAX_PLAYERS
+  const seeded = useRef(false)
+  useEffect(() => {
+    const key = `bluff.bots.${view.code}`
+    if (seeded.current || !isHost || view.phase !== 'lobby' || !sessionStorage.getItem(key)) {
+      return
+    }
+    seeded.current = true
+    sessionStorage.removeItem(key)
+    if (view.seats.length === 1) {
+      send({ t: 'bot', level: 'normal' })
+      send({ t: 'bot', level: 'normal' })
+    }
+  }, [isHost, view.phase, view.code, view.seats.length, send])
   const copy = () => {
     navigator.clipboard.writeText(link)
     setCopied(true)
@@ -56,19 +71,30 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
               >
                 <span className="dot" style={{ background: SEAT_COLORS[i % SEAT_COLORS.length] }} />
                 <span className="seat-name">{s.name}</span>
+                {s.bot ? <span className={`chip bot-${s.bot}`}>{s.bot} bot</span> : null}
                 {s.id === view.you ? <span className="chip">you</span> : null}
                 {s.id === view.host ? <span className="chip gold">host</span> : null}
-                {!s.connected ? <span className="chip red">left</span> : null}
+                {!s.connected && !s.bot ? <span className="chip red">left</span> : null}
                 {s.wins > 0 ? <span className="chip">{s.wins} {s.wins === 1 ? 'win' : 'wins'}</span> : null}
                 {isHost && s.id !== view.you ? (
                   <button className="kick" onClick={() => send({ t: 'kick', id: s.id })}>
-                    kick
+                    {s.bot ? 'remove' : 'kick'}
                   </button>
                 ) : null}
               </motion.li>
             ))}
           </AnimatePresence>
         </ul>
+        {isHost ? (
+          <div className="add-bots">
+            <span className="muted">add a bot</span>
+            {BOT_LEVELS.map((l) => (
+              <button key={l} className={`toggle bot-${l}`} disabled={full} onClick={() => send({ t: 'bot', level: l })}>
+                {l}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="section-head">
           <span>house rules</span>
           {!isHost ? <span>{host ? host.name : 'the host'} picks</span> : null}

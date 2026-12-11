@@ -202,6 +202,18 @@ function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSe
                 <Button color="blue" big disabled={!ok} onClick={() => go(newCode())}>
                   make a room
                 </Button>
+                <Button
+                  color="green"
+                  big
+                  disabled={!ok}
+                  onClick={() => {
+                    const c = newCode()
+                    sessionStorage.setItem(`bluff.bots.${c}`, '1')
+                    go(c)
+                  }}
+                >
+                  play with bots
+                </Button>
                 <div className="or">or join one</div>
                 <div className="join-row">
                   <input
