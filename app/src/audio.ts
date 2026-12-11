@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react'
 
-const music = new Audio(`${import.meta.env.BASE_URL}audio/ost.opus`)
-music.loop = true
-music.preload = 'auto'
+const INTRO = 7.5
+const LOOP_FROM = 12.5
+const LOOP_TO = 102.5
+
+const raw = fetch(`${import.meta.env.BASE_URL}audio/ost.opus`).then((r) => r.arrayBuffer())
+let track: Promise<AudioBuffer | null> | null = null
+let musicGain: GainNode | null = null
+let playing: AudioBufferSourceNode[] = []
+let introDone = false
 
 const stored = localStorage.getItem('bluff.volume')
 let volume = stored === null ? 0.25 : Number(stored)
 let sfxOn = localStorage.getItem('bluff.sfx') !== 'off'
-music.volume = volume
 
 const listeners = new Set<() => void>()
 function notify() {
@@ -18,27 +23,98 @@ function notify() {
 
 let blocked = false
 
+function loadTrack(c: AudioContext): Promise<AudioBuffer | null> {
+  if (!track) {
+    track = raw.then((b) => c.decodeAudioData(b)).catch(() => null)
+  }
+  return track
+}
+
+function playTrack(buf: AudioBuffer) {
+  const c = ac()
+  if (playing.length || volume <= 0) {
+    return
+  }
+  if (!musicGain) {
+    musicGain = c.createGain()
+    musicGain.connect(c.destination)
+  }
+  musicGain.gain.value = volume
+  const t = c.currentTime + 0.05
+  let loopAt = t
+  let rampIn = 0.4
+  if (!introDone) {
+    const intro = c.createBufferSource()
+    intro.buffer = buf
+    intro.connect(musicGain)
+    intro.start(t, 0, LOOP_FROM)
+    playing.push(intro)
+    loopAt = t + INTRO
+    rampIn = 0.02
+    introDone = true
+  }
+  const fade = c.createGain()
+  fade.gain.setValueAtTime(0, loopAt)
+  fade.gain.linearRampToValueAtTime(1, loopAt + rampIn)
+  fade.connect(musicGain)
+  const loop = c.createBufferSource()
+  loop.buffer = buf
+  loop.loop = true
+  loop.loopStart = LOOP_FROM
+  loop.loopEnd = LOOP_TO
+  loop.connect(fade)
+  loop.start(loopAt, LOOP_FROM)
+  playing.push(loop)
+}
+
+function stopTrack() {
+  for (const src of playing) {
+    try {
+      src.stop()
+    } catch {
+    }
+  }
+  playing = []
+}
+
 export function startMusic() {
-  if (music.paused && volume > 0) {
-    music
-      .play()
-      .then(() => {
-        blocked = false
-        notify()
-      })
-      .catch(() => {
+  if (volume <= 0 || playing.length) {
+    return
+  }
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+    blocked = true
+    notify()
+    return
+  }
+  const c = ac()
+  c.resume()
+    .then(() => loadTrack(c))
+    .then((buf) => {
+      if (c.state !== 'running') {
         blocked = true
         notify()
-      })
-  }
+        return
+      }
+      blocked = false
+      notify()
+      if (buf) {
+        playTrack(buf)
+      }
+    })
+    .catch(() => {
+      blocked = true
+      notify()
+    })
 }
 
 export function setVolume(v: number) {
   volume = Math.max(0, Math.min(1, v))
-  music.volume = volume
+  if (musicGain) {
+    musicGain.gain.value = volume
+  }
   localStorage.setItem('bluff.volume', String(volume))
   if (volume === 0) {
-    music.pause()
+    stopTrack()
   } else {
     startMusic()
   }
