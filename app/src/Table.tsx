@@ -351,8 +351,47 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     setSelected((s) => s.filter((c) => mustAS && c === OPENER))
   }
 
-  const keys = useRef({ doPlay, doPass, doCall })
-  keys.current = { doPlay, doPass, doCall }
+  let honestRank: Rank | null = null
+  if (myTurn && effectiveClaim) {
+    honestRank = effectiveClaim
+  } else if (myTurn && fresh && selected.length > 0 && selected.every((c) => rankOf(c) === rankOf(selected[0]))) {
+    honestRank = rankOf(selected[0])
+  }
+  let honest: Card[] = []
+  if (honestRank && view.rules) {
+    const rank = honestRank
+    const rules = view.rules
+    honest = hand.filter((c) => countsAs(c, rank, rules))
+    honest.sort((a, b) => (a === OPENER ? -1 : b === OPENER ? 1 : 0))
+    honest = honest.slice(0, MAX_PLAY)
+  }
+  const allPicked = honest.length === selected.length && honest.every((c) => selected.includes(c))
+  const canPickAll = honestRank !== null && honest.length > 0 && !allPicked
+  const pickAll = () => {
+    if (!canPickAll || !honestRank) {
+      return
+    }
+    setSelected(honest)
+    if (fresh && !claim && !view.openerPending) {
+      setClaim(honestRank)
+    }
+    sfx.select()
+    navigator.vibrate?.(10)
+  }
+  let pickLabel = ''
+  if (canPickAll && honestRank) {
+    const mixed = honest.some((c) => rankOf(c) !== honestRank)
+    if (mixed) {
+      pickLabel = `select the ${honest.length} that pass as ${plural(honestRank)}`
+    } else if (honest.length === 1) {
+      pickLabel = `select your ${rankName(honestRank, 1)}`
+    } else {
+      pickLabel = `select all ${honest.length} ${plural(honestRank)}`
+    }
+  }
+
+  const keys = useRef({ doPlay, doPass, doCall, pickAll })
+  keys.current = { doPlay, doPass, doCall, pickAll }
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) {
@@ -365,6 +404,8 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
         keys.current.doPass()
       } else if (e.key === 'b' || e.key === 'B') {
         keys.current.doCall()
+      } else if (e.key === 'a' || e.key === 'A') {
+        keys.current.pickAll()
       } else if (e.key === 'Escape') {
         setSelected((s) => s.filter((c) => c === OPENER && viewRef.current.openerPending))
       }
@@ -695,7 +736,23 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
               ) : null}
             </AnimatePresence>
             <AnimatePresence mode="wait">
-              {turnHint ? (
+              {canPickAll ? (
+                <motion.button
+                  key={`pick-${pickLabel}`}
+                  type="button"
+                  className="pick-all"
+                  onClick={pickAll}
+                  aria-label={`${pickLabel}, shortcut A`}
+                  initial={{ y: 6, opacity: 0, scale: 0.9 }}
+                  animate={{ y: 0, opacity: 1, scale: 1 }}
+                  exit={{ y: -6, opacity: 0, transition: { duration: 0.12 } }}
+                  transition={{ type: 'spring', stiffness: 600, damping: 22 }}
+                >
+                  <span className="pick-all-icon" aria-hidden="true" />
+                  <span>{pickLabel}</span>
+                  <kbd aria-hidden="true">A</kbd>
+                </motion.button>
+              ) : turnHint ? (
                 <motion.span key={turnHint} className="turn-hint" initial={{ x: -8, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 8, opacity: 0 }} transition={{ duration: 0.16 }}>
                   {turnHint}
                 </motion.span>

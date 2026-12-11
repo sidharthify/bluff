@@ -3566,3 +3566,91 @@ html[data-font='elite'] {
     margin-top: -8px;
   }
 }
+
+/* select all matching cards */
+
+.pick-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 10px 6px 9px;
+  border: 2px dashed var(--gold);
+  border-radius: var(--r-sm);
+  background: rgba(12, 20, 17, 0.72);
+  color: var(--gold);
+  font: inherit;
+  font-size: 21px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pick-all:hover {
+  background: rgba(212, 174, 85, 0.14);
+  border-style: solid;
+}
+
+.pick-all:active {
+  transform: translateY(2px);
+}
+
+.pick-all:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.pick-all-icon {
+  position: relative;
+  flex: none;
+  width: 13px;
+  height: 17px;
+  margin: -4px 0 0 6px;
+  border: 2px solid var(--gold);
+  border-radius: 2px;
+  background: var(--panel-dark);
+}
+
+.pick-all-icon::before,
+.pick-all-icon::after {
+  content: '';
+  position: absolute;
+  width: 13px;
+  height: 17px;
+  border: 2px solid var(--gold);
+  border-radius: 2px;
+  background: var(--panel-dark);
+  box-sizing: border-box;
+}
+
+.pick-all-icon::before {
+  left: -5px;
+  top: 2px;
+}
+
+.pick-all-icon::after {
+  left: -8px;
+  top: 5px;
+}
+
+.pick-all kbd {
+  font: inherit;
+  font-size: 14px;
+  padding: 1px 6px 2px;
+  border-radius: 4px;
+  background: var(--gold);
+  color: var(--ink);
+}
+
+@media (hover: none) {
+  .pick-all kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+  .pick-all {
+    font-size: 18px;
+    padding: 6px 10px;
+  }
+}
