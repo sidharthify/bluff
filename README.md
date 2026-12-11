@@ -1,22 +1,71 @@
 # bluff
 
-Bluff, the card game where you lie to your friends, but in a browser. I built this so me and my friends could fuck around and play it together, so it's not an entirely serious project. It's fun though, and it plays the way we play it in Jammu.
+Bluff, the card game where you lie to your friends, but in a browser. I built this so me and my friends could fuck around and play it together, so it's not an entirely serious project. It's fun though, and it plays the way we've always played it in north India. No app and no account, you just send people a link.
 
-## how we play
+Play it at [bluff.sidharthify.tech](https://bluff.sidharthify.tech).
 
-- The whole deck gets dealt out. Whoever has the ace of spades has to show it, and the game always starts with them putting it down. That first ace is never a bluff, but they can slip more cards in with it and call them aces too.
-- Then it goes around. You put down 1 to 4 cards and say they're the round's rank (they don't have to be), or you pass.
-- Only the next player can call bluff on a play, and they have to do it before they move. If they pass, the call goes to the player after them, and so on until someone plays. Liar takes the pile, or you do if they were honest. Whoever was right starts the next round with any rank.
-- If everyone passes, it comes back to whoever played last. They can add more of the same rank, or pass too, which throws the pile away and lets them start fresh.
-- First one out of cards wins, as long as their last play survives. The rest keep playing until only two are left (or one, in a game of two). Then it ends, and whoever has more cards is last.
+## what it looks like
+
+It's pixel art on a green felt table, with a rangoli pattern blooming behind everything that speeds up as the pile gets bigger, so a fat pile actually feels tense. The cards are block printed (riso and plain pixel cards are in settings too), the big words get a Hindi subtitle under them, and the game opens with the deck getting shuffled and dealt and the ace of spades flipping over.
+
+A few things it does that a normal table can't:
+
+- Catch two bluffs in a row and the screen goes up in pixel fire, and it gets bigger with every correct call after that until you call wrong. Your call button keeps burning while the streak lasts, which makes every call after that feel a lot more expensive.
+- When you're about to play a lie, your selected cards shake a little. Only you can see it, it just makes lying feel like lying.
+- When you're playing it straight, one button picks every card you have that matches the claim, so you don't have to tap them one by one.
+- The log says who did what in plain words, with the important bit (how many cards, who picked up the pile) in a badge on the side.
+
+## how to play
+
+2 to 6 players and one normal deck. Every card gets dealt out, so some people can end up with one more card than others. The goal is to get rid of all your cards first, and you do that by putting cards down face down and saying what they are, which doesn't have to be true.
+
+### the first play
+
+- Whoever has the ace of spades goes first and has to play it. The first round is always aces.
+- The ace of spades goes down face up, so everyone knows it's real. You can put up to 3 more cards down with it and call them aces too, and those ones can be lies.
+
+### a turn
+
+- Play goes around the table, skipping anyone who's already out.
+- On your turn you either play or pass. A play is 1 to 4 cards from your hand, face down, and you claim they're all the round's rank. Lying is allowed, that's the game.
+- Once a round has a rank, every play in it has to claim that same rank until the round ends.
+- If you're starting a round (there's nothing on the pile), you can't pass. You play 1 to 4 cards and pick any rank you want, and that's the rank for the round.
+
+### calling bluff
+
+- You can only call the most recent play, and only when it's your turn, before you play or pass.
+- After someone plays, the next player has to wait a second and a half before they can play or pass, so they always get a fair chance to call.
+- If you pass instead of calling, the chance to call that same play moves on to the next player, and so on around the table until someone plays over it.
+- A call flips over every card in that play. If even one of them isn't the claimed rank, it was a bluff and the player who made it picks up the whole pile. If they were all real, the caller picks up the whole pile instead. The face up ace of spades from the first play is never checked.
+- The call ends the round. Whoever was right starts the next round with any rank. If being right also emptied their hand, the next player starts it instead.
+
+### when everyone passes
+
+- If everyone passes, it comes back around to whoever made the last play. They can play more cards of the same rank, or pass as well.
+- If they pass too, the pile is thrown out of the game for good (nobody picks it up) and they start a new round with any rank. If they're already out by then, the pile still gets thrown out and the next player starts.
+
+### going out and winning
+
+- Playing your last cards doesn't make you out straight away. Your last play has to survive first, which means someone plays over it, everyone passes on it, or someone calls it and you were telling the truth. If you get caught lying on it, you pick up the pile and keep playing.
+- The first player out wins. Everyone else keeps playing for the other places.
+- The game ends when only two players are left (with 2 players, when the first one goes out). Of those two, whoever is holding more cards comes last.
+- If someone drops off mid game, the host can skip their turn so the game doesn't stall.
 
 ## house rules
 
-The host turns these on in the lobby.
+The host turns these on or off in the lobby before dealing.
 
-- Heat (on by default). Whoever wins a bluff call also hands the loser random cards from their own hand, half the plays in the pile rounded down. 2 or 3 plays is 1 card, 4 or 5 is 2, 6 or 7 is 3, 8 or more is 4.
-- Brvtal mode, odd +2. Call an honest play on an odd rank (A, 3, 5, 7, 9, J, K) and you take 2 extra cards.
-- Brvtal mode, halves. On even ranks a card worth exactly half counts as the claim. A passes as 2, 2 as 4, 3 as 6, 4 as 8, 5 as 10 and 6 as Q.
+- Heat (on by default). Every call also costs the loser extra cards. Whoever was right picks random cards from their own hand and hands them to whoever was wrong, one for every two plays in the pile, up to 4. So a pile with 2 or 3 plays is 1 extra card, 4 or 5 is 2, 6 or 7 is 3, and 8 or more is 4.
+- Brvtal mode, odd +2. If you call an honest play on an odd rank (A, 3, 5, 7, 9, J or K), you get 2 extra cards on top of the pile, also handed over from the player you wrongly called.
+- Brvtal mode, halves. On an even rank, a card worth exactly half of it counts as real. Aces are worth 1, so an ace passes as a 2, a 2 as a 4, a 3 as a 6, a 4 as an 8, a 5 as a 10 and a 6 as a queen. Odd ranks work normally.
+
+## controls
+
+- Click or tap cards to pick them, pick a rank if you're starting a round, then hit play.
+- Sort your hand by rank or suit, or drag cards around into your own order.
+- On a phone the whole hand fits on screen (it wraps into rows instead of scrolling). Tapping picks a card, sliding a finger across the hand only peeks at cards and never picks them, and holding a card for a moment lets you drag it.
+- Keys are space to play, p to pass, b to call bluff, a to pick all matching cards and esc to unselect.
+- Settings has the background (rangoli or the old swirl), the card style, typewriter lettering, the crt and vhs effects and the intro.
 
 ## bots
 
@@ -57,4 +106,4 @@ npm run deploy
 
 That builds the site and pushes it along with the worker. If your Cloudflare login has more than one account, set `CLOUDFLARE_ACCOUNT_ID` to the one that owns the domain. The domain is set in `worker/wrangler.toml`, change it if you're running your own copy.
 
-The music is the Balatro OST, which obviously isn't mine. It's only here because it fits.
+The look started out heavily inspired by Balatro, and the pixel art and the way the cards move still owe a lot to it. The music is still the Balatro OST for now, which obviously isn't mine. It's only here because it fits, and it'll get replaced.
