@@ -484,8 +484,11 @@ export function About({ className }: { className?: string }) {
           Balatro
         </a>{' '}
         by LocalThunk, and the pixel art and the way the cards move still owe a lot to it. The rangoli, the block print cards and the Hindi
-        are ours. The music is ours too, it's "Apes n' Japes" by Siddhi (that's me), a lofi loop in 7/4 on raga Kafi with a vibraphone, a
-        tanpura and finger snaps.
+        are ours. The music is ours too, it's{' '}
+        <a href="https://soundcloud.com/siddhi-846244093/apes-n-japes" target="_blank" rel="noopener">
+          "Apes n' Japes"
+        </a>{' '}
+        by Siddhi (that's me), a lofi loop in 7/4 on raga Kafi with a vibraphone, a tanpura and finger snaps.
       </p>
       <p>
         History from{' '}
