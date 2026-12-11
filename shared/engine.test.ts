@@ -196,7 +196,21 @@ describe('winning', () => {
     expect(g.loser).toBe('p3')
     expect(play(g, 'p2', ['3H'], 'A', T + 6000).ok).toBe(false)
   })
-  it('ends once half the table is out', () => {
+  it('keeps going with five players until two are left', () => {
+    const g = rig([['AS'], ['AH'], ['AD'], ['3H', '3D'], ['4H', '4D', '4C']])
+    play(g, 'p0', ['AS'], 'A', T)
+    play(g, 'p1', ['AH'], 'A', T + 2000)
+    const r1 = play(g, 'p2', ['AD'], 'A', T + 4000)
+    expect(r1.ok && r1.events.map((e) => e.type)).toEqual(['out', 'play'])
+    expect(g.finished).toEqual(['p0', 'p1'])
+    expect(g.loser).toBeNull()
+    pass(g, 'p3', T + 6000)
+    const r2 = pass(g, 'p4', T + 7000)
+    expect(r2.ok && r2.events.map((e) => e.type)).toEqual(['pass', 'out', 'over'])
+    expect(g.finished).toEqual(['p0', 'p1', 'p2'])
+    expect(g.loser).toBe('p4')
+  })
+  it('ends once two players are left', () => {
     const g = rig([['AS'], ['3H', '3D'], ['4H', '4D', '4C']])
     play(g, 'p0', ['AS'], 'A', T)
     pass(g, 'p1', T + 2000)

@@ -299,8 +299,7 @@ function finish(game: Game, id: string, events: GameEvent[]): boolean {
   }
   events.push({ type: 'out', by: id, place: game.finished.length })
   const left = game.players.filter((p) => !game.finished.includes(p.id))
-  const winners = Math.max(1, Math.floor(game.players.length / 2))
-  if (left.length > 1 && game.finished.length < winners) {
+  if (left.length > 2) {
     return false
   }
   const worst = [...left].sort((a, b) => b.hand.length - a.hand.length)
