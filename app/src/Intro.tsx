@@ -1,42 +1,127 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { motion } from 'motion/react'
 import { CardBack, CardFace } from './Card'
 import { kickBackground } from './Background'
-import { RANKS, SUITS, type Card } from '../../shared/engine'
 
-const SPAWN_FROM = 900
-const RAMP_END = 4600
-const FLASH_AT = 5000
-const REVEAL_AT = 5500
-const FADE_FOR = 1100
+const N = 16
+const HERO = 3
+const TOTAL = 3.6
+const FLIP_AT = 2.95
+const REVEAL_AT = 3500
+const FADE_FOR = 700
 
-interface Flyer {
-  id: number
-  card: Card | null
-  angle: number
-  dist: number
-  orbit: number
-  spin: number
-  scale: number
-  dur: number
+interface Key {
+  t: number
+  x: number
+  y: number
+  r: number
+  s?: number
 }
 
-function randomCard(): Card | null {
-  if (Math.random() < 0.3) {
-    return null
+function stackY(n: number) {
+  return -n * 0.9
+}
+
+function seed(i: number) {
+  const s = Math.sin(i * 91.7 + 13.1) * 43758.5
+  return s - Math.floor(s)
+}
+
+function track(i: number, w: number, h: number): Key[] {
+  const unit = Math.min(124, Math.max(76, w * 0.085)) / 92
+  const side = 82 * unit
+  const left = i < N / 2
+  const j = left ? i : i - N / 2
+  const k = left ? j * 2 : j * 2 + 1
+  const half = { x: left ? -side : side, y: stackY(j), r: left ? -7 : 7 }
+  const keys: Key[] = [
+    { t: 0, x: 0, y: stackY(i), r: 0 },
+    { t: 0.35, x: 0, y: stackY(i), r: 0 },
+    { t: 0.62, ...half },
+  ]
+  const land = 0.75 + k * 0.045
+  keys.push({ t: land - 0.13, ...half })
+  keys.push({ t: land - 0.06, x: half.x * 0.45, y: stackY(k) - 22 * unit, r: half.r * 0.4 })
+  keys.push({ t: land, x: 0, y: stackY(k), r: 0 })
+  const d = N - 1 - k
+  if (k > HERO) {
+    const seat = d % 4
+    const far = 92 * unit * 1.6
+    const fx = Math.max(w * 0.62, w / 2 + far)
+    const fy = Math.max(h * 0.62, h / 2 + far)
+    const reach = [
+      { x: 0, y: fy },
+      { x: -fx, y: 0 },
+      { x: 0, y: -fy },
+      { x: fx, y: 0 },
+    ][seat]
+    const start = 1.7 + d * 0.085
+    keys.push({ t: start, x: 0, y: stackY(k), r: 0 })
+    keys.push({ t: start + 0.34, x: reach.x + (seed(i) - 0.5) * 60, y: reach.y + (seed(i + 7) - 0.5) * 40, r: seat * 90 + (seed(i + 3) - 0.5) * 50, s: 0.9 })
+  } else if (k < HERO) {
+    keys.push({ t: FLIP_AT - 0.2, x: 0, y: stackY(k), r: 0 })
+    keys.push({ t: FLIP_AT + 0.2, x: 0, y: stackY(k) + 30 * unit, r: (k - 1) * 4, s: 0.85 })
+  } else {
+    keys.push({ t: FLIP_AT - 0.25, x: 0, y: stackY(k), r: 0 })
+    keys.push({ t: FLIP_AT + 0.25, x: 0, y: -18 * unit, r: -3, s: 1.75 })
+    keys.push({ t: FLIP_AT + 0.45, x: 0, y: -14 * unit, r: 0, s: 1.65 })
   }
-  const r = RANKS[Math.floor(Math.random() * RANKS.length)]
-  const s = SUITS[Math.floor(Math.random() * SUITS.length)]
-  return `${r}${s}` as Card
+  keys.push({ ...keys[keys.length - 1], t: TOTAL })
+  return keys
+}
+
+function landing(i: number) {
+  const left = i < N / 2
+  const j = left ? i : i - N / 2
+  return left ? j * 2 : j * 2 + 1
+}
+
+function IntroCard({ i, w, h }: { i: number; w: number; h: number }) {
+  const keys = useMemo(() => track(i, w, h), [i, w, h])
+  const hero = landing(i) === HERO
+  const times = keys.map((k) => k.t / TOTAL)
+  return (
+    <motion.div
+      className={`card intro-card${hero ? ' hero' : ''}`}
+      style={{ zIndex: landing(i) }}
+      initial={{ x: keys[0].x, y: keys[0].y, rotate: 0, scale: 0.6, opacity: 0 }}
+      animate={{
+        x: keys.map((k) => k.x),
+        y: keys.map((k) => k.y),
+        rotate: keys.map((k) => k.r),
+        scale: keys.map((k, n) => (n === 0 ? 0.6 : k.s ?? 1)),
+        opacity: keys.map((_, n) => (n === 0 ? 0 : 1)),
+      }}
+      transition={{ duration: TOTAL, times, ease: 'easeInOut' }}
+    >
+      {hero ? (
+        <motion.div
+          className="intro-flip"
+          initial={{ rotateY: 0 }}
+          animate={{ rotateY: [0, 0, 180] }}
+          transition={{ duration: TOTAL, times: [0, FLIP_AT / TOTAL, (FLIP_AT + 0.35) / TOTAL], ease: 'easeOut' }}
+        >
+          <div className="intro-side">
+            <CardBack />
+          </div>
+          <div className="intro-side front">
+            <CardFace card="AS" />
+          </div>
+        </motion.div>
+      ) : (
+        <CardBack />
+      )}
+    </motion.div>
+  )
 }
 
 export function Intro({ onReveal, onDone }: { onReveal: () => void; onDone: () => void }) {
-  const [flyers, setFlyers] = useState<Flyer[]>([])
-  const [stage, setStage] = useState<'deal' | 'flip' | 'flash' | 'fade'>('deal')
+  const [fading, setFading] = useState(false)
   const [fadeFor, setFadeFor] = useState(FADE_FOR)
-  const next = useRef(0)
   const revealed = useRef(false)
   const done = useRef(false)
   const timers = useRef<number[]>([])
+  const size = useMemo(() => ({ w: innerWidth, h: innerHeight }), [])
 
   const finish = (fade: number) => {
     if (done.current) {
@@ -47,102 +132,43 @@ export function Intro({ onReveal, onDone }: { onReveal: () => void; onDone: () =
       onReveal()
     }
     setFadeFor(fade)
-    setStage('fade')
-    timers.current.push(window.setTimeout(() => {
-      done.current = true
-      onDone()
-    }, fade + 60))
+    setFading(true)
+    timers.current.push(
+      window.setTimeout(() => {
+        done.current = true
+        onDone()
+      }, fade + 60),
+    )
   }
 
   useEffect(() => {
-    const start = performance.now()
-    let raf = 0
-    let last = start
-    const spawn = (now: number) => {
-      const t = now - start
-      if (t > SPAWN_FROM && t < FLASH_AT) {
-        const k = Math.min(1, (t - SPAWN_FROM) / (RAMP_END - SPAWN_FROM))
-        const gap = 180 - 174 * Math.pow(k, 0.75)
-        if (now - last >= gap) {
-          last = now
-          const far = Math.hypot(innerWidth, innerHeight) * 0.62
-          const batch: Flyer[] = []
-          const count = Math.max(1, Math.round(16 / gap))
-          for (let n = 0; n < count; n++) {
-            next.current += 1
-            batch.push({
-              id: next.current,
-              card: randomCard(),
-              angle: Math.random() * 360,
-              dist: far * (0.9 + Math.random() * 0.5),
-              orbit: 50 + Math.random() * 80,
-              spin: (Math.random() - 0.5) * 600,
-              scale: 2.2 + Math.random() * 2,
-              dur: 1600 - 650 * k + Math.random() * 400,
-            })
-          }
-          setFlyers((l) => [...l, ...batch])
-          kickBackground(0.25 + 1.8 * k)
-        }
-      }
-      raf = requestAnimationFrame(spawn)
-    }
-    raf = requestAnimationFrame(spawn)
-    timers.current.push(window.setTimeout(() => setStage('flip'), RAMP_END - 300))
-    timers.current.push(window.setTimeout(() => setStage('flash'), FLASH_AT))
+    timers.current.push(window.setTimeout(() => kickBackground(0.6), 750))
+    timers.current.push(window.setTimeout(() => kickBackground(1.6), (FLIP_AT + 0.2) * 1000))
     timers.current.push(window.setTimeout(() => finish(FADE_FOR), REVEAL_AT))
     const skip = (e: Event) => {
       if (e instanceof PointerEvent && e.button !== 0) {
         return
       }
-      finish(revealed.current ? 250 : 450)
+      finish(revealed.current ? 250 : 400)
     }
     addEventListener('pointerdown', skip)
     addEventListener('keydown', skip)
     return () => {
-      cancelAnimationFrame(raf)
       timers.current.forEach(clearTimeout)
       removeEventListener('pointerdown', skip)
       removeEventListener('keydown', skip)
     }
   }, [])
 
-  const drop = (id: number) => setFlyers((l) => l.filter((f) => f.id !== id))
-
   return (
-    <div className={`intro stage-${stage}`} style={{ '--fade': `${fadeFor}ms` } as React.CSSProperties} aria-hidden="true">
+    <div className={`intro${fading ? ' fading' : ''}`} style={{ '--fade': `${fadeFor}ms` } as React.CSSProperties} aria-hidden="true">
       <div className="intro-dark" />
-      <div className="intro-flyers">
-        {flyers.map((f) => (
-          <div
-            key={f.id}
-            className="intro-orbit"
-            style={{ '--a0': `${f.angle}deg`, '--a1': `${f.angle + f.orbit}deg`, '--dur': `${f.dur}ms` } as React.CSSProperties}
-            onAnimationEnd={() => drop(f.id)}
-          >
-            <div
-              className="card intro-fly"
-              style={{ '--dist': `${f.dist}px`, '--spin': `${f.spin}deg`, '--s1': f.scale, '--dur': `${f.dur}ms` } as React.CSSProperties}
-            >
-              {f.card ? <CardFace card={f.card} /> : <CardBack />}
-            </div>
-          </div>
+      <div className="intro-glow" />
+      <div className="intro-table">
+        {Array.from({ length: N }, (_, i) => (
+          <IntroCard key={i} i={i} w={size.w} h={size.h} />
         ))}
       </div>
-      <div className="intro-center">
-        <div className="card intro-hero">
-          <div className="intro-hero-inner">
-            <div className="intro-hero-back">
-              <CardBack />
-            </div>
-            <div className="intro-hero-front">
-              <CardFace card="AS" />
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className="intro-glow" />
-      <div className="intro-flash" />
     </div>
   )
 }
