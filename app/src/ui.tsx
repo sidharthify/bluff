@@ -248,32 +248,112 @@ function Sheet({ label, title, className, wide, children }: { label: string; tit
 
 export function Help({ className }: { className?: string }) {
   return (
-    <Sheet label="how to play" title="how we play it" className={className}>
+    <Sheet label="how to play" title="how to play" className={className} wide>
       <p>
-        Whoever has the ace of spades has to show it, and the game always starts with them putting it down. That first ace is never a bluff,
-        but they can slip more cards in with it and call those aces too.
+        2 to 6 players and one normal deck. Every card gets dealt out, so some people can end up with one more card than others. The goal is
+        to get rid of all your cards first, and you do that by putting cards face down and saying what they are, which doesn't have to be
+        true.
       </p>
-      <p>
-        Then it goes around. You either put down 1 to 4 cards and say they're whatever rank the round is on (they don't have to be, that's
-        the whole game), or you pass.
-      </p>
-      <p>
-        If you think the last play was a lie, hit bluff on your turn before you move. Only whoever's turn it is can call, and if they pass, the call goes to the next person. Their cards get flipped. If they lied they take the whole pile, if
-        they didn't then you take it. Whoever was right starts the next round with any rank they want.
-      </p>
-      <p>
-        If everyone passes, it comes back to whoever played last. They can put down more of the same rank, or pass too, and then the pile's gone for good and they start a new round with any rank.
-      </p>
-      <p>First one out of cards wins. Your last play still has to survive a bluff call though, so don't get cocky. Everyone else keeps going until only two are left. Then it ends, and whoever's holding more cards is last.</p>
+      <h3>the first play</h3>
+      <ul className="rules">
+        <li>Whoever has the ace of spades goes first and has to play it. The first round is always aces.</li>
+        <li>
+          The ace of spades goes down face up, so everyone knows it's real. You can put up to 3 more cards down with it and call them aces too,
+          and those ones can be lies.
+        </li>
+      </ul>
+      <h3>a turn</h3>
+      <ul className="rules">
+        <li>Play goes around the table, skipping anyone who's already out.</li>
+        <li>
+          On your turn you either play or pass. A play is 1 to 4 cards from your hand, face down, and you claim they're all the round's rank.
+          Lying is allowed, that's the game.
+        </li>
+        <li>Once a round has a rank, every play in it has to claim that same rank until the round ends.</li>
+        <li>
+          If you're starting a round (there's nothing on the pile), you can't pass. You play 1 to 4 cards and pick any rank you want, and that's
+          the rank for the round.
+        </li>
+      </ul>
+      <h3>calling bluff</h3>
+      <ul className="rules">
+        <li>You can only call the most recent play, and only when it's your turn, before you play or pass.</li>
+        <li>
+          After someone plays, the next player has to wait a second and a half before they can play or pass, so they always get a fair
+          chance to call.
+        </li>
+        <li>
+          If you pass instead of calling, the chance to call that same play moves on to the next player, and so on around the table until
+          someone plays over it.
+        </li>
+        <li>
+          A call flips over every card in that play. If even one of them isn't the claimed rank, it was a bluff and the player who made it
+          picks up the whole pile. If they were all real, the caller picks up the whole pile instead. The face up ace of spades from the
+          first play is never checked.
+        </li>
+        <li>
+          The call ends the round. Whoever was right starts the next round with any rank. If being right also emptied their hand, the next
+          player starts it instead.
+        </li>
+      </ul>
+      <h3>when everyone passes</h3>
+      <ul className="rules">
+        <li>
+          If everyone passes, it comes back around to whoever made the last play. They can play more cards of the same rank, or pass as well.
+        </li>
+        <li>
+          If they pass too, the pile is thrown out of the game for good (nobody picks it up) and they start a new round with any rank. If
+          they're already out by then, the pile still gets thrown out and the next player starts.
+        </li>
+      </ul>
+      <h3>going out and winning</h3>
+      <ul className="rules">
+        <li>
+          Playing your last cards doesn't make you out straight away. Your last play has to survive first, which means someone plays over it,
+          everyone passes on it, or someone calls it and you were telling the truth. If you get caught lying on it, you pick up the pile and
+          keep playing.
+        </li>
+        <li>The first player out wins. Everyone else keeps playing for the other places.</li>
+        <li>
+          The game ends when only two players are left (with 2 players, when the first one goes out). Of those two, whoever is holding more
+          cards comes last.
+        </li>
+        <li>If someone drops off mid game, the host can skip their turn so the game doesn't stall.</li>
+      </ul>
       <h3>house rules</h3>
+      <p>The host turns these on or off in the lobby before dealing.</p>
+      <ul className="rules">
+        <li>
+          Heat (on by default). Every call also costs the loser extra cards. Whoever was right picks random cards from their own hand and
+          hands them to whoever was wrong, one for every two plays in the pile, up to 4. So a pile with 2 or 3 plays is 1 extra card, 4 or 5
+          is 2, 6 or 7 is 3, and 8 or more is 4.
+        </li>
+        <li>
+          Brvtal mode, odd +2. If you call an honest play on an odd rank (A, 3, 5, 7, 9, J or K), you get 2 extra cards on top of the pile, also
+          handed over from the player you wrongly called.
+        </li>
+        <li>
+          Brvtal mode, halves. On an even rank, a card worth exactly half of it counts as real. Aces are worth 1, so an ace passes as a 2, a 2
+          as a 4, a 3 as a 6, a 4 as an 8, a 5 as a 10 and a 6 as a queen. Odd ranks work normally.
+        </li>
+      </ul>
+      <h3>bluff streaks</h3>
       <p>
-        The host picks these in the lobby. With heat on, whoever wins a bluff call also hands the loser some of their own cards. That's half
-        the plays in the pile rounded down, so 2 or 3 plays is 1 card, 4 or 5 is 2, 6 or 7 is 3, and 8 or more is 4. Brvtal mode has two more. Odd +2 means calling an honest A, 3, 5, 7, 9, J or K costs
-        you 2 extra cards. Halves means a card worth half an even rank counts as it, so a 2 passes as a 4 and a 6 passes as a queen.
+        Catch two bluffs in a row and the screen catches fire. It gets bigger with every correct call after that, until you call wrong or a new
+        game starts.
       </p>
-      <h3>keys</h3>
+      <h3>controls</h3>
+      <ul className="rules">
+        <li>Click or tap cards to pick them, then pick a rank if you're starting a round, then hit play.</li>
+        <li>
+          When you have cards that match the claim, a dashed button next to your turn picks all of them for you in one go, for when you're
+          playing it straight.
+        </li>
+        <li>Sort your hand by rank or suit, or drag cards around to put them in your own order.</li>
+        <li>On a phone, sliding a finger across your hand only peeks at cards, it never picks them. Hold a card for a moment to drag it.</li>
+      </ul>
       <p className="keys">
-        <kbd>space</kbd> play <kbd>p</kbd> pass <kbd>b</kbd> bluff <kbd>esc</kbd> unselect
+        <kbd>space</kbd> play <kbd>p</kbd> pass <kbd>b</kbd> bluff <kbd>a</kbd> pick all matching <kbd>esc</kbd> unselect
       </p>
     </Sheet>
   )
@@ -286,7 +366,7 @@ export function About({ className }: { className?: string }) {
         Bluff is one of those card games nobody really knows the origin of, because it got passed around by people teaching it to each other
         instead of being written down, so it ended up with a different name in every place it landed. It's Cheat in Britain, Bullshit in the
         US, I Doubt It in most of the old rule books (Hoyle calls it that), Mogeln in Germany, Veryu Ne Veryu in Russia, Dubito in Italy
-        and Bluff here, which is what we've always called it in Jammu.
+        and Bluff across a lot of north India, which is what we've always called it.
       </p>
       <p>
         The books file it under shedding games (the whole point is getting rid of your cards first) and party games, and pagat calls it a
@@ -301,11 +381,12 @@ export function About({ className }: { className?: string }) {
       </p>
       <h3>credits</h3>
       <p>
-        Heavily inspired by{' '}
+        The look started out heavily inspired by{' '}
         <a href="https://www.playbalatro.com" target="_blank" rel="noopener">
           Balatro
         </a>{' '}
-        by LocalThunk, from the swirl in the background to the way the cards move. The music is LouisF's Balatro soundtrack, in{' '}
+        by LocalThunk, and the pixel art and the way the cards move still owe a lot to it. The rangoli, the block print cards and the Hindi
+        are ours. The music is still LouisF's Balatro soundtrack for now, in{' '}
         <a href="https://www.youtube.com/watch?v=eBZ-jlx3oeI" target="_blank" rel="noopener">
           Maxim Tsai's mix where every track plays at once
         </a>

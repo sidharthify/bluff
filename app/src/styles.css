@@ -3798,3 +3798,20 @@ html[data-font='elite'] {
   color: var(--fire-a);
   text-shadow: 0 3px 0 #3a0c08;
 }
+
+.modal ul.rules {
+  margin: 0 0 10px;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+
+.modal ul.rules li {
+  font-size: 18px;
+  line-height: 1.4;
+  color: #d9d4c7;
+}
+
+.modal ul.rules li::marker {
+  color: var(--gold);
+}
