@@ -88,33 +88,124 @@ export function Pip({ suit, size, color }: { suit: Suit; size: number; color?: s
   )
 }
 
+const CROWNS: Record<'J' | 'Q' | 'K', string[]> = {
+  K: [
+    'o....o....o',
+    'oo..oXo..oo',
+    'ooo.ooo.ooo',
+    'ooooooooooo',
+    'oXooXoXooXo',
+    'ooooooooooo',
+  ],
+  Q: [
+    '.....X.....',
+    '....oXo....',
+    '.o..ooo..o.',
+    'oo.ooooo.oo',
+    'ooooXoXoooo',
+    '.ooooooooo.',
+  ],
+  J: [
+    '.......XXX.',
+    '.....XXXX..',
+    '..ooooXX...',
+    '.ooooooooo.',
+    'ooXoooooXoo',
+    'ooooooooooo',
+  ],
+}
+
+function cells(rows: string[], ch: string): string {
+  return paths(rows.map((r) => r.replace(/./g, (c) => (c === ch ? 'X' : '.'))))
+}
+
+function Crown({ rank, color }: { rank: 'J' | 'Q' | 'K'; color: string }) {
+  const rows = CROWNS[rank]
+  return (
+    <svg viewBox={`0 0 11 ${rows.length}`} shapeRendering="crispEdges" className="crown">
+      <path d={cells(rows, 'o')} fill="#f3a93b" />
+      <path d={cells(rows, 'X')} fill={color} />
+    </svg>
+  )
+}
+
+const L = 0
+const M = 0.5
+const R = 1
+
+const LAYOUTS: Record<string, [number, number][]> = {
+  '2': [[M, 0], [M, 1]],
+  '3': [[M, 0], [M, 0.5], [M, 1]],
+  '4': [[L, 0], [R, 0], [L, 1], [R, 1]],
+  '5': [[L, 0], [R, 0], [M, 0.5], [L, 1], [R, 1]],
+  '6': [[L, 0], [R, 0], [L, 0.5], [R, 0.5], [L, 1], [R, 1]],
+  '7': [[L, 0], [R, 0], [M, 0.25], [L, 0.5], [R, 0.5], [L, 1], [R, 1]],
+  '8': [[L, 0], [R, 0], [M, 0.25], [L, 0.5], [R, 0.5], [M, 0.75], [L, 1], [R, 1]],
+  '9': [[L, 0], [R, 0], [L, 1 / 3], [R, 1 / 3], [M, 0.5], [L, 2 / 3], [R, 2 / 3], [L, 1], [R, 1]],
+  T: [[L, 0], [R, 0], [M, 1 / 6], [L, 1 / 3], [R, 1 / 3], [L, 2 / 3], [R, 2 / 3], [M, 5 / 6], [L, 1], [R, 1]],
+}
+
+function SuitArt({ suit }: { suit: Suit }) {
+  const h = BITMAPS[suit].length
+  return (
+    <svg viewBox={`0 0 9 ${h}`} shapeRendering="crispEdges" className="pip">
+      <path d={PATHS[suit]} fill="currentColor" />
+    </svg>
+  )
+}
+
 export function CardFace({ card }: { card: CardT }) {
   const r = rankOf(card)
   const s = suitOf(card)
   const label = rankLabel(r)
-  const face = r === 'J' || r === 'Q' || r === 'K'
   const special = card === 'AS'
+  const color = SUIT_COLOR[s]
+  let body
+  if (r === 'J' || r === 'Q' || r === 'K') {
+    const half = (
+      <div className="court-half">
+        <Crown rank={r} color={color} />
+        <span className="court-letter">{label}</span>
+      </div>
+    )
+    body = (
+      <div className="center court">
+        {half}
+        <div className="court-mid">
+          <SuitArt suit={s} />
+        </div>
+        <div className="court-flip">{half}</div>
+      </div>
+    )
+  } else if (r === 'A') {
+    body = (
+      <div className={`center ace${special ? ' gold' : ''}`}>
+        <SuitArt suit={s} />
+      </div>
+    )
+  } else {
+    const spots = LAYOUTS[r]
+    body = (
+      <div className={`center pips n${spots.length}`}>
+        {spots.map(([x, y], i) => (
+          <span key={i} className={y > 0.5 ? 'spot down' : 'spot'} style={{ left: `${x * 100}%`, top: `${y * 100}%` }}>
+            <SuitArt suit={s} />
+          </span>
+        ))}
+      </div>
+    )
+  }
   return (
-    <div className={`face${special ? ' special' : ''}`} style={{ color: SUIT_COLOR[s] }}>
+    <div className={`face${special ? ' special' : ''}`} style={{ color }}>
+      <div className="frame" />
       <div className="corner tl">
         <span>{label}</span>
-        <Pip suit={s} size={13} />
+        <SuitArt suit={s} />
       </div>
-      <div className="center">
-        {face ? (
-          <div className="royal" style={{ borderColor: SUIT_COLOR[s] }}>
-            <span>{label}</span>
-            <Pip suit={s} size={18} />
-          </div>
-        ) : r === 'A' ? (
-          <Pip suit={s} size={special ? 54 : 44} />
-        ) : (
-          <Pip suit={s} size={34} />
-        )}
-      </div>
+      {body}
       <div className="corner br">
         <span>{label}</span>
-        <Pip suit={s} size={13} />
+        <SuitArt suit={s} />
       </div>
     </div>
   )
