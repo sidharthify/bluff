@@ -62,9 +62,50 @@ The host turns these on or off in the lobby before dealing.
 
 The version most of the internet plays (Cheat, or Bullshit in the US) makes every play go one rank up from the last one, so nobody ever picks what they claim. Here the round sticks to one rank until someone calls or everyone passes, and whoever wins a call picks the next rank, which gives you way more room to lie.
 
+## face cards
+
+These are house rules too, each one with its own switch in the lobby, and they're all off unless the host turns them on. The idea is that every face card gets an ability (and aces, which aren't face cards but get one anyway). Every ability needs a play of at least 2 cards, so a single jack or king never does anything special.
+
+### jacks
+
+If you play 2 or more cards as jacks and that play survives, meaning someone plays over it or everyone passes and it comes back to you, you get to put one more card from your hand on the pile. That card goes down face up on top of your jacks, nobody can call it and it's never checked, it's just a free card out of your hand. It stays in the pile with everything else though, so whoever picks up the pile later gets it too.
+
+It works whether your jacks were real or not. My first idea was to only reward a lie, but then the second you got to dump a card everyone would know you lied, so it fires on both and gives nothing away.
+
+- If the extra card was your last one you're out right there, because your jacks already survived and there's nothing left to check. If you got it because everyone passed, the pile gets thrown out and the next person starts.
+- There are only 4 jacks in the deck, so two different people claiming 2 jacks in the same round means somebody's lying.
+
+### queens
+
+If you play 2 or more cards as queens, get called, and at least one of them isn't a queen, you pick up the pile like normal (heat and all), but you also get to pick the rank for the next round instead of the person who caught you. Whoever leads next (the caller, or the person after them if being right put them out) has to start on that rank. They can't pass because they're starting the round, and they can't pick their own rank, so if they don't have the one you picked, their first play has to be a lie, and you're usually the one sitting right there to call it.
+
+You also just picked up the whole pile, so you know a lot of cards at that point. If you're holding all 4 of something, picking that rank means their first play is a guaranteed lie. With halves on a 6 counts as a queen, so a 6 in there doesn't make it a lie.
+
+### kings
+
+If you play 2 or more cards as kings, every one of them really is a king, and someone calls it anyway, they pick up the pile like normal and you get to look at one of their cards. You get their hand face down, pick one and it flips over for you and nobody else (everyone else just sees that you peeked).
+
+You pick from the hand they had *before* picking up the pile, otherwise you'd keep landing on cards you put down yourself, and the cards get shuffled before you see them so where one sits tells you nothing. K is an odd rank, so with odd +2 on they take 2 more as well. If those kings were your last cards you just go out and there's no peek.
+
+### aces
+
+If you play exactly 4 cards as aces (real or not), a snap duel starts between you and the player after you, who's the person who'd be calling you. It never happens in the first round of the game, since that's always aces anyway.
+
+There's a 3 second countdown and then 15 seconds of cards flipping one at a time, about one a second at the start and close to two a second by the end, with the card before it shown smaller on the side. You hit snap (or space) when a card is the same rank as the one before it. A right snap is +1 and a wrong one is -1, so just mashing the button loses you points. Both of you get the exact same cards in the exact same order and each of you plays it on your own screen, so a bad connection doesn't cost you anything, and you don't see each other's score until it's done.
+
+- If the ace player wins, the next player isn't allowed to call those aces. They can still play or pass, and if they pass, the person after them can call it like normal.
+- If the next player wins, they get shown 2 of the 4 cards (picked at random, and only they see them) before deciding whether to call.
+- A tie doesn't change anything.
+
+Fake aces get a duel too, so a duel starting doesn't tell anyone whether the aces were real. To stop someone from just spamming 4 aces every turn, there's only one duel a round and nobody can start two in a row (someone else has to start one in between).
+
+### if someone takes too long
+
+The game waits while someone's picking a card, a rank or which card to peek at, but only for 20 seconds, and then it picks for them at random. The duel works the same way, if someone never finishes it they count as not having snapped at all. So someone dropping off can't hold up the whole table. Bots use all of these as well.
+
 ## controls
 
-Click or tap cards to pick them, pick a rank if you're starting the round, then hit play. The keys are space to play, p to pass, b to call bluff, a to pick all matching cards and esc to unselect, and you can sort your hand by rank or suit or just drag cards around into whatever order you like.
+Click or tap cards to pick them, pick a rank if you're starting the round, then hit play. The keys are space to play, p to pass, b to call bluff, a to pick all matching cards, esc to unselect and space to snap in a duel, and you can sort your hand by rank or suit or just drag cards around into whatever order you like.
 
 On a phone the whole hand wraps into rows instead of scrolling sideways (the scrolling used to make you pick cards by accident every time you swiped). Tapping picks a card, sliding your finger across the hand only peeks at cards and never picks anything, and holding a card for a moment lets you drag it somewhere else.
 
