@@ -642,6 +642,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                 >
                   <Button color="red" big onClick={doCall} hint="B" className="call-btn">
                     call bluff
+                    <span className="hi" lang="hi">झूठ पकड़ो</span>
                   </Button>
                 </motion.div>
               ) : null}
@@ -663,6 +664,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                   transition={{ type: 'spring', stiffness: 640, damping: 16 }}
                 >
                   {turnWho}
+                  <span className="hi" lang="hi">{myTurn ? 'तेरी बारी' : stuck ? 'गायब' : `${turnName} की बारी`}</span>
                 </motion.div>
               ) : null}
             </AnimatePresence>
@@ -1299,6 +1301,7 @@ function Reveal({ ev, rules, nameOf, onStamp }: { ev: CallEvent; rules: Rules; n
               transition={{ type: 'spring', stiffness: 700, damping: 14 }}
             >
               {ev.bluff ? 'caught' : 'legit'}
+              <span className="hi" lang="hi">{ev.bluff ? 'झूठ!' : 'सच'}</span>
             </motion.div>
           ) : null}
         </AnimatePresence>
@@ -1345,6 +1348,7 @@ function GameOver({
       <motion.div className="panel over" initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 28, delay: 0.25 }}>
         <motion.div className="over-title" initial={{ scale: 1.8, rotate: -4, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 600, damping: 14, delay: 0.45 }}>
           {won ? 'you win' : `${nameOf(view.winner, true)} wins`}
+          <span className="hi" lang="hi">विजेता</span>
         </motion.div>
         <p className="muted">{won ? 'nobody could catch you, nice' : last ? 'most cards left, unlucky' : 'how everyone finished'}</p>
         <ul className="standings">

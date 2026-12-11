@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { AnimatePresence, motion, MotionConfig, useMotionValue, useSpring, useTransform, useVelocity } from 'motion/react'
 import '@fontsource/jersey-10/400.css'
 import '@fontsource/special-elite/400.css'
+import '@fontsource/yatra-one/400.css'
 import './styles.css'
 import { Background, kickBackground, setMood } from './Background'
 import { Effects } from './Effects'
@@ -121,18 +122,23 @@ function Fan() {
 
 function Title() {
   return (
-    <h1 className="title">
-      {'bluff'.split('').map((ch, i) => (
-        <motion.span
-          key={i}
-          initial={{ y: -60, opacity: 0, rotate: -20, filter: 'blur(6px)' }}
-          animate={{ y: 0, opacity: 1, rotate: 0, filter: 'blur(0px)' }}
-          transition={{ type: 'spring', stiffness: 400, damping: 14, delay: 0.08 * i }}
-        >
-          <span className="wobble" style={{ animationDelay: `${i * -0.35}s` }}>{ch}</span>
-        </motion.span>
-      ))}
-    </h1>
+    <div className="title-wrap">
+      <h1 className="title">
+        {'bluff'.split('').map((ch, i) => (
+          <motion.span
+            key={i}
+            initial={{ y: -60, opacity: 0, rotate: -20, filter: 'blur(6px)' }}
+            animate={{ y: 0, opacity: 1, rotate: 0, filter: 'blur(0px)' }}
+            transition={{ type: 'spring', stiffness: 400, damping: 14, delay: 0.08 * i }}
+          >
+            <span className="wobble" style={{ animationDelay: `${i * -0.35}s` }}>{ch}</span>
+          </motion.span>
+        ))}
+      </h1>
+      <motion.span className="hi title-hi" lang="hi" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }}>
+        झांसा
+      </motion.span>
+    </div>
   )
 }
 
