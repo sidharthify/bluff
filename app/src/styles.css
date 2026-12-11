@@ -3239,3 +3239,65 @@ button,
     padding: 5px 10px 6px;
   }
 }
+
+.sorter {
+  position: absolute;
+  right: 0;
+  top: 0;
+  padding: 8px 10px 12px;
+  background: var(--panel);
+  border: 2px solid var(--panel-edge);
+  border-radius: var(--r);
+  box-shadow: 0 6px 0 var(--shadow);
+}
+
+.sorter .label {
+  margin: 0 0 6px;
+  text-align: center;
+}
+
+.sorter-row {
+  display: flex;
+  gap: 6px;
+}
+
+.sorter .toggle {
+  width: auto;
+  padding: 5px 14px 6px;
+}
+
+.mbar-sort {
+  display: none;
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+  .sorter {
+    display: none;
+  }
+
+  .mbar-sort {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-width: 54px;
+    padding: 4px 8px 5px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: var(--gray);
+    box-shadow: 0 3px 0 var(--gray-dark);
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .mbar-sort:active {
+    transform: translateY(3px);
+    box-shadow: none;
+  }
+
+  .mbar-sort-by {
+    font-size: 18px;
+    line-height: 1;
+    color: var(--gold);
+  }
+}

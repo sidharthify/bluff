@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useAnimate, useMotionValue, useSpring, useTransform, useVelocity } from 'motion/react'
-import { Card, countsAs, GameEvent, heatOf, MAX_PLAY, OPENER, Rank, RANKS, rankLabel, rankName, rankOf, rankValue, Rules, suitOf } from '../../shared/engine'
+import { Card, countsAs, GameEvent, heatOf, MAX_PLAY, OPENER, Rank, RANKS, rankLabel, rankName, rankOf, rankValue, Rules, Suit, suitOf } from '../../shared/engine'
 import type { View } from '../../shared/room'
 import { noticeText, type useRoom } from './net'
 import { getSettings } from './settings'
@@ -324,6 +324,17 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   }
 
   const compact = useCompact()
+  const [sort, setSort] = useState<SortMode>(() => {
+    const v = localStorage.getItem('bluff.sort')
+    return v === 'suit' || v === 'custom' ? v : 'rank'
+  })
+  const pickSort = (m: SortMode) => {
+    if (m !== 'custom') {
+      sfx.card(0)
+    }
+    setSort(m)
+    localStorage.setItem('bluff.sort', m)
+  }
   const clearable = selected.some((c) => !(mustAS && c === OPENER))
   const doClear = () => {
     sfx.deselect()
@@ -408,6 +419,10 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           <span className="label">you</span>
           <Num n={hand.length} />
         </div>
+        <button className="mbar-sort" onClick={() => pickSort(sort === 'rank' ? 'suit' : 'rank')}>
+          <span className="label">sort</span>
+          <span className="mbar-sort-by">{sort === 'custom' ? 'mine' : sort}</span>
+        </button>
       </div>
       <AnimatePresence>
         {menuOpen ? <motion.div className="drawer-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMenuOpen(false)} /> : null}
@@ -705,7 +720,18 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             ) : null}
           </div>
 
-          <Hand cards={hand} selected={selected} toggle={toggle} handRef={handRef} active={myTurn} lockedCard={mustAS ? OPENER : null} match={myTurn ? effectiveClaim : null} />
+          <Hand cards={hand} sort={sort} onCustom={() => pickSort('custom')} selected={selected} toggle={toggle} handRef={handRef} active={myTurn} lockedCard={mustAS ? OPENER : null} match={myTurn ? effectiveClaim : null} />
+          <div className="sorter">
+            <div className="label">sort hand</div>
+            <div className="sorter-row">
+              <button className={`toggle${sort === 'rank' ? ' on' : ''}`} onClick={() => pickSort('rank')}>
+                rank
+              </button>
+              <button className={`toggle${sort === 'suit' ? ' on' : ''}`} onClick={() => pickSort('suit')}>
+                suit
+              </button>
+            </div>
+          </div>
           <div className="me-plate" style={{ '--seat': colorOf(view.you) } as React.CSSProperties}>
             <div className="seat-top">
               <span className="seat-name">{view.seats[meIdx]?.name ?? 'you'}</span>
@@ -748,6 +774,8 @@ function Num({ n }: { n: number }) {
 
 interface HandProps {
   cards: Card[]
+  sort: SortMode
+  onCustom: () => void
   selected: Card[]
   toggle: (c: Card) => void
   handRef: React.RefObject<HTMLDivElement | null>
@@ -775,8 +803,26 @@ function useHandBox(handRef: React.RefObject<HTMLDivElement | null>) {
   return box
 }
 
-function useOrder(cards: Card[]) {
+type SortMode = 'rank' | 'suit' | 'custom'
+
+const SUIT_ORDER: Record<Suit, number> = { S: 0, H: 1, C: 2, D: 3 }
+
+function sortCards(cards: Card[], by: 'rank' | 'suit') {
+  const r = (c: Card) => RANKS.indexOf(rankOf(c))
+  const s = (c: Card) => SUIT_ORDER[suitOf(c)]
+  return [...cards].sort((a, b) => {
+    if (by === 'rank') {
+      return r(a) - r(b) || s(a) - s(b)
+    }
+    return s(a) - s(b) || r(a) - r(b)
+  })
+}
+
+function useOrder(cards: Card[], sort: SortMode) {
   const [order, setOrder] = useState<Card[]>(cards)
+  if (sort !== 'custom') {
+    return [sortCards(cards, sort), setOrder] as const
+  }
   const kept = order.filter((c) => cards.includes(c))
   const settled = [...kept, ...cards.filter((c) => !kept.includes(c))]
   return [settled, setOrder] as const
@@ -790,14 +836,14 @@ function Hand(props: HandProps) {
   return <DeskHand {...props} />
 }
 
-function DeskHand({ cards, selected, toggle, handRef, active, lockedCard, match }: HandProps) {
+function DeskHand({ cards, sort, onCustom, selected, toggle, handRef, active, lockedCard, match }: HandProps) {
   const { width, cw, ch } = useHandBox(handRef)
   const n = cards.length
   const maxRot = Math.min(9, n * 1.1)
   const overhang = ch * 1.2 * Math.sin((maxRot * Math.PI) / 180)
   const spacing = n > 1 ? Math.max(8, Math.min(cw * 0.8, (width - cw - overhang * 2 - 10) / (n - 1))) : 0
   const tight = spacing < cw * 0.5
-  const [settled, setOrder] = useOrder(cards)
+  const [settled, setOrder] = useOrder(cards, sort)
   const [drag, setDrag] = useState<{ card: Card; from: number; to: number } | null>(null)
   const live = drag !== null && settled.includes(drag.card)
   let shown = settled
@@ -850,6 +896,9 @@ function DeskHand({ cards, selected, toggle, handRef, active, lockedCard, match 
                 }}
                 onDrop={() => {
                   setOrder(shown)
+                  if (drag && drag.to !== drag.from) {
+                    onCustom()
+                  }
                   setDrag(null)
                 }}
               />
@@ -879,7 +928,7 @@ function buzz(ms: number) {
   navigator.vibrate?.(ms)
 }
 
-function TouchHand({ cards, selected, toggle, handRef, active, lockedCard, match }: HandProps) {
+function TouchHand({ cards, sort, onCustom, selected, toggle, handRef, active, lockedCard, match }: HandProps) {
   const { width, cw, ch } = useHandBox(handRef)
   const n = cards.length
   const usable = Math.max(0, width - cw - HAND_PAD * 2)
@@ -892,7 +941,7 @@ function TouchHand({ cards, selected, toggle, handRef, active, lockedCard, match
   const tight = gap < cw * 0.5
   const height = ch + (rows - 1) * step + HAND_BASE + 26
 
-  const [settled, setOrder] = useOrder(cards)
+  const [settled, setOrder] = useOrder(cards, sort)
   const [peek, setPeek] = useState<Card | null>(null)
   const [held, setHeld] = useState<{ card: Card; to: number; x: number; y: number } | null>(null)
   const gesture = useRef<Gesture | null>(null)
@@ -1011,6 +1060,9 @@ function TouchHand({ cards, selected, toggle, handRef, active, lockedCard, match
       buzz(8)
     } else if (g.mode === 'move') {
       setOrder(shown)
+      if (held && held.to !== settled.indexOf(held.card)) {
+        onCustom()
+      }
       setHeld(null)
     }
     end()
