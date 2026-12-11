@@ -150,4 +150,4 @@ npm run deploy
 
 That builds the site and pushes it along with the worker. If your Cloudflare login has more than one account, set `CLOUDFLARE_ACCOUNT_ID` to the one that owns the domain. The domain is set in `worker/wrangler.toml`, change it if you're running your own copy.
 
-The music is still the Balatro OST (LouisF's, in Maxim Tsai's mix where every track plays at once), which obviously isn't mine. It's only here because it fits, and it'll get replaced once I find someone to make one for this *properly*.
+The music is "Apes n' Japes" by Siddhi (me). It used to be the Balatro OST, which obviously wasn't mine, so I made my own. It's a lofi loop in 7/4 on raga Kafi, with a vibraphone on the tune, a tanpura drone, a walking bass and finger snaps, and it wobbles a little like an old tape.
