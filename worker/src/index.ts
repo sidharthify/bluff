@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { anyoneHere, botTurn, CallSummary, ClientMsg, emptyRoom, handle, join, leave, Notice, RoomState, RoomSummary, ServerMsg, summaryOf, viewFor } from '../../shared/room'
+import { anyoneHere, botTurn, CallSummary, ClientMsg, emptyRoom, handle, join, leave, Notice, RoomState, RoomSummary, ServerMsg, summaryOf, tick, viewFor } from '../../shared/room'
 import { CALL_WINDOW_MS, GameEvent } from '../../shared/engine'
 import { BotMove, decide } from '../../shared/bot'
 
@@ -18,6 +18,7 @@ export class Room extends DurableObject<Env> {
   room: RoomState | null = null
   lastCall: CallSummary | null = null
   botTimer: ReturnType<typeof setTimeout> | null = null
+  pendTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -161,6 +162,31 @@ export class Room extends DurableObject<Env> {
     } catch {
     }
     this.wakeBot(events, now)
+    this.watchPending(now)
+  }
+
+  watchPending(now: number) {
+    if (this.pendTimer) {
+      clearTimeout(this.pendTimer)
+      this.pendTimer = null
+    }
+    const g = this.room?.game
+    if (!g || !g.pending || this.room?.phase !== 'playing') {
+      return
+    }
+    this.pendTimer = setTimeout(() => {
+      this.pendTimer = null
+      this.ctx.blockConcurrencyWhile(async () => {
+        if (!this.room) {
+          return
+        }
+        const t = Date.now()
+        const out = tick(this.room, t)
+        if (out.events.length) {
+          await this.commit(out.events, t)
+        }
+      })
+    }, Math.max(0, g.pending.until - now) + 50)
   }
 
   wakeBot(events: GameEvent[], now: number) {
@@ -183,7 +209,9 @@ export class Room extends DurableObject<Env> {
       }
     }
     const g = room.game
-    if (g && g.callOpen && g.lastPlay) {
+    if (g && g.pending) {
+      wait += 600
+    } else if (g && g.callOpen && g.lastPlay) {
       wait = Math.max(wait, CALL_WINDOW_MS - (now - g.lastPlay.at) + 300)
     }
     this.botTimer = setTimeout(() => {
@@ -205,6 +233,16 @@ export class Room extends DurableObject<Env> {
     const pick = decide(room.game, turn.id, turn.level)
     if (pick) {
       tries.push(pick)
+    }
+    if (room.game.pending) {
+      tries.length = Math.min(tries.length, 1)
+      for (const msg of tries) {
+        const out = handle(room, turn.id, msg, now)
+        if (!out.error) {
+          await this.commit(out.events, now, out.notices ?? [])
+        }
+      }
+      return
     }
     tries.push({ t: 'pass' })
     const hand = room.game.players.find((p) => p.id === turn.id)?.hand ?? []

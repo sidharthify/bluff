@@ -1,5 +1,5 @@
 import { BOT_LEVELS, botName, BotLevel } from './bot'
-import { act, Card, CALL_WINDOW_MS, DEFAULT_RULES, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, Rank, Replay, replayOf, Rules } from './engine'
+import { Action, act, Card, CALL_WINDOW_MS, DEFAULT_RULES, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
 
 export interface Seat {
   id: string
@@ -41,6 +41,10 @@ export type ClientMsg =
   | { t: 'skip' }
   | { t: 'rules'; rules: Partial<Rules> }
   | { t: 'bot'; level: BotLevel }
+  | { t: 'dump'; card: Card }
+  | { t: 'peek'; slot: number }
+  | { t: 'force'; rank: Rank }
+  | { t: 'snap'; taps: number[] }
 
 export interface SeatView {
   id: string
@@ -56,6 +60,19 @@ export interface PileView {
   count: number
   claim: Rank
   opener: boolean
+  shown: Card[]
+}
+
+export type PendingView =
+  | { kind: 'dump'; by: string; left: number }
+  | { kind: 'peek'; by: string; of: string; slots: number; left: number }
+  | { kind: 'force'; by: string; next: string; left: number }
+  | { kind: 'duel'; by: string; vs: string; seed: number; startIn: number; left: number; done: string[] }
+
+export interface SeenView {
+  of: string
+  from: 'hand' | 'play'
+  cards: Card[]
 }
 
 export interface View {
@@ -80,6 +97,9 @@ export interface View {
   round: number
   rules: Rules
   replay: Replay | null
+  pending: PendingView | null
+  seen: SeenView[]
+  shield: string | null
 }
 
 export type ServerMsg =
@@ -179,6 +199,9 @@ export function botTurn(room: RoomState): { id: string; level: BotLevel } | null
   if (!g || room.phase !== 'playing' || g.loser) {
     return null
   }
+  if (g.pending) {
+    return botActor(room)
+  }
   const seat = room.seats.find((s) => s.id === g.players[g.turn].id)
   if (!seat || !seat.bot) {
     return null
@@ -191,6 +214,63 @@ function rulesOf(room: RoomState): Rules {
 }
 
 const RULE_KEYS: (keyof Rules)[] = ['heat', 'odd', 'halves', 'jacks', 'queens', 'kings', 'aces']
+
+function botActor(room: RoomState): { id: string; level: BotLevel } | null {
+  const g = room.game
+  if (!g || room.phase !== 'playing' || g.loser || !g.pending) {
+    return null
+  }
+  for (const id of pendingActors(g)) {
+    const seat = room.seats.find((s) => s.id === id)
+    if (seat && seat.bot) {
+      return { id, level: seat.bot }
+    }
+  }
+  return null
+}
+
+function settleAct(room: RoomState, g: Game, a: Action, now: number): Result {
+  let early: GameEvent[] = []
+  if (a.t !== 'auto' && g.pending && now >= g.pending.until) {
+    const t = act(g, { t: 'auto', at: now })
+    if (t.ok) {
+      early = t.events
+    }
+  }
+  const r = act(g, a)
+  if (!r.ok) {
+    if (early.length) {
+      endCheck(room, g)
+      return { ok: true, events: early }
+    }
+    return r
+  }
+  endCheck(room, g)
+  return { ok: true, events: [...early, ...r.events] }
+}
+
+function endCheck(room: RoomState, g: Game) {
+  if (g.loser && room.phase === 'playing') {
+    room.phase = 'over'
+    room.replay = replayOf(g)
+    const w = room.seats.find((s) => s.id === g.winner)
+    if (w) {
+      w.wins += 1
+    }
+  }
+}
+
+export function tick(room: RoomState, now: number): Outcome {
+  const g = room.game
+  if (!g || room.phase !== 'playing' || !g.pending || now < g.pending.until) {
+    return { events: [] }
+  }
+  const r = settleAct(room, g, { t: 'auto', at: now }, now)
+  if (!r.ok) {
+    return { events: [] }
+  }
+  return { events: r.events }
+}
 
 export function handle(room: RoomState, id: string, msg: ClientMsg, now: number): Outcome {
   const g = room.game
@@ -289,44 +369,41 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       if (!stuck || stuck.connected) {
         return { events: [], error: "they're still here, give them a sec" }
       }
-      const r = act(g, { t: 'skip', at: now })
+      const r = settleAct(room, g, { t: 'skip', at: now }, now)
       if (!r.ok) {
         return { events: [], error: r.error }
-      }
-      if (g.loser) {
-        room.phase = 'over'
-        room.replay = replayOf(g)
-        const w = room.seats.find((s) => s.id === g.winner)
-        if (w) {
-          w.wins += 1
-        }
       }
       return { events: r.events }
     }
     case 'play':
     case 'pass':
-    case 'call': {
+    case 'call':
+    case 'dump':
+    case 'peek':
+    case 'force':
+    case 'snap': {
       if (!g || room.phase !== 'playing') {
         return { events: [], error: 'no game running' }
       }
-      let r
+      let a: Action
       if (msg.t === 'play') {
-        r = act(g, { t: 'play', id, cards: Array.isArray(msg.cards) ? [...msg.cards] : [], claim: msg.claim, at: now })
+        a = { t: 'play', id, cards: Array.isArray(msg.cards) ? [...msg.cards] : [], claim: msg.claim, at: now }
       } else if (msg.t === 'pass') {
-        r = act(g, { t: 'pass', id, at: now })
+        a = { t: 'pass', id, at: now }
+      } else if (msg.t === 'dump') {
+        a = { t: 'dump', id, card: msg.card }
+      } else if (msg.t === 'peek') {
+        a = { t: 'peek', id, slot: msg.slot }
+      } else if (msg.t === 'force') {
+        a = { t: 'force', id, rank: msg.rank }
+      } else if (msg.t === 'snap') {
+        a = { t: 'snap', id, taps: Array.isArray(msg.taps) ? msg.taps.slice(0, 60) : [] }
       } else {
-        r = act(g, { t: 'call', id })
+        a = { t: 'call', id, at: now }
       }
+      const r = settleAct(room, g, a, now)
       if (!r.ok) {
         return { events: [], error: r.error }
-      }
-      if (g.loser) {
-        room.phase = 'over'
-        room.replay = replayOf(g)
-        const w = room.seats.find((s) => s.id === g.winner)
-        if (w) {
-          w.wins += 1
-        }
       }
       return { events: r.events }
     }
@@ -348,6 +425,21 @@ export function viewFor(room: RoomState, id: string, now: number): View {
   if (g && g.callOpen && g.lastPlay) {
     windowLeft = Math.max(0, CALL_WINDOW_MS - (now - g.lastPlay.at))
   }
+  let pending: PendingView | null = null
+  const p = g ? g.pending : null
+  if (p) {
+    const left = Math.max(0, p.until - now)
+    if (p.kind === 'dump') {
+      pending = { kind: 'dump', by: p.by, left }
+    } else if (p.kind === 'peek') {
+      pending = { kind: 'peek', by: p.by, of: p.of, slots: p.hand.length, left }
+    } else if (p.kind === 'force') {
+      pending = { kind: 'force', by: p.by, next: p.next, left }
+    } else {
+      pending = { kind: 'duel', by: p.by, vs: p.vs, seed: p.seed, startIn: p.start - now, left, done: Object.keys(p.taps) }
+    }
+  }
+  const seen = g ? (g.peeks ?? []).filter((x) => x.by === id).map((x) => ({ of: x.of, from: x.from, cards: x.cards })) : []
   return {
     code: room.code,
     phase: room.phase,
@@ -357,7 +449,7 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     hand: me ? me.hand : [],
     turn: g && !g.loser ? g.players[g.turn].id : null,
     rank: g ? g.rank : null,
-    pile: g ? g.pile.map((p) => ({ by: p.by, count: p.cards.length, claim: p.claim, opener: p.opener })) : [],
+    pile: g ? g.pile.map((x) => ({ by: x.by, count: x.cards.length, claim: x.claim, opener: x.opener, shown: x.shown ?? [] })) : [],
     callOpen: g ? g.callOpen : false,
     passes: g ? g.passes : [],
     windowLeft,
@@ -370,6 +462,9 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     round: room.round,
     rules: rulesOf(room),
     replay: room.phase === 'playing' ? null : room.replay ?? null,
+    pending,
+    seen,
+    shield: g ? g.shield ?? null : null,
   }
 }
 
@@ -430,7 +525,7 @@ export function summaryOf(room: RoomState, now: number, call: CallSummary | null
     phase: room.phase,
     round: room.round,
     rank: g ? g.rank : null,
-    pile: g ? g.pile.map((p) => ({ by: nameOf(p.by), claim: p.claim, cards: p.cards, opener: p.opener })) : [],
+    pile: g ? g.pile.map((p) => ({ by: nameOf(p.by), claim: p.claim, cards: [...p.cards, ...(p.shown ?? [])], opener: p.opener })) : [],
     rules: rulesOf(room),
     players: room.seats.map((s) => ({
       name: s.name,
