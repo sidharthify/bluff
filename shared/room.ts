@@ -1,3 +1,4 @@
+import { BOT_LEVELS, botName, BotLevel } from './bot'
 import { act, Card, CALL_WINDOW_MS, DEFAULT_RULES, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, Rank, Replay, replayOf, Rules } from './engine'
 
 export interface Seat {
@@ -6,6 +7,7 @@ export interface Seat {
   name: string
   connected: boolean
   wins: number
+  bot?: BotLevel
 }
 
 export interface RoomState {
@@ -38,6 +40,7 @@ export type ClientMsg =
   | { t: 'kick'; id: string }
   | { t: 'skip' }
   | { t: 'rules'; rules: Partial<Rules> }
+  | { t: 'bot'; level: BotLevel }
 
 export interface SeatView {
   id: string
@@ -45,6 +48,7 @@ export interface SeatView {
   connected: boolean
   wins: number
   count: number
+  bot?: BotLevel
 }
 
 export interface PileView {
@@ -161,13 +165,25 @@ export function leave(room: RoomState, id: string): Notice[] {
   seat.connected = false
   notices.push({ type: 'left', id: seat.id, name: seat.name })
   if (room.host === id) {
-    setHost(room, room.seats.find((s) => s.connected), notices)
+    setHost(room, room.seats.find((s) => s.connected && !s.bot), notices)
   }
   return notices
 }
 
 export function anyoneHere(room: RoomState): boolean {
-  return room.seats.some((s) => s.connected)
+  return room.seats.some((s) => s.connected && !s.bot)
+}
+
+export function botTurn(room: RoomState): { id: string; level: BotLevel } | null {
+  const g = room.game
+  if (!g || room.phase !== 'playing' || g.loser) {
+    return null
+  }
+  const seat = room.seats.find((s) => s.id === g.players[g.turn].id)
+  if (!seat || !seat.bot) {
+    return null
+  }
+  return { id: seat.id, level: seat.bot }
 }
 
 function rulesOf(room: RoomState): Rules {
@@ -221,6 +237,31 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
         halves: typeof r.halves === 'boolean' ? r.halves : cur.halves,
       }
       return { events: [] }
+    }
+    case 'bot': {
+      if (room.host !== id) {
+        return { events: [], error: 'only the host can add bots' }
+      }
+      if (room.phase === 'playing') {
+        return { events: [], error: 'wait for this game to end' }
+      }
+      if (!BOT_LEVELS.includes(msg.level)) {
+        return { events: [], error: 'unknown bot' }
+      }
+      room.seats = room.seats.filter((s) => s.connected)
+      if (room.seats.length >= MAX_PLAYERS) {
+        return { events: [], error: 'room is full' }
+      }
+      const seat: Seat = {
+        id: randomId(),
+        token: `bot-${randomId()}${randomId()}`,
+        name: botName(msg.level, room.seats.map((s) => s.name), Math.random),
+        connected: true,
+        wins: 0,
+        bot: msg.level,
+      }
+      room.seats.push(seat)
+      return { events: [], notices: [{ type: 'joined', id: seat.id, name: seat.name }] }
     }
     case 'kick': {
       if (room.host !== id || room.phase !== 'lobby' || msg.id === id) {
@@ -308,7 +349,7 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     phase: room.phase,
     host: room.host,
     you: id,
-    seats: room.seats.map((s) => ({ id: s.id, name: s.name, connected: s.connected, wins: s.wins, count: counts.get(s.id) ?? 0 })),
+    seats: room.seats.map((s) => ({ id: s.id, name: s.name, connected: s.connected, wins: s.wins, count: counts.get(s.id) ?? 0, bot: s.bot })),
     hand: me ? me.hand : [],
     turn: g && !g.loser ? g.players[g.turn].id : null,
     rank: g ? g.rank : null,

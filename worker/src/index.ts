@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
-import { anyoneHere, CallSummary, ClientMsg, emptyRoom, handle, join, leave, Notice, RoomState, RoomSummary, ServerMsg, summaryOf, viewFor } from '../../shared/room'
-import { GameEvent } from '../../shared/engine'
+import { anyoneHere, botTurn, CallSummary, ClientMsg, emptyRoom, handle, join, leave, Notice, RoomState, RoomSummary, ServerMsg, summaryOf, viewFor } from '../../shared/room'
+import { CALL_WINDOW_MS, GameEvent } from '../../shared/engine'
+import { BotMove, decide } from '../../shared/bot'
 
 interface Env {
   ROOMS: DurableObjectNamespace<Room>
@@ -16,6 +17,7 @@ const STALE_MS = IDLE_MS + 10 * 60 * 1000
 export class Room extends DurableObject<Env> {
   room: RoomState | null = null
   lastCall: CallSummary | null = null
+  botTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -157,6 +159,68 @@ export class Room extends DurableObject<Env> {
     try {
       await registry(this.env).report(summaryOf(this.room, now, this.lastCall))
     } catch {
+    }
+    this.wakeBot(events, now)
+  }
+
+  wakeBot(events: GameEvent[], now: number) {
+    if (this.botTimer) {
+      clearTimeout(this.botTimer)
+      this.botTimer = null
+    }
+    const room = this.room
+    if (!room || !anyoneHere(room) || !botTurn(room)) {
+      return
+    }
+    let wait = 900 + Math.random() * 900
+    for (const e of events) {
+      if (e.type === 'call') {
+        wait += 3200 + e.cards.length * 420
+      } else if (e.type === 'start') {
+        wait += 1800
+      } else if (e.type === 'clear' || e.type === 'out') {
+        wait += 900
+      }
+    }
+    const g = room.game
+    if (g && g.callOpen && g.lastPlay) {
+      wait = Math.max(wait, CALL_WINDOW_MS - (now - g.lastPlay.at) + 300)
+    }
+    this.botTimer = setTimeout(() => {
+      this.botTimer = null
+      this.ctx.blockConcurrencyWhile(async () => {
+        await this.botMove()
+      })
+    }, wait)
+  }
+
+  async botMove() {
+    const room = this.room
+    const turn = room ? botTurn(room) : null
+    if (!room || !room.game || !turn) {
+      return
+    }
+    const now = Date.now()
+    const tries: BotMove[] = []
+    const pick = decide(room.game, turn.id, turn.level)
+    if (pick) {
+      tries.push(pick)
+    }
+    tries.push({ t: 'pass' })
+    const hand = room.game.players.find((p) => p.id === turn.id)?.hand ?? []
+    if (hand.length) {
+      tries.push({ t: 'play', cards: [hand[0]], claim: room.game.rank ?? 'A' })
+    }
+    for (const msg of tries) {
+      const out = handle(room, turn.id, msg, now)
+      if (!out.error) {
+        await this.commit(out.events, now, out.notices ?? [])
+        return
+      }
+      if (out.error === 'hold on a sec') {
+        this.wakeBot([], now)
+        return
+      }
     }
   }
 
