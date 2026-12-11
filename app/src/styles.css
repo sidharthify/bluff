@@ -3425,6 +3425,34 @@ html[data-font='elite'] {
   text-shadow: none;
 }
 
+/* the tell when you're about to lie */
+
+.hand-card.fib .face {
+  animation: fib 0.13s infinite steps(2);
+}
+
+.hand-card.fib:nth-child(2n) .face {
+  animation-delay: 0.05s;
+}
+
+@keyframes fib {
+  0% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 1.2px -1px;
+  }
+  100% {
+    translate: -1px 0.8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hand-card.fib .face {
+    animation: none;
+  }
+}
+
 .title-wrap {
   display: flex;
   flex-direction: column;

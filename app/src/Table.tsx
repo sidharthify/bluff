@@ -373,6 +373,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     setHeat(playing ? Math.min(1, pileCount / 16) : 0)
   }, [playing, pileCount])
   useEffect(() => () => setHeat(0), [])
+  const fib = myTurn && effectiveClaim !== null && view.rules !== undefined && selected.some((c) => !countsAs(c, effectiveClaim, view.rules))
   const pileHeat = view.rules ? heatOf(view.pile.length, view.rules) : 0
   const oddLive = view.rules !== undefined && view.rules.odd && view.rank !== null && view.pile.length > 0 && rankValue(view.rank) % 2 === 1
 
@@ -727,7 +728,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             ) : null}
           </div>
 
-          <Hand cards={hand} sort={sort} onCustom={() => pickSort('custom')} selected={selected} toggle={toggle} handRef={handRef} active={myTurn} lockedCard={mustAS ? OPENER : null} match={myTurn ? effectiveClaim : null} />
+          <Hand cards={hand} fib={fib} sort={sort} onCustom={() => pickSort('custom')} selected={selected} toggle={toggle} handRef={handRef} active={myTurn} lockedCard={mustAS ? OPENER : null} match={myTurn ? effectiveClaim : null} />
           <div className="sorter">
             <div className="label">sort hand</div>
             <div className="sorter-row">
@@ -781,6 +782,7 @@ function Num({ n }: { n: number }) {
 
 interface HandProps {
   cards: Card[]
+  fib: boolean
   sort: SortMode
   onCustom: () => void
   selected: Card[]
@@ -843,7 +845,7 @@ function Hand(props: HandProps) {
   return <DeskHand {...props} />
 }
 
-function DeskHand({ cards, sort, onCustom, selected, toggle, handRef, active, lockedCard, match }: HandProps) {
+function DeskHand({ cards, fib, sort, onCustom, selected, toggle, handRef, active, lockedCard, match }: HandProps) {
   const { width, cw, ch } = useHandBox(handRef)
   const n = cards.length
   const maxRot = Math.min(9, n * 1.1)
@@ -883,6 +885,7 @@ function DeskHand({ cards, sort, onCustom, selected, toggle, handRef, active, lo
                 bob={i}
                 sel={sel}
                 held={held}
+                fib={fib && sel}
                 pinned={lockedCard === c}
                 match={match !== null && rankOf(c) === match}
                 draggable={n > 1}
@@ -935,7 +938,7 @@ function buzz(ms: number) {
   navigator.vibrate?.(ms)
 }
 
-function TouchHand({ cards, sort, onCustom, selected, toggle, handRef, active, lockedCard, match }: HandProps) {
+function TouchHand({ cards, fib, sort, onCustom, selected, toggle, handRef, active, lockedCard, match }: HandProps) {
   const { width, cw, ch } = useHandBox(handRef)
   const n = cards.length
   const usable = Math.max(0, width - cw - HAND_PAD * 2)
@@ -1118,7 +1121,7 @@ function TouchHand({ cards, sort, onCustom, selected, toggle, handRef, active, l
             return (
               <motion.div
                 key={c}
-                className={`card hand-card${sel ? ' selected' : ''}${isHeld ? ' held' : ''}${isPeek ? ' peek' : ''}${lockedCard === c ? ' pinned' : ''}${match !== null && rankOf(c) === match ? ' match' : ''}`}
+                className={`card hand-card${sel ? ' selected' : ''}${fib && sel ? ' fib' : ''}${isHeld ? ' held' : ''}${isPeek ? ' peek' : ''}${lockedCard === c ? ' pinned' : ''}${match !== null && rankOf(c) === match ? ' match' : ''}`}
                 initial={{ x, y: 220, opacity: 0 }}
                 animate={{ x, y, scale, opacity: 1 }}
                 exit={{ y: -320, opacity: 0, scale: 0.7, transition: { duration: 0.32, ease: [0.4, 0, 1, 1] } }}
@@ -1144,6 +1147,7 @@ function HandCard({
   bob,
   sel,
   held,
+  fib,
   pinned,
   match,
   draggable,
@@ -1158,6 +1162,7 @@ function HandCard({
   bob: number
   sel: boolean
   held: boolean
+  fib: boolean
   pinned: boolean
   match: boolean
   draggable: boolean
@@ -1172,7 +1177,7 @@ function HandCard({
   const tilt = useSpring(useTransform(useVelocity(dx), [-1600, 1600], [-28, 28], { clamp: true }), { stiffness: 320, damping: 20 })
   return (
     <motion.div
-      className={`card hand-card${sel ? ' selected' : ''}${held ? ' held' : ''}${pinned ? ' pinned' : ''}${match ? ' match' : ''}`}
+      className={`card hand-card${sel ? ' selected' : ''}${fib ? ' fib' : ''}${held ? ' held' : ''}${pinned ? ' pinned' : ''}${match ? ' match' : ''}`}
       initial={{ x: at.x, y: 220, rotate: at.rot + 30, opacity: 0 }}
       animate={{ x: at.x, y: at.y, rotate: at.rot, opacity: 1 }}
       exit={{ y: -320, opacity: 0, scale: 0.7, rotate: at.rot * 3, transition: { duration: 0.32, ease: [0.4, 0, 1, 1] } }}
