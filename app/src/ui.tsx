@@ -337,6 +337,104 @@ export function Help({ className }: { className?: string }) {
           as a 4, a 3 as a 6, a 4 as an 8, a 5 as a 10 and a 6 as a queen. Odd ranks work normally.
         </li>
       </ul>
+      <h3>face cards</h3>
+      <p>
+        These are house rules too, and each one has its own switch in the lobby (they're all off unless the host turns them on). Every
+        face card gets an ability, and every ability needs a play of at least 2 cards, so a single jack, queen, king or ace never does
+        anything special.
+      </p>
+      <p>Jacks, get away with it and you get rid of one more card.</p>
+      <ul className="rules">
+        <li>
+          Play 2 or more cards as jacks. If that play survives, which means someone plays over it, or everyone passes and it comes back to
+          you, you get to pick one more card from your hand and put it on the pile.
+        </li>
+        <li>
+          That extra card goes down face up, on top of your jacks, so everyone can see what it is. Nobody can call it, and it isn't checked
+          against anything, it's just a free card out of your hand. It stays in the pile like any other card, so whoever picks up the pile
+          later picks it up too.
+        </li>
+        <li>
+          It works whether your jacks were real or not. If it only worked on lies, everyone would know you lied the second you got to dump
+          a card, so it fires on both and gives nothing away.
+        </li>
+        <li>
+          If the extra card was your last one, you're out right there (your jacks already survived, so there's nothing left to check). If
+          that happened because everyone passed, the pile gets thrown out and the next player starts the new round.
+        </li>
+        <li>
+          There are only 4 jacks in the deck, so if someone claims 2 jacks and then someone else claims 2 more in the same round, one of
+          them is probably lying.
+        </li>
+      </ul>
+      <p>Queens, get caught and you still get the last word.</p>
+      <ul className="rules">
+        <li>
+          Play 2 or more cards as queens, get called, and have at least one of them not be a queen (with halves on, a 6 counts as a queen,
+          so a 6 doesn't make it a lie).
+        </li>
+        <li>
+          You pick up the pile like normal (heat and everything), but then you pick the rank for the next round instead of the person who
+          caught you. Whoever leads next (that's the caller, or the player after them if they just went out) has to start the round on that
+          rank.
+        </li>
+        <li>
+          They can't pass, because they're starting the round, and they can't pick a different rank. So if they don't have any of the rank
+          you picked, they have to lie on their very first play, and you're usually the one sitting there ready to call it.
+        </li>
+        <li>
+          You just picked up the whole pile, so you know a lot of cards right now. If you're holding all 4 of something, picking that rank
+          means their first play is a guaranteed lie.
+        </li>
+      </ul>
+      <p>Kings, tell the truth, get called, and you get to look at their hand.</p>
+      <ul className="rules">
+        <li>
+          Play 2 or more cards as kings, have every one of them actually be a king, and have someone call it. They're wrong, so they pick
+          up the pile like normal.
+        </li>
+        <li>
+          Then you get shown their hand face down and pick one card to flip. Only you see what it is. Nobody else is told which card, just
+          that you peeked.
+        </li>
+        <li>
+          You pick from the hand they had before they picked up the pile, so you can't waste it on a card you put down yourself. The cards
+          are shuffled before you see them, so where a card sits tells you nothing.
+        </li>
+        <li>K is odd, so with odd +2 on they take 2 more cards as well. If your kings were your last cards you're out, and there's no peek.</li>
+      </ul>
+      <p>Aces, claim 4 and you have to win a duel for it.</p>
+      <ul className="rules">
+        <li>
+          Play exactly 4 cards as aces (real or not) and a snap duel starts between you and the player after you, who's the one who'd call
+          you. It never happens in the first round of the game (the ace of spades round).
+        </li>
+        <li>
+          There's a 3 second countdown, then 15 seconds of cards flipping one at a time, about one a second at the start and close to two a
+          second by the end. The card before is shown smaller next to it. Hit snap (or space) when a card is the same rank as the one before
+          it. A right snap is +1 and a wrong one is -1, so mashing the button loses you points.
+        </li>
+        <li>
+          Both of you get the exact same cards in the exact same order, and each of you plays it on your own screen, so a slow connection
+          doesn't cost you anything. You don't see the other person's score until it's over.
+        </li>
+        <li>
+          If the ace player wins, the next player isn't allowed to call those aces. They can play or pass, and if they pass, the player after
+          them can still call it.
+        </li>
+        <li>
+          If the next player wins, they get to see 2 of the 4 cards (picked at random) before deciding whether to call. Only they see them.
+        </li>
+        <li>A tie changes nothing, and the next player decides like normal.</li>
+        <li>
+          Starting a duel doesn't say whether the aces were real, the fake ones get the duel too. To stop anyone from spamming it, there's
+          only one duel per round, and nobody can start two duels in a row (someone else has to start one in between).
+        </li>
+      </ul>
+      <p>
+        While someone's using an ability the game waits for them. If they take longer than 20 seconds (or don't finish the duel), it
+        picks for them at random, so someone who drops off can't hold up the table. Bots use all of these too.
+      </p>
       <h3>bluff streaks</h3>
       <p>
         Catch two bluffs in a row and the screen catches fire. It gets bigger with every correct call after that, until you call wrong or a new
