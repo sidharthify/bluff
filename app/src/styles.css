@@ -30,6 +30,8 @@
   --lift: 5px;
   --cw: 92px;
   --ch: 128px;
+  --font-ui: 'Jersey 10', monospace;
+  --fsa: ex-height 0.5;
   --crown: #c9a44c;
   --ink-S: #2b2a6b;
   --ink-H: #b33a22;
@@ -50,9 +52,9 @@ body,
   overflow: hidden;
   background: var(--ink);
   color: var(--text);
-  font-family: 'Jersey 10', monospace;
+  font-family: var(--font-ui);
   font-synthesis: none;
-  font-size-adjust: ex-height 0.5;
+  font-size-adjust: var(--fsa);
   font-size: 17px;
   -webkit-font-smoothing: none;
   user-select: none;
@@ -3398,4 +3400,11 @@ html[data-cards='riso'] .frame {
   background-image: radial-gradient(rgba(0, 0, 0, 0.5) 0.8px, transparent 1px);
   background-size: 4px 4px;
   opacity: 0.18;
+}
+
+/* lettering */
+
+html[data-font='elite'] {
+  --font-ui: 'Special Elite', 'Jersey 10', monospace;
+  --fsa: ex-height 0.34;
 }

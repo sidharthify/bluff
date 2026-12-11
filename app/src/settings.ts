@@ -4,6 +4,7 @@ export interface Settings {
   background: 'moving' | 'still' | 'off'
   pattern: 'rangoli' | 'swirl'
   cards: 'block' | 'riso' | 'pixel'
+  font: 'jersey' | 'elite'
   crt: boolean
   vhs: boolean
   shake: boolean
@@ -15,6 +16,7 @@ const DEFAULTS: Settings = {
   background: 'moving',
   pattern: 'rangoli',
   cards: 'block',
+  font: 'jersey',
   crt: true,
   vhs: false,
   shake: true,
@@ -39,6 +41,7 @@ function apply() {
   root.dataset.vhs = current.vhs ? 'on' : 'off'
   root.dataset.wobble = current.wobble ? 'on' : 'off'
   root.dataset.cards = current.cards
+  root.dataset.font = current.font
 }
 apply()
 

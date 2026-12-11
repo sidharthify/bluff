@@ -120,7 +120,7 @@ export function SettingsButton() {
   const [open, setOpen] = useState(false)
   const s = useSettings()
   const { sfxOn } = useAudio()
-  const flip = (k: keyof Omit<Settings, 'background' | 'pattern' | 'cards'>) => setSetting(k, !s[k])
+  const flip = (k: keyof Omit<Settings, 'background' | 'pattern' | 'cards' | 'font'>) => setSetting(k, !s[k])
   useEscape(open, () => setOpen(false))
   return (
     <>
@@ -177,6 +177,17 @@ export function SettingsButton() {
                     { v: 'block', label: 'block print' },
                     { v: 'riso', label: 'riso' },
                     { v: 'pixel', label: 'pixel' },
+                  ]}
+                />
+              </div>
+              <div className="setting-row">
+                <span>lettering</span>
+                <Segmented
+                  value={s.font}
+                  onChange={(v) => setSetting('font', v)}
+                  options={[
+                    { v: 'jersey', label: 'pixel' },
+                    { v: 'elite', label: 'typewriter' },
                   ]}
                 />
               </div>
