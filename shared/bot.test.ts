@@ -41,9 +41,9 @@ function where(game: Game, c: Card): string {
 }
 
 const RULES: Rules[] = [
-  { heat: false, odd: false, halves: false },
-  { heat: true, odd: false, halves: false },
-  { heat: true, odd: true, halves: true },
+  { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false },
+  { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false },
+  { heat: true, odd: true, halves: true, jacks: false, queens: false, kings: false, aces: false },
 ]
 
 describe('bots', () => {

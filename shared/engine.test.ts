@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, callBluff, Card, countsAs, fullDeck, Game, heatOf, newGame, OPENER, pass, play, RANKS, replayOf, replaySteps, Rules, skip } from './engine'
+import { act, Action, auto, callBluff, Card, countsAs, dump, DUEL_GRACE_MS, DUEL_LEAD_MS, DUEL_MS, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, RANKS, replayOf, replaySteps, Rules, skip, snap, snapDeck, snapMatch } from './engine'
 
 const T = 100000
 
@@ -16,7 +16,7 @@ function setup(n = 3) {
   return newGame(seats, seeded(7)).game
 }
 
-const PLAIN: Rules = { heat: false, odd: false, halves: false }
+const PLAIN: Rules = { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
 
 function rig(hands: Card[][], rules: Rules = PLAIN): Game {
   const g = setup(hands.length)
@@ -36,7 +36,7 @@ function lead(hands: Card[][], rules: Rules): Game {
 }
 
 function total(g: Game) {
-  return g.players.reduce((n, p) => n + p.hand.length, 0) + g.pile.reduce((n, p) => n + p.cards.length, 0) + g.discarded
+  return g.players.reduce((n, p) => n + p.hand.length, 0) + g.pile.reduce((n, p) => n + p.cards.length + (p.shown ?? []).length, 0) + g.discarded
 }
 
 describe('deal', () => {
@@ -273,19 +273,19 @@ describe('skip', () => {
 
 describe('heat', () => {
   it('gives nothing extra on the first play', () => {
-    const g = rig([['AS', '2H'], ['3H', '3D'], ['4H']], { heat: true, odd: false, halves: false })
+    const g = rig([['AS', '2H'], ['3H', '3D'], ['4H']], { ...PLAIN, heat: true, odd: false, halves: false })
     play(g, 'p0', ['AS', '2H'], 'A', T)
     const r = callBluff(g, 'p1')
     expect(r.ok && r.events[0].type === 'call' && r.events[0].given).toBe(0)
     expect(g.players[0].hand.length).toBe(2)
   })
   it('scales with the pile and caps at 4', () => {
-    const on = { heat: true, odd: false, halves: false }
+    const on = { ...PLAIN, heat: true, odd: false, halves: false }
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 12].map((n) => heatOf(n, on))).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4, 4])
     expect(heatOf(8, PLAIN)).toBe(0)
   })
   it('makes the call winner hand cards to the loser', () => {
-    const g = rig([['AS', '2H', '5C'], ['3H', '3D', '4C'], ['4H', '4D', '6C']], { heat: true, odd: false, halves: false })
+    const g = rig([['AS', '2H', '5C'], ['3H', '3D', '4C'], ['4H', '4D', '6C']], { ...PLAIN, heat: true, odd: false, halves: false })
     play(g, 'p0', ['AS'], 'A', T)
     play(g, 'p1', ['3H'], 'A', T + 2000)
     const r = callBluff(g, 'p2', () => 0.5)
@@ -295,7 +295,7 @@ describe('heat', () => {
     expect(total(g)).toBe(9)
   })
   it('only hands over what the winner has', () => {
-    const g = rig([['AS', '2H', '9C'], ['3H', '3D'], ['4H', '4D'], ['5H', '5D']], { heat: true, odd: false, halves: false })
+    const g = rig([['AS', '2H', '9C'], ['3H', '3D'], ['4H', '4D'], ['5H', '5D']], { ...PLAIN, heat: true, odd: false, halves: false })
     play(g, 'p0', ['AS'], 'A', T)
     play(g, 'p1', ['3H'], 'A', T + 2000)
     play(g, 'p2', ['4H'], 'A', T + 4000)
@@ -310,7 +310,7 @@ describe('heat', () => {
 
 describe('brvtal', () => {
   it('adds two more for a wrong call on an odd rank', () => {
-    const g = rig([['AS', 'AH', '2H', '5C', '6C'], ['3H', '3D'], ['4H']], { heat: false, odd: true, halves: false })
+    const g = rig([['AS', 'AH', '2H', '5C', '6C'], ['3H', '3D'], ['4H']], { ...PLAIN, heat: false, odd: true, halves: false })
     play(g, 'p0', ['AS', 'AH'], 'A', T)
     const r = callBluff(g, 'p1')
     expect(r.ok && r.events[0].type === 'call' && r.events[0].odd).toBe(2)
@@ -318,18 +318,18 @@ describe('brvtal', () => {
     expect(g.players[0].hand.length).toBe(1)
   })
   it('does not add anything for even ranks or caught bluffs', () => {
-    const g = lead([['4H', '4D', '9C'], ['3H', '3D'], ['5H']], { heat: false, odd: true, halves: false })
+    const g = lead([['4H', '4D', '9C'], ['3H', '3D'], ['5H']], { ...PLAIN, heat: false, odd: true, halves: false })
     play(g, 'p0', ['4H', '4D'], '4', T)
     callBluff(g, 'p1')
     expect(g.players[1].hand.length).toBe(4)
-    const h = lead([['3C', '4D', '9C'], ['3H', '3D'], ['5H']], { heat: false, odd: true, halves: false })
+    const h = lead([['3C', '4D', '9C'], ['3H', '3D'], ['5H']], { ...PLAIN, heat: false, odd: true, halves: false })
     play(h, 'p0', ['3C', '4D'], '3', T)
     callBluff(h, 'p1')
     expect(h.players[0].hand.length).toBe(3)
     expect(h.players[1].hand.length).toBe(2)
   })
   it('counts a half rank card as the claim', () => {
-    const rules = { heat: false, odd: false, halves: true }
+    const rules = { ...PLAIN, heat: false, odd: false, halves: true }
     expect(countsAs('2H', '4', rules)).toBe(true)
     expect(countsAs('4C', '8', rules)).toBe(true)
     expect(countsAs('AH', '2', rules)).toBe(true)
@@ -377,7 +377,7 @@ describe('replay', () => {
   }
   it('rebuilds the exact game from the history', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
-      const g = randomGame(seed, { heat: true, odd: true, halves: true })
+      const g = randomGame(seed, { ...PLAIN, heat: true, odd: true, halves: true })
       expect(g.loser).not.toBe(null)
       const r = replayOf(g)
       expect(r).not.toBe(null)
@@ -391,10 +391,176 @@ describe('replay', () => {
     }
   })
   it('keeps every card in play at every step', () => {
-    const g = randomGame(9, { heat: true, odd: false, halves: false })
+    const g = randomGame(9, { ...PLAIN, heat: true, odd: false, halves: false })
     for (const s of replaySteps(replayOf(g)!)) {
       const n = s.hands.flat().length + s.pile.reduce((k, p) => k + p.cards.length, 0) + s.discarded
       expect(n).toBe(52)
     }
+  })
+})
+
+const FACES: Rules = { ...PLAIN, jacks: true, queens: true, kings: true, aces: true }
+
+function perfect(seed: number): number[] {
+  const deck = snapDeck(seed)
+  return deck.map((_, i) => i).filter((i) => snapMatch(deck, i))
+}
+
+describe('jacks', () => {
+  it('lets a surviving 2 jack play dump a card face up once someone plays over it', () => {
+    const g = lead([['JH', '5C', '9D'], ['JD', '3H'], ['4H']], FACES)
+    play(g, 'p0', ['JH', '5C'], 'J', T)
+    expect(play(g, 'p1', ['JD'], 'J', T + 2000).ok).toBe(true)
+    expect(g.pending?.kind).toBe('dump')
+    expect(play(g, 'p2', ['4H'], 'J', T + 4000).ok).toBe(false)
+    expect(dump(g, 'p1', '3H').ok).toBe(false)
+    const r = dump(g, 'p0', '9D')
+    expect(r.ok && r.events[0]).toEqual({ type: 'dump', by: 'p0', card: '9D' })
+    expect(g.pile[0].shown).toEqual(['9D'])
+    expect(g.players[0].hand).toEqual([])
+    expect(g.finished).toContain('p0')
+  })
+  it('fires when everyone passes on it, and clears the pile if the dump empties the hand', () => {
+    const g = lead([['JH', 'JC', '9D'], ['3H', '3D'], ['4H', '4D'], ['5H']], FACES)
+    play(g, 'p0', ['JH', 'JC'], 'J', T)
+    pass(g, 'p1', T + 2000)
+    pass(g, 'p2', T + 3000)
+    pass(g, 'p3', T + 4000)
+    expect(g.pending?.kind).toBe('dump')
+    expect(g.turn).toBe(0)
+    const r = dump(g, 'p0', '9D')
+    expect(r.ok && r.events.map((e) => e.type)).toEqual(['dump', 'out', 'clear'])
+    expect(g.pile.length).toBe(0)
+    expect(g.discarded).toBe(3)
+    expect(g.turn).toBe(1)
+  })
+  it('needs 2 jacks and the rule on', () => {
+    const one = lead([['JH', '9D'], ['3H', '3D'], ['4H']], FACES)
+    play(one, 'p0', ['JH'], 'J', T)
+    play(one, 'p1', ['3H'], 'J', T + 2000)
+    expect(one.pending).toBeFalsy()
+    const off = lead([['JH', 'JC', '9D'], ['3H', '3D'], ['4H']], PLAIN)
+    play(off, 'p0', ['JH', 'JC'], 'J', T)
+    play(off, 'p1', ['3H'], 'J', T + 2000)
+    expect(off.pending).toBeFalsy()
+  })
+})
+
+describe('kings', () => {
+  it('lets whoever played 2 real kings peek at the caller from before the pickup', () => {
+    const g = lead([['KH', 'KC', '9D'], ['3H', '3D'], ['4H']], FACES)
+    play(g, 'p0', ['KH', 'KC'], 'K', T)
+    callBluff(g, 'p1', undefined, T + 2000)
+    const p = g.pending
+    expect(p?.kind).toBe('peek')
+    if (p?.kind !== 'peek') {
+      return
+    }
+    expect([...p.hand].sort()).toEqual(['3D', '3H'])
+    expect(play(g, 'p0', ['9D'], '9', T + 3000).ok).toBe(false)
+    expect(peek(g, 'p0', 5).ok).toBe(false)
+    expect(peek(g, 'p0', 1).ok).toBe(true)
+    expect(g.peeks).toEqual([{ by: 'p0', of: 'p1', from: 'hand', cards: [p.hand[1]], at: 0 }])
+    expect(play(g, 'p0', ['9D'], '9', T + 4000).ok).toBe(true)
+  })
+  it('does nothing on a lie', () => {
+    const g = lead([['KH', '5C', '9D'], ['3H', '3D'], ['4H']], FACES)
+    play(g, 'p0', ['KH', '5C'], 'K', T)
+    callBluff(g, 'p1', undefined, T + 2000)
+    expect(g.pending).toBeFalsy()
+  })
+})
+
+describe('queens', () => {
+  it('lets a caught queen liar pick the rank the caller has to lead', () => {
+    const g = lead([['QH', '5C', '9D'], ['3H', '3D'], ['4H']], FACES)
+    play(g, 'p0', ['QH', '5C'], 'Q', T)
+    callBluff(g, 'p1', undefined, T + 2000)
+    expect(g.pending).toMatchObject({ kind: 'force', by: 'p0', next: 'p1' })
+    expect(force(g, 'p1', '7').ok).toBe(false)
+    expect(force(g, 'p0', '7').ok).toBe(true)
+    expect(g.rank).toBe('7')
+    expect(pass(g, 'p1', T + 3000).ok).toBe(false)
+    expect(play(g, 'p1', ['3H'], '3', T + 3000).ok).toBe(false)
+    expect(play(g, 'p1', ['3H'], '7', T + 3000).ok).toBe(true)
+  })
+  it('does nothing when the queens were real', () => {
+    const g = lead([['QH', 'QC', '9D'], ['3H', '3D'], ['4H']], FACES)
+    play(g, 'p0', ['QH', 'QC'], 'Q', T)
+    callBluff(g, 'p1', undefined, T + 2000)
+    expect(g.pending).toBeFalsy()
+  })
+})
+
+describe('aces', () => {
+  function duel() {
+    const g = lead([['AH', 'AC', 'AD', '5C', '9D'], ['3H', '3D'], ['4H']], FACES)
+    g.openingRound = false
+    play(g, 'p0', ['AH', 'AC', 'AD', '5C'], 'A', T)
+    return g
+  }
+  it('skips the opening round', () => {
+    const g = rig([['AS', 'AH', 'AC', 'AD', '9D'], ['3H'], ['4H']], FACES)
+    play(g, 'p0', ['AS', 'AH', 'AC', 'AD'], 'A', T)
+    expect(g.pending).toBeFalsy()
+  })
+  it('starts a duel with the next player on a 4 ace claim', () => {
+    const g = duel()
+    expect(g.pending).toMatchObject({ kind: 'duel', by: 'p0', vs: 'p1', start: T + DUEL_LEAD_MS })
+    expect(callBluff(g, 'p1', undefined, T + 2000).ok).toBe(false)
+  })
+  it('shields the play from the next player if the ace player wins', () => {
+    const g = duel()
+    const p = g.pending!
+    if (p.kind !== 'duel') {
+      return
+    }
+    expect(snap(g, 'p0', perfect(p.seed)).ok).toBe(true)
+    expect(g.pending).toBeTruthy()
+    const r = snap(g, 'p1', [])
+    expect(r.ok && r.events[0]).toMatchObject({ type: 'duelEnd', winner: 'p0' })
+    expect(callBluff(g, 'p1', undefined, T + 30000).ok).toBe(false)
+    pass(g, 'p1', T + 30000)
+    expect(callBluff(g, 'p2', undefined, T + 31000).ok).toBe(true)
+  })
+  it('shows the next player 2 of the cards if they win', () => {
+    const g = duel()
+    const p = g.pending!
+    if (p.kind !== 'duel') {
+      return
+    }
+    snap(g, 'p0', [0])
+    const r = snap(g, 'p1', perfect(p.seed))
+    expect(r.ok && r.events.map((e) => e.type)).toEqual(['duelEnd', 'peek'])
+    const seen = g.peeks![0]
+    expect(seen.by).toBe('p1')
+    expect(seen.cards.length).toBe(2)
+    expect(seen.cards.every((c) => ['AH', 'AC', 'AD', '5C'].includes(c))).toBe(true)
+    expect(callBluff(g, 'p1', undefined, T + 30000).ok).toBe(true)
+  })
+  it('only runs once per round and not twice in a row for the same player', () => {
+    const g = duel()
+    auto(g, T + DUEL_LEAD_MS + DUEL_MS + DUEL_GRACE_MS)
+    expect(g.pending).toBeFalsy()
+    expect(play(g, 'p1', ['3H'], 'A', T + 40000).ok).toBe(true)
+    expect(g.pending).toBeFalsy()
+  })
+  it('has more wrong cards than right ones to snap on', () => {
+    const deck = snapDeck(42)
+    const wrong = deck.map((_, i) => i).filter((i) => !snapMatch(deck, i))
+    expect(perfect(42).length).toBeGreaterThan(2)
+    expect(wrong.length).toBeGreaterThan(perfect(42).length)
+  })
+})
+
+describe('timeouts', () => {
+  it('picks for whoever sits on an ability too long', () => {
+    const g = lead([['QH', '5C', '9D'], ['3H', '3D'], ['4H']], FACES)
+    play(g, 'p0', ['QH', '5C'], 'Q', T)
+    callBluff(g, 'p1', undefined, T + 2000)
+    expect(auto(g, T + 3000).ok).toBe(false)
+    expect(auto(g, T + 2000 + PICK_MS).ok).toBe(true)
+    expect(g.pending).toBeFalsy()
+    expect(g.rank).not.toBeNull()
   })
 })

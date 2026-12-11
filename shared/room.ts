@@ -187,8 +187,10 @@ export function botTurn(room: RoomState): { id: string; level: BotLevel } | null
 }
 
 function rulesOf(room: RoomState): Rules {
-  return room.rules ?? DEFAULT_RULES
+  return { ...DEFAULT_RULES, ...room.rules }
 }
+
+const RULE_KEYS: (keyof Rules)[] = ['heat', 'odd', 'halves', 'jacks', 'queens', 'kings', 'aces']
 
 export function handle(room: RoomState, id: string, msg: ClientMsg, now: number): Outcome {
   const g = room.game
@@ -229,13 +231,15 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       if (room.phase === 'playing') {
         return { events: [], error: 'wait for this game to end' }
       }
-      const cur = rulesOf(room)
-      const r = msg.rules || {}
-      room.rules = {
-        heat: typeof r.heat === 'boolean' ? r.heat : cur.heat,
-        odd: typeof r.odd === 'boolean' ? r.odd : cur.odd,
-        halves: typeof r.halves === 'boolean' ? r.halves : cur.halves,
+      const next = rulesOf(room)
+      const r = (msg.rules || {}) as Partial<Record<keyof Rules, unknown>>
+      for (const k of RULE_KEYS) {
+        const v = r[k]
+        if (typeof v === 'boolean') {
+          next[k] = v
+        }
       }
+      room.rules = next
       return { events: [] }
     }
     case 'bot': {

@@ -64,6 +64,9 @@ function actorOf(step: Shown, players: Replay['players']): string | null {
     const e = step.events.find((x) => x.type === 'skip')
     return e && e.type === 'skip' ? e.by : null
   }
+  if (a.t === 'auto') {
+    return null
+  }
   if (players.some((p) => p.id === a.id)) {
     return a.id
   }

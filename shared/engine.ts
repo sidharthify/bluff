@@ -9,14 +9,22 @@ export const MAX_PLAY = 4
 export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 6
 export const CALL_WINDOW_MS = 1500
+export const PICK_MS = 20000
+export const DUEL_LEAD_MS = 3000
+export const DUEL_MS = 15000
+export const DUEL_GRACE_MS = 5000
 
 export interface Rules {
   heat: boolean
   odd: boolean
   halves: boolean
+  jacks: boolean
+  queens: boolean
+  kings: boolean
+  aces: boolean
 }
 
-export const DEFAULT_RULES: Rules = { heat: true, odd: false, halves: false }
+export const DEFAULT_RULES: Rules = { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
 
 export function rankValue(rank: Rank): number {
   return RANKS.indexOf(rank) + 1
@@ -101,6 +109,21 @@ export interface Play {
   claim: Rank
   opener: boolean
   at: number
+  shown?: Card[]
+}
+
+export type Pending =
+  | { kind: 'dump'; by: string; index: number; until: number }
+  | { kind: 'peek'; by: string; of: string; hand: Card[]; until: number }
+  | { kind: 'force'; by: string; next: string; until: number }
+  | { kind: 'duel'; by: string; vs: string; seed: number; start: number; until: number; taps: Record<string, number[]> }
+
+export interface Peek {
+  by: string
+  of: string
+  from: 'hand' | 'play'
+  cards: Card[]
+  at: number
 }
 
 export type GameEvent =
@@ -112,6 +135,11 @@ export type GameEvent =
   | { type: 'out'; by: string; place: number }
   | { type: 'over'; loser: string }
   | { type: 'skip'; by: string }
+  | { type: 'dump'; by: string; card: Card }
+  | { type: 'peek'; by: string; of: string; from: 'hand' | 'play'; count: number }
+  | { type: 'force'; by: string; next: string; rank: Rank }
+  | { type: 'duel'; by: string; vs: string }
+  | { type: 'duelEnd'; by: string; vs: string; scores: [number, number]; winner: string | null }
 
 export interface Game {
   players: Player[]
@@ -130,6 +158,12 @@ export interface Game {
   seed: number
   opening: Opening
   history: Action[]
+  pending?: Pending | null
+  peeks?: Peek[]
+  shield?: string | null
+  dueled?: boolean
+  lastDuel?: string | null
+  openingRound?: boolean
 }
 
 export interface Opening {
@@ -141,8 +175,13 @@ export interface Opening {
 export type Action =
   | { t: 'play'; id: string; cards: Card[]; claim: Rank; at: number }
   | { t: 'pass'; id: string; at: number }
-  | { t: 'call'; id: string }
+  | { t: 'call'; id: string; at?: number }
   | { t: 'skip'; at: number }
+  | { t: 'dump'; id: string; card: Card }
+  | { t: 'peek'; id: string; slot: number }
+  | { t: 'force'; id: string; rank: Rank }
+  | { t: 'snap'; id: string; taps: number[] }
+  | { t: 'auto'; at: number }
 
 export interface Replay {
   players: { id: string; name: string }[]
@@ -209,15 +248,86 @@ function blankGame(players: Player[], turn: number, seed: number, rules: Rules):
     seed,
     opening: { hands: players.map((p) => [...p.hand]), turn, seed },
     history: [],
+    pending: null,
+    peeks: [],
+    shield: null,
+    dueled: false,
+    lastDuel: null,
+    openingRound: true,
   }
+}
+
+function mulberry(state: number): number {
+  let t = state
+  t = Math.imul(t ^ (t >>> 15), t | 1)
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 }
 
 function nextRand(game: Game): number {
   game.seed = (game.seed + 0x6d2b79f5) | 0
-  let t = game.seed
-  t = Math.imul(t ^ (t >>> 15), t | 1)
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  return mulberry(game.seed)
+}
+
+export interface SnapCard {
+  card: Card
+  at: number
+}
+
+export function snapDeck(seed: number): SnapCard[] {
+  let state = seed | 0
+  const rand = () => {
+    state = (state + 0x6d2b79f5) | 0
+    return mulberry(state)
+  }
+  const out: SnapCard[] = []
+  let t = 0
+  while (t < DUEL_MS) {
+    const prev = out.length ? out[out.length - 1].card : null
+    let rank: Rank
+    let suit: Suit
+    if (prev && rand() < 0.3) {
+      rank = rankOf(prev)
+      const others = SUITS.filter((x) => x !== suitOf(prev))
+      suit = others[Math.floor(rand() * others.length)]
+    } else {
+      const others = RANKS.filter((x) => !prev || x !== rankOf(prev))
+      rank = others[Math.floor(rand() * others.length)]
+      suit = SUITS[Math.floor(rand() * SUITS.length)]
+    }
+    out.push({ card: `${rank}${suit}` as Card, at: Math.round(t) })
+    t += 950 - (t / DUEL_MS) * 520
+  }
+  return out
+}
+
+export function snapMatch(deck: SnapCard[], i: number): boolean {
+  return i > 0 && i < deck.length && rankOf(deck[i].card) === rankOf(deck[i - 1].card)
+}
+
+export function cleanTaps(deck: SnapCard[], taps: unknown): number[] {
+  if (!Array.isArray(taps)) {
+    return []
+  }
+  const out: number[] = []
+  for (const i of taps) {
+    if (typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < deck.length && !out.includes(i)) {
+      out.push(i)
+    }
+  }
+  return out
+}
+
+export function snapScore(deck: SnapCard[], taps: number[]): number {
+  let score = 0
+  for (const i of cleanTaps(deck, taps)) {
+    if (snapMatch(deck, i)) {
+      score += 1
+    } else {
+      score -= 1
+    }
+  }
+  return score
 }
 
 export function act(game: Game, a: Action): Result {
@@ -227,7 +337,17 @@ export function act(game: Game, a: Action): Result {
   } else if (a.t === 'pass') {
     r = pass(game, a.id, a.at)
   } else if (a.t === 'call') {
-    r = callBluff(game, a.id)
+    r = callBluff(game, a.id, undefined, a.at ?? 0)
+  } else if (a.t === 'dump') {
+    r = dump(game, a.id, a.card)
+  } else if (a.t === 'peek') {
+    r = peek(game, a.id, a.slot)
+  } else if (a.t === 'force') {
+    r = force(game, a.id, a.rank)
+  } else if (a.t === 'snap') {
+    r = snap(game, a.id, a.taps)
+  } else if (a.t === 'auto') {
+    r = auto(game, a.at)
   } else {
     r = skip(game, a.at)
   }
@@ -289,7 +409,31 @@ function nextSeat(game: Game, seat: number): number {
 }
 
 function pileCards(game: Game): Card[] {
-  return game.pile.flatMap((p) => p.cards)
+  return game.pile.flatMap((p) => [...p.cards, ...(p.shown ?? [])])
+}
+
+export function pendingActors(game: Game): string[] {
+  const p = game.pending
+  if (!p) {
+    return []
+  }
+  if (p.kind === 'duel') {
+    return [p.by, p.vs].filter((id) => !p.taps[id])
+  }
+  return [p.by]
+}
+
+function waitText(p: Pending): string {
+  if (p.kind === 'dump') {
+    return 'wait for the jack bonus'
+  }
+  if (p.kind === 'peek') {
+    return 'wait for the king peek'
+  }
+  if (p.kind === 'force') {
+    return 'wait for the queen pick'
+  }
+  return 'wait for the duel'
 }
 
 function finish(game: Game, id: string, events: GameEvent[]): boolean {
@@ -310,14 +454,19 @@ function finish(game: Game, id: string, events: GameEvent[]): boolean {
   return true
 }
 
-function settle(game: Game, events: GameEvent[]): boolean {
-  if (!game.lastPlay || !game.callOpen) {
+function settle(game: Game, events: GameEvent[], now: number): boolean {
+  const last = game.lastPlay
+  if (!last || !game.callOpen) {
     return false
   }
   game.callOpen = false
-  const by = game.players[seatOf(game, game.lastPlay.by)]
+  game.shield = null
+  const by = game.players[seatOf(game, last.by)]
   if (by.hand.length === 0) {
     return finish(game, by.id, events)
+  }
+  if ((game.rules ?? DEFAULT_RULES).jacks && last.claim === 'J' && last.cards.length >= 2 && !last.opener) {
+    game.pending = { kind: 'dump', by: by.id, index: game.pile.indexOf(last), until: now + PICK_MS }
   }
   return false
 }
@@ -328,6 +477,9 @@ function endRound(game: Game) {
   game.callOpen = false
   game.rank = null
   game.passes = []
+  game.shield = null
+  game.dueled = false
+  game.openingRound = false
 }
 
 export function play(game: Game, id: string, cards: Card[], claim: Rank, now: number): Result {
@@ -337,6 +489,9 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
   const seat = seatOf(game, id)
   if (seat !== game.turn) {
     return { ok: false, error: 'not your turn' }
+  }
+  if (game.pending) {
+    return { ok: false, error: waitText(game.pending) }
   }
   if (game.callOpen && game.lastPlay && now - game.lastPlay.at < CALL_WINDOW_MS) {
     return { ok: false, error: 'hold on a sec' }
@@ -369,7 +524,7 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
     return { ok: false, error: `it's ${rankName(game.rank, 2)} right now` }
   }
   const events: GameEvent[] = []
-  if (settle(game, events)) {
+  if (settle(game, events, now)) {
     return { ok: true, events }
   }
   const fresh = game.rank === null
@@ -381,8 +536,18 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
   game.rank = claim
   game.passes = []
   game.openerPending = false
+  game.shield = null
   game.turn = nextSeat(game, seat)
   events.push({ type: 'play', by: id, count: cards.length, claim, opener, fresh })
+  const vs = game.players[game.turn].id
+  const duel = (game.rules ?? DEFAULT_RULES).aces && claim === 'A' && cards.length === MAX_PLAY && !opener
+  if (duel && !game.openingRound && !game.dueled && game.lastDuel !== id && vs !== id && !game.pending) {
+    game.dueled = true
+    game.lastDuel = id
+    const start = now + DUEL_LEAD_MS
+    game.pending = { kind: 'duel', by: id, vs, seed: Math.floor(nextRand(game) * 4294967296) | 0, start, until: start + DUEL_MS + DUEL_GRACE_MS, taps: {} }
+    events.push({ type: 'duel', by: id, vs })
+  }
   return { ok: true, events }
 }
 
@@ -393,6 +558,9 @@ export function pass(game: Game, id: string, now: number, force = false): Result
   const seat = seatOf(game, id)
   if (seat !== game.turn) {
     return { ok: false, error: 'not your turn' }
+  }
+  if (game.pending) {
+    return { ok: false, error: waitText(game.pending) }
   }
   if (!game.lastPlay) {
     return { ok: false, error: "you're starting this round, so you have to play" }
@@ -412,7 +580,7 @@ export function pass(game: Game, id: string, now: number, force = false): Result
   }
   const nxt = nextSeat(game, seat)
   if (game.players[nxt].id === game.lastPlay.by) {
-    if (settle(game, events)) {
+    if (settle(game, events, now)) {
       return { ok: true, events }
     }
     if (game.finished.includes(game.players[nxt].id)) {
@@ -428,9 +596,12 @@ export function pass(game: Game, id: string, now: number, force = false): Result
   return { ok: true, events }
 }
 
-export function callBluff(game: Game, id: string, rand?: () => number): Result {
+export function callBluff(game: Game, id: string, rand?: () => number, now = 0): Result {
   if (game.loser) {
     return { ok: false, error: 'game is over' }
+  }
+  if (game.pending) {
+    return { ok: false, error: waitText(game.pending) }
   }
   const last = game.lastPlay
   if (!last || !game.callOpen) {
@@ -446,6 +617,9 @@ export function callBluff(game: Game, id: string, rand?: () => number): Result {
   if (callerSeat !== game.turn) {
     return { ok: false, error: "only the next player can call" }
   }
+  if (game.shield === id) {
+    return { ok: false, error: "you lost the duel, so you can't call this one" }
+  }
   const checked = last.cards.filter((c) => !(last.opener && c === OPENER))
   const rules = game.rules ?? DEFAULT_RULES
   const bluff = checked.some((c) => !countsAs(c, last.claim, rules))
@@ -453,6 +627,7 @@ export function callBluff(game: Game, id: string, rand?: () => number): Result {
   const loserSeat = bluff ? targetSeat : callerSeat
   const winnerSeat = bluff ? callerSeat : targetSeat
   const taken = pileCards(game)
+  const callerHand = [...game.players[callerSeat].hand]
   const loser = game.players[loserSeat]
   loser.hand = sortHand([...loser.hand, ...taken])
   const heat = heatOf(game.pile.length, rules)
@@ -488,12 +663,141 @@ export function callBluff(game: Game, id: string, rand?: () => number): Result {
   if (winnerPlayer.hand.length === 0) {
     finish(game, winnerPlayer.id, events)
   }
+  const big = last.cards.length >= 2 && !last.opener
+  if (!game.loser && big && !bluff && rules.kings && last.claim === 'K' && callerHand.length > 0 && winnerPlayer.hand.length > 0) {
+    game.pending = { kind: 'peek', by: last.by, of: id, hand: shuffle(callerHand, () => nextRand(game)), until: now + PICK_MS }
+  }
+  if (!game.loser && big && bluff && rules.queens && last.claim === 'Q' && game.players[next].id !== last.by) {
+    game.pending = { kind: 'force', by: last.by, next: game.players[next].id, until: now + PICK_MS }
+  }
   return { ok: true, events }
+}
+
+export function dump(game: Game, id: string, card: Card): Result {
+  const p = game.pending
+  if (!p || p.kind !== 'dump' || p.by !== id) {
+    return { ok: false, error: 'nothing to dump right now' }
+  }
+  const seat = seatOf(game, id)
+  const player = game.players[seat]
+  if (!player.hand.includes(card)) {
+    return { ok: false, error: "that card isn't yours" }
+  }
+  game.pending = null
+  player.hand = player.hand.filter((c) => c !== card)
+  const target = game.pile[p.index]
+  if (target) {
+    target.shown = [...(target.shown ?? []), card]
+  }
+  const events: GameEvent[] = [{ type: 'dump', by: id, card }]
+  if (player.hand.length > 0) {
+    return { ok: true, events }
+  }
+  const theirTurn = game.turn === seat
+  if (finish(game, id, events)) {
+    return { ok: true, events }
+  }
+  if (theirTurn) {
+    const count = pileCards(game).length
+    game.discarded += count
+    endRound(game)
+    game.turn = nextSeat(game, seat)
+    events.push({ type: 'clear', by: id, count, next: game.players[game.turn].id })
+  }
+  return { ok: true, events }
+}
+
+export function peek(game: Game, id: string, slot: number): Result {
+  const p = game.pending
+  if (!p || p.kind !== 'peek' || p.by !== id) {
+    return { ok: false, error: 'nothing to peek at' }
+  }
+  if (!Number.isInteger(slot) || slot < 0 || slot >= p.hand.length) {
+    return { ok: false, error: 'pick one of their cards' }
+  }
+  game.pending = null
+  game.peeks = [...(game.peeks ?? []), { by: id, of: p.of, from: 'hand', cards: [p.hand[slot]], at: 0 }]
+  return { ok: true, events: [{ type: 'peek', by: id, of: p.of, from: 'hand', count: 1 }] }
+}
+
+export function force(game: Game, id: string, rank: Rank): Result {
+  const p = game.pending
+  if (!p || p.kind !== 'force' || p.by !== id) {
+    return { ok: false, error: 'nothing to pick right now' }
+  }
+  if (!RANKS.includes(rank)) {
+    return { ok: false, error: 'bad rank' }
+  }
+  game.pending = null
+  game.rank = rank
+  return { ok: true, events: [{ type: 'force', by: id, next: p.next, rank }] }
+}
+
+function endDuel(game: Game, p: Extract<Pending, { kind: 'duel' }>): GameEvent[] {
+  const deck = snapDeck(p.seed)
+  const a = snapScore(deck, p.taps[p.by] ?? [])
+  const b = snapScore(deck, p.taps[p.vs] ?? [])
+  let winner: string | null = null
+  if (a > b) {
+    winner = p.by
+  } else if (b > a) {
+    winner = p.vs
+  }
+  game.pending = null
+  const events: GameEvent[] = [{ type: 'duelEnd', by: p.by, vs: p.vs, scores: [a, b], winner }]
+  const last = game.lastPlay
+  if (winner === p.by) {
+    game.shield = p.vs
+  } else if (winner === p.vs && last) {
+    const cards = shuffle(last.cards, () => nextRand(game)).slice(0, 2)
+    game.peeks = [...(game.peeks ?? []), { by: p.vs, of: p.by, from: 'play', cards, at: last.at }]
+    events.push({ type: 'peek', by: p.vs, of: p.by, from: 'play', count: cards.length })
+  }
+  return events
+}
+
+export function snap(game: Game, id: string, taps: number[]): Result {
+  const p = game.pending
+  if (!p || p.kind !== 'duel' || (p.by !== id && p.vs !== id)) {
+    return { ok: false, error: "you're not in a duel" }
+  }
+  if (p.taps[id]) {
+    return { ok: false, error: 'already sent' }
+  }
+  p.taps = { ...p.taps, [id]: cleanTaps(snapDeck(p.seed), taps) }
+  if (!p.taps[p.by] || !p.taps[p.vs]) {
+    return { ok: true, events: [] }
+  }
+  return { ok: true, events: endDuel(game, p) }
+}
+
+export function auto(game: Game, now: number): Result {
+  const p = game.pending
+  if (!p) {
+    return { ok: false, error: 'nothing to wait for' }
+  }
+  if (now < p.until) {
+    return { ok: false, error: 'not yet' }
+  }
+  if (p.kind === 'dump') {
+    const hand = game.players[seatOf(game, p.by)].hand
+    return dump(game, p.by, hand[Math.floor(nextRand(game) * hand.length)])
+  }
+  if (p.kind === 'peek') {
+    return peek(game, p.by, Math.floor(nextRand(game) * p.hand.length))
+  }
+  if (p.kind === 'force') {
+    return force(game, p.by, RANKS[Math.floor(nextRand(game) * RANKS.length)])
+  }
+  return { ok: true, events: endDuel(game, p) }
 }
 
 export function skip(game: Game, now: number): Result {
   if (game.loser) {
     return { ok: false, error: 'game is over' }
+  }
+  if (game.pending) {
+    return { ok: false, error: waitText(game.pending) }
   }
   const seat = game.turn
   const id = game.players[seat].id
