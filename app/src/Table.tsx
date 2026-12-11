@@ -21,6 +21,16 @@ interface Banner {
   tone?: 'gold' | 'red' | 'green' | 'plain'
 }
 
+type LogKind = 'play' | 'pass' | 'skip' | 'caught' | 'wrong' | 'extra' | 'out' | 'last' | 'clear' | 'start' | 'note'
+
+interface LogLine {
+  key: number
+  kind: LogKind
+  who?: string
+  text: string
+  badge?: string
+}
+
 interface Bubble {
   key: number
   id: string
@@ -59,7 +69,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const [watching, setWatching] = useState(false)
   const [banner, setBanner] = useState<Banner | null>(null)
   const [bubbles, setBubbles] = useState<Bubble[]>([])
-  const [log, setLog] = useState<{ key: number; text: string }[]>([])
+  const [log, setLog] = useState<LogLine[]>([])
   const [epoch, setEpoch] = useState(0)
   const [scope, animateEl] = useAnimate()
   const shakeIt = useCallback(() => {
@@ -106,10 +116,10 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     return { x: c.x - pile.x, y: c.y - pile.y }
   }, [])
 
-  const pushLog = (text: string) => {
+  const pushLog = (line: Omit<LogLine, 'key'>) => {
     keyN.current += 1
     const key = keyN.current
-    setLog((l) => [{ key, text }, ...l].slice(0, 7))
+    setLog((l) => [{ ...line, key }, ...l].slice(0, 8))
   }
 
   const showBanner = (b: Omit<Banner, 'key'>) => {
@@ -138,7 +148,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       if ((n.type === 'joined' || n.type === 'back') && n.id === f.view.you) {
         continue
       }
-      pushLog(noticeText(n, f.view.you))
+      pushLog({ kind: 'note', text: noticeText(n, f.view.you) })
     }
     const call = f.events.find((e): e is CallEvent => e.type === 'call')
     if (call) {
@@ -158,11 +168,11 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
         small: call.next === prev.you ? 'you lead' : `${nameOf(call.next)} leads`,
         tone: 'plain',
       })
-      pushLog(
-        call.bluff
-          ? `${nameOf(call.caller, true)} caught ${nameOf(call.target)}, ${nameOf(call.target)} +${call.taken}`
-          : `${nameOf(call.caller, true)} called wrong, +${call.taken}`,
-      )
+      if (call.bluff) {
+        pushLog({ kind: 'caught', who: call.caller, text: `caught ${nameOf(call.target)} bluffing`, badge: `${nameOf(call.target)} +${call.taken}` })
+      } else {
+        pushLog({ kind: 'wrong', who: call.caller, text: 'called bluff wrong', badge: `+${call.taken}` })
+      }
       if (call.given > 0) {
         const parts = []
         if (call.heat > 0) {
@@ -171,13 +181,13 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
         if (call.odd > 0) {
           parts.push(`odd +${call.odd}`)
         }
-        pushLog(`${parts.join(', ')}, ${nameOf(call.loser)} got ${call.given} more from ${nameOf(call.loser === call.caller ? call.target : call.caller)}`)
+        pushLog({ kind: 'extra', who: call.loser, text: `${call.loser === prev.you ? 'get' : 'gets'} ${call.given} more from ${nameOf(call.loser === call.caller ? call.target : call.caller)}`, badge: parts.join(', ') })
       }
       for (const e of f.events) {
         if (e.type === 'out') {
           sfx.win()
           kickBackground(1.4)
-          pushLog(`${nameOf(e.by, true)} ${e.by === prev.you ? 'are' : 'is'} out, ${placeName(e.place)}`)
+          pushLog({ kind: 'out', who: e.by, text: e.by === prev.you ? 'are out' : 'is out', badge: placeName(e.place) })
         }
       }
       await sleep(450)
@@ -189,7 +199,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           sfx.card(1)
           sfx.card(2)
           showBanner({ big: 'ace of spades', small: e.starter === f.view.you ? 'you start' : `${nameOf(e.starter)} starts`, tone: 'gold' })
-          pushLog(`new game, ${nameOf(e.starter)} starts`)
+          pushLog({ kind: 'start', who: e.starter, text: e.starter === f.view.you ? 'start the new game' : 'starts the new game' })
         } else if (e.type === 'play') {
           for (let i = 0; i < e.count; i++) {
             sfx.card(i)
@@ -197,16 +207,16 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           if (e.fresh && !e.opener) {
             showBanner({ big: plural(e.claim), small: e.by === f.view.you ? 'you picked' : `${nameOf(e.by)} picked`, tone: 'gold' })
           }
-          pushLog(`${nameOf(e.by, true)}: ${countWords(e.count, e.claim)}`)
+          pushLog({ kind: 'play', who: e.by, text: 'played', badge: countWords(e.count, e.claim) })
         } else if (e.type === 'skip') {
           sfx.pass()
           bubble(e.by, 'skipped')
-          pushLog(`${nameOf(e.by, true)} got skipped`)
+          pushLog({ kind: 'skip', who: e.by, text: 'got skipped' })
         } else if (e.type === 'pass') {
           if (!f.events.some((x) => x.type === 'skip')) {
             sfx.pass()
             bubble(e.by, 'pass')
-            pushLog(`${nameOf(e.by, true)} passed`)
+            pushLog({ kind: 'pass', who: e.by, text: 'passed' })
           }
         } else if (e.type === 'clear') {
           const gone = centerOf(goneRef.current)
@@ -217,14 +227,14 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           if (!f.events.some((x) => x.type === 'out')) {
             showBanner({ big: 'pile cleared', small: e.next === f.view.you ? 'you lead' : `${nameOf(e.next)} leads`, tone: 'plain' })
           }
-          pushLog(`everyone passed, pile cleared (${e.count})`)
+          pushLog({ kind: 'clear', text: `everyone passed, ${e.count} ${e.count === 1 ? 'card' : 'cards'} thrown out` })
         } else if (e.type === 'out') {
           sfx.win()
           kickBackground(1.4)
           showBanner({ big: e.by === f.view.you ? "you're out" : `${nameOf(e.by)} is out`, small: placeName(e.place), tone: 'gold' })
-          pushLog(`${nameOf(e.by, true)} ${e.by === f.view.you ? 'are' : 'is'} out, ${placeName(e.place)}`)
+          pushLog({ kind: 'out', who: e.by, text: e.by === f.view.you ? 'are out' : 'is out', badge: placeName(e.place) })
         } else if (e.type === 'over') {
-          pushLog(`${nameOf(e.loser, true)} ${e.loser === f.view.you ? 'are' : 'is'} last`)
+          pushLog({ kind: 'last', who: e.loser, text: e.loser === f.view.you ? 'are last' : 'is last' })
         }
       }
       setView(f.view)
@@ -467,8 +477,23 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           <ul>
             <AnimatePresence initial={false}>
               {log.map((l, i) => (
-                <motion.li key={l.key} layout="position" initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1 - i * 0.1, x: 0 }} exit={{ opacity: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 34 }}>
-                  {l.text}
+                <motion.li
+                  key={l.key}
+                  className={`log-line ${l.kind}${i === 0 ? ' latest' : ''}`}
+                  style={l.who ? ({ '--seat': colorOf(l.who) } as React.CSSProperties) : undefined}
+                  layout="position"
+                  initial={{ opacity: 0, x: -12 }}
+                  animate={{ opacity: i === 0 ? 1 : 0.86, x: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ type: 'spring', stiffness: 600, damping: 34 }}
+                >
+                  <span className="log-main">
+                    {l.who ? <span className="log-who">{l.who === view.you ? 'you' : nameOf(l.who)}</span> : null}
+                    {l.who ? ' ' : null}
+                    <span className="log-text">{l.text}</span>
+                  </span>
+                  {' '}
+                  {l.badge ? <span className="log-badge">{l.badge}</span> : null}
                 </motion.li>
               ))}
             </AnimatePresence>
