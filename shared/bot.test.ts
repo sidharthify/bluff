@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, Card, Game, newGame, Rules } from './engine'
+import { act, Action, Card, Game, newGame, pendingActors, replayOf, replaySteps, Rules } from './engine'
 import { BotLevel, decide, seenBy } from './bot'
 
 function seeded(seed: number) {
@@ -14,11 +14,26 @@ function seeded(seed: number) {
 }
 
 function moveOf(game: Game, levels: BotLevel[], rand: () => number, now: number): Action {
-  const seat = game.turn
+  let seat = game.turn
+  if (game.pending) {
+    seat = game.players.findIndex((p) => p.id === pendingActors(game)[0])
+  }
   const id = game.players[seat].id
   const m = decide(game, id, levels[seat], rand)
   if (!m) {
     return { t: 'skip', at: now }
+  }
+  if (m.t === 'dump') {
+    return { t: 'dump', id, card: m.card }
+  }
+  if (m.t === 'peek') {
+    return { t: 'peek', id, slot: m.slot }
+  }
+  if (m.t === 'force') {
+    return { t: 'force', id, rank: m.rank }
+  }
+  if (m.t === 'snap') {
+    return { t: 'snap', id, taps: m.taps }
   }
   if (m.t === 'play') {
     return { t: 'play', id, cards: m.cards, claim: m.claim, at: now }
@@ -26,7 +41,7 @@ function moveOf(game: Game, levels: BotLevel[], rand: () => number, now: number)
   if (m.t === 'pass') {
     return { t: 'pass', id, at: now }
   }
-  return { t: 'call', id }
+  return { t: 'call', id, at: now }
 }
 
 function where(game: Game, c: Card): string {
@@ -34,7 +49,7 @@ function where(game: Game, c: Card): string {
   if (p) {
     return p.id
   }
-  if (game.pile.some((x) => x.cards.includes(c))) {
+  if (game.pile.some((x) => x.cards.includes(c) || (x.shown ?? []).includes(c))) {
     return 'pile'
   }
   return 'gone'
@@ -44,6 +59,8 @@ const RULES: Rules[] = [
   { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false },
   { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false },
   { heat: true, odd: true, halves: true, jacks: false, queens: false, kings: false, aces: false },
+  { heat: true, odd: false, halves: false, jacks: true, queens: true, kings: true, aces: true },
+  { heat: true, odd: true, halves: true, jacks: true, queens: true, kings: true, aces: true },
 ]
 
 describe('bots', () => {
@@ -97,5 +114,33 @@ describe('bots', () => {
         }
       }
     }
+  })
+})
+
+describe('bots with face card rules', () => {
+  it('use the abilities and the replay still lands on the same hands', () => {
+    const rules = RULES[RULES.length - 1]
+    const seen = new Set<string>()
+    for (let g = 0; g < 30; g++) {
+      const levels: BotLevel[] = ['hard', 'normal', 'easy', 'hard']
+      const rand = seeded(99 + g)
+      const { game } = newGame(levels.map((l, i) => ({ id: `b${i}`, name: l })), rand, rules)
+      let now = 0
+      let moves = 0
+      while (!game.loser && moves < 3000) {
+        now += 2000
+        const r = act(game, moveOf(game, levels, rand, now))
+        expect(r.ok).toBe(true)
+        if (r.ok) {
+          for (const e of r.events) {
+            seen.add(e.type)
+          }
+        }
+        moves += 1
+      }
+      const steps = replaySteps(JSON.parse(JSON.stringify(replayOf(game))))
+      expect(steps[steps.length - 1].hands).toEqual(game.players.map((p) => p.hand))
+    }
+    expect([...seen].filter((t) => ['dump', 'peek', 'force', 'duel', 'duelEnd'].includes(t)).sort()).toEqual(['duel', 'duelEnd', 'dump', 'force', 'peek'])
   })
 })

@@ -1,9 +1,16 @@
-import { act, Card, countsAs, Game, heatOf, MAX_PLAY, OPENER, Player, Rank, RANKS, rankOf, rankValue, Rules } from './engine'
+import { act, Card, countsAs, Game, heatOf, MAX_PLAY, OPENER, pendingActors, Player, Rank, RANKS, rankOf, rankValue, Rules, snapDeck, snapMatch } from './engine'
 
 export type BotLevel = 'easy' | 'normal' | 'hard'
 export const BOT_LEVELS: BotLevel[] = ['easy', 'normal', 'hard']
 
-export type BotMove = { t: 'call' } | { t: 'pass' } | { t: 'play'; cards: Card[]; claim: Rank }
+export type BotMove =
+  | { t: 'call' }
+  | { t: 'pass' }
+  | { t: 'play'; cards: Card[]; claim: Rank }
+  | { t: 'dump'; card: Card }
+  | { t: 'peek'; slot: number }
+  | { t: 'force'; rank: Rank }
+  | { t: 'snap'; taps: number[] }
 
 const NAMES: Record<BotLevel, string[]> = {
   easy: ['Pip', 'Biscuit', 'Noodle', 'Dot', 'Mochi', 'Bean'],
@@ -43,6 +50,12 @@ function cloneGameShell(game: Game): Game {
     seed: game.opening.seed,
     opening: game.opening,
     history: [],
+    pending: null,
+    peeks: [],
+    shield: null,
+    dueled: false,
+    lastDuel: null,
+    openingRound: true,
   }
 }
 
@@ -130,6 +143,8 @@ export function seenBy(game: Game, me: string, deep: boolean): Seen {
         for (const w of where.values()) {
           moveOff(w, 'pile', 'gone')
         }
+      } else if (e.type === 'dump') {
+        where.set(e.card, new Set(['pile']))
       }
     }
     sync(shell.players[myIdx].hand, null)
@@ -246,8 +261,12 @@ function bluffOdds(game: Game, me: string, level: BotLevel, seen: Seen, rand: ()
 
 function shouldCall(game: Game, me: string, level: BotLevel, seen: Seen, rand: () => number): boolean {
   const last = game.lastPlay
-  if (!last || !game.callOpen || last.by === me) {
+  if (!last || !game.callOpen || last.by === me || game.shield === me) {
     return false
+  }
+  const saw = (game.peeks ?? []).find((p) => p.by === me && p.from === 'play' && p.of === last.by && p.at === last.at)
+  if (saw && level !== 'easy') {
+    return saw.cards.some((c) => !countsAs(c, last.claim, game.rules))
   }
   const p = bluffOdds(game, me, level, seen, rand)
   if (level === 'easy') {
@@ -377,8 +396,67 @@ function follow(game: Game, me: string, level: BotLevel, rand: () => number): Bo
   return { t: 'pass' }
 }
 
+const SNAP_HIT: Record<BotLevel, number> = { easy: 0.45, normal: 0.7, hard: 0.88 }
+const SNAP_MISS: Record<BotLevel, number> = { easy: 0.12, normal: 0.05, hard: 0.02 }
+
+function onPending(game: Game, me: string, level: BotLevel, rand: () => number): BotMove | null {
+  const p = game.pending
+  if (!p || !pendingActors(game).includes(me)) {
+    return null
+  }
+  const hand = game.players.find((x) => x.id === me)!.hand
+  if (p.kind === 'dump') {
+    const card = junk(hand, [], rand, level !== 'easy') ?? hand[0]
+    return { t: 'dump', card }
+  }
+  if (p.kind === 'peek') {
+    return { t: 'peek', slot: Math.floor(rand() * p.hand.length) }
+  }
+  if (p.kind === 'force') {
+    if (level === 'easy') {
+      return { t: 'force', rank: RANKS[Math.floor(rand() * RANKS.length)] }
+    }
+    const held = byRank(hand)
+    const ranks = [...RANKS].sort((a, b) => (held.get(b)?.length ?? 0) - (held.get(a)?.length ?? 0) || rand() - 0.5)
+    return { t: 'force', rank: ranks[0] }
+  }
+  const deck = snapDeck(p.seed)
+  const taps: number[] = []
+  for (let i = 0; i < deck.length; i++) {
+    const chance = snapMatch(deck, i) ? SNAP_HIT[level] : SNAP_MISS[level]
+    if (rand() < chance) {
+      taps.push(i)
+    }
+  }
+  return { t: 'snap', taps }
+}
+
+function forced(game: Game, me: string, level: BotLevel, rand: () => number): BotMove {
+  const rank = game.rank!
+  const hand = game.players.find((p) => p.id === me)!.hand
+  const honest = hand.filter((c) => countsAs(c, rank, game.rules)).slice(0, MAX_PLAY)
+  if (honest.length) {
+    return { t: 'play', cards: honest, claim: rank }
+  }
+  const cards: Card[] = []
+  const count = level === 'easy' ? 1 + Math.floor(rand() * 2) : 1
+  for (let i = 0; i < count; i++) {
+    const j = junk(hand, cards, rand, level === 'hard')
+    if (j) {
+      cards.push(j)
+    }
+  }
+  return { t: 'play', cards, claim: rank }
+}
+
 export function decide(game: Game, me: string, level: BotLevel, rand: () => number = Math.random): BotMove | null {
-  if (game.loser || game.players[game.turn]?.id !== me) {
+  if (game.loser) {
+    return null
+  }
+  if (game.pending) {
+    return onPending(game, me, level, rand)
+  }
+  if (game.players[game.turn]?.id !== me) {
     return null
   }
   const seen = seenBy(game, me, level === 'hard')
@@ -387,6 +465,9 @@ export function decide(game: Game, me: string, level: BotLevel, rand: () => numb
   }
   if (game.rank === null || game.openerPending) {
     return lead(game, me, level, rand)
+  }
+  if (!game.lastPlay) {
+    return forced(game, me, level, rand)
   }
   return follow(game, me, level, rand)
 }
