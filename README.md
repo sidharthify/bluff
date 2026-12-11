@@ -4,6 +4,8 @@ Bluff, the card game where you lie to your friends, but in a browser. I built th
 
 It's live at [bluff.sidharthify.tech](https://bluff.sidharthify.tech).
 
+![the main menu](docs/menu.png)
+
 ## what it looks like
 
 It started out looking a LOT like Balatro (the swirly background, the card storm intro, the whole thing), and that bugged me enough that I redid most of it. It's still pixel art, but now it's a green felt table with a rangoli turning behind it, and the rangoli speeds up the bigger the pile gets, so you can kind of feel it when a pile has gone on for too long. The cards are block printed by default (there's riso and the old pixel cards in settings if you'd rather have those), and the big moments like whose turn it is or getting caught have a Hindi line under the English, the way the Far Cry 4 loading screens do it. The intro is just the deck getting shuffled and dealt out, and the last card flipping over to the ace of spades.
