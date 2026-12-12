@@ -571,6 +571,7 @@ input::placeholder {
 .seat-list li,
 .standings li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 9px 12px;
@@ -4059,4 +4060,27 @@ html[data-font='elite'] {
   .duel-cur {
     width: 104px;
   }
+}
+
+/* end of game verdicts */
+
+.verdict {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding-left: 20px;
+  transform-origin: left center;
+}
+
+.verdict-title {
+  font-size: 20px;
+  color: var(--gold);
+  text-shadow: 0 2px 0 var(--shadow);
+}
+
+.verdict-line {
+  font-size: 16px;
+  color: var(--muted);
 }

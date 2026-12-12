@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useAnimate, useMotionValue, useSpring, useTransform, useVelocity } from 'motion/react'
 import { Card, countsAs, GameEvent, heatOf, MAX_PLAY, OPENER, Rank, RANKS, rankLabel, rankName, rankOf, rankValue, Rules, Suit, suitOf } from '../../shared/engine'
 import type { SeenView, View } from '../../shared/room'
+import { verdictsOf } from '../../shared/awards'
 import { noticeText, type useRoom } from './net'
 import { getSettings } from './settings'
 import { CardBack, CardFace } from './Card'
@@ -1516,6 +1517,7 @@ function GameOver({
     }
     return [...view.seats].sort((a, b) => placeOf(a.id) - placeOf(b.id) || a.count - b.count)
   }, [view.seats, view.finished])
+  const verdicts = useMemo(() => (view.replay ? verdictsOf(view.replay, view.loser) : null), [view.replay, view.loser])
   const last = view.loser === view.you
   return (
     <motion.div className="modal-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -1532,6 +1534,17 @@ function GameOver({
               <span className="seat-name">{s.id === view.you ? 'you' : s.name}</span>
               <span className="muted">{view.finished.includes(s.id) ? placeName(view.finished.indexOf(s.id) + 1) : s.id === view.loser ? `last, ${s.count} left` : `${s.count} left`}</span>
               {s.wins > 0 ? <span className="chip gold">{s.wins} {s.wins === 1 ? 'win' : 'wins'}</span> : null}
+              {verdicts?.get(s.id) ? (
+                <motion.div
+                  className="verdict"
+                  initial={{ scale: 1.4, opacity: 0, rotate: -3 }}
+                  animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                  transition={{ type: 'spring', stiffness: 600, damping: 16, delay: 1 + i * 0.18 }}
+                >
+                  <span className="verdict-title">{verdicts.get(s.id)!.title}</span>
+                  <span className="verdict-line">{verdicts.get(s.id)!.line}</span>
+                </motion.div>
+              ) : null}
             </motion.li>
           ))}
         </ul>
