@@ -121,7 +121,7 @@ describe('bots with face card rules', () => {
   it('use the abilities and the replay still lands on the same hands', () => {
     const rules = RULES[RULES.length - 1]
     const seen = new Set<string>()
-    for (let g = 0; g < 30; g++) {
+    for (let g = 0; g < 60; g++) {
       const levels: BotLevel[] = ['hard', 'normal', 'easy', 'hard']
       const rand = seeded(99 + g)
       const { game } = newGame(levels.map((l, i) => ({ id: `b${i}`, name: l })), rand, rules)
@@ -172,5 +172,78 @@ describe('hard bots calling', () => {
       }
     }
     expect(calls).toBe(0)
+  })
+})
+
+describe('hard bots bluffing', () => {
+  it('lie on a fair share of plays in small basic games', () => {
+    const rules: Rules = { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
+    let plays = 0
+    let lies = 0
+    for (let g = 0; g < 40; g++) {
+      const levels: BotLevel[] = ['hard', 'hard', 'hard']
+      const rand = seeded(5150 + g)
+      const { game } = newGame(levels.map((l, i) => ({ id: `b${i}`, name: l })), rand, rules)
+      let now = 0
+      let moves = 0
+      while (!game.loser && moves < 3000) {
+        now += 2000
+        const a = moveOf(game, levels, rand, now)
+        if (a.t === 'play' && !game.openerPending) {
+          plays += 1
+          if (a.cards.some((c) => rankOf(c) !== a.claim)) {
+            lies += 1
+          }
+        }
+        act(game, a)
+        moves += 1
+      }
+    }
+    expect(lies / plays).toBeGreaterThan(0.15)
+  })
+})
+
+describe('the four sevens trap', () => {
+  function trapped(): Game {
+    const rules: Rules = { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
+    const { game } = newGame(['p0', 'p1', 'p2'].map((id) => ({ id, name: id })), seeded(3), rules)
+    const hands: Card[][] = [
+      ['AS', '7S', '7H', '7D', '7C', '2S', '3S', '4S', '5S', '9S'],
+      ['2H', '3H', '4H', '5H', '6H', '8H', '9H', 'TH'],
+      ['2D', '3D', '4D', '5D', '6D', '8D', '9D', 'TD'],
+    ]
+    game.players.forEach((p, i) => {
+      p.hand = [...hands[i]]
+    })
+    game.opening = { hands: hands.map((h) => [...h]), turn: 0, seed: game.seed }
+    game.turn = 0
+    const steps: Action[] = [
+      { t: 'play', id: 'p0', cards: ['AS'], claim: 'A', at: 2000 },
+      { t: 'pass', id: 'p1', at: 4000 },
+      { t: 'pass', id: 'p2', at: 6000 },
+      { t: 'pass', id: 'p0', at: 8000 },
+      { t: 'play', id: 'p0', cards: ['2S', '3S', '4S', '5S'], claim: '7', at: 10000 },
+      { t: 'pass', id: 'p1', at: 12000 },
+      { t: 'pass', id: 'p2', at: 14000 },
+      { t: 'play', id: 'p0', cards: ['7S', '7H', '7D', '7C'], claim: '7', at: 16000 },
+    ]
+    for (const a of steps) {
+      const r = act(game, a)
+      expect(r.ok, JSON.stringify(a)).toBe(true)
+    }
+    expect(game.players[game.turn].id).toBe('p1')
+    return game
+  }
+
+  it('fools a bot that only counts claims', () => {
+    const game = trapped()
+    expect(decide(game, 'p1', 'normal', seeded(1))).toEqual({ t: 'call' })
+  })
+
+  it('does not fool a hard bot', () => {
+    for (let s = 0; s < 20; s++) {
+      const game = trapped()
+      expect(decide(game, 'p1', 'hard', seeded(s))?.t).not.toBe('call')
+    }
   })
 })
