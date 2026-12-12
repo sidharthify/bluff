@@ -46,6 +46,7 @@ export type ClientMsg =
   | { t: 'force'; rank: Rank }
   | { t: 'snap'; taps: number[] }
   | { t: 'quit' }
+  | { t: 'deal'; id: string }
 
 export interface SeatView {
   id: string
@@ -54,6 +55,7 @@ export interface SeatView {
   wins: number
   count: number
   bot?: BotLevel
+  watching: boolean
   quit: boolean
 }
 
@@ -155,15 +157,13 @@ export function join(room: RoomState, token: string, name: string): Outcome {
     }
     return { events: [], notices, seat: existing }
   }
-  if (room.phase !== 'lobby') {
-    return { events: [], denied: "they've already started, wait for this game to end" }
-  }
   if (room.seats.filter((s) => s.connected).length >= MAX_PLAYERS) {
     return { events: [], denied: 'room is full' }
   }
-  if (room.seats.length >= MAX_PLAYERS) {
-    const gone = room.seats.findIndex((s) => !s.connected)
-    room.seats.splice(gone, 1)
+  const g = room.game
+  const spare = room.seats.findIndex((s) => !s.connected && !(g && room.phase !== 'lobby' && g.players.some((p) => p.id === s.id)))
+  if (room.seats.length >= MAX_PLAYERS && spare >= 0) {
+    room.seats.splice(spare, 1)
   }
   const seat: Seat = { id: randomId(), token, name: cleanName(name), connected: true, wins: 0 }
   room.seats.push(seat)
@@ -359,6 +359,23 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       }
       return { events: r.events }
     }
+    case 'deal': {
+      if (!g || room.phase !== 'playing') {
+        return { events: [], error: 'no game running' }
+      }
+      if (room.host !== id) {
+        return { events: [], error: 'only the host can deal people in' }
+      }
+      const seat = room.seats.find((s) => s.id === msg.id)
+      if (!seat || !seat.connected) {
+        return { events: [], error: "they're not here" }
+      }
+      const r = settleAct(room, g, { t: 'deal', id: seat.id, name: seat.name, at: now }, now)
+      if (!r.ok) {
+        return { events: [], error: r.error }
+      }
+      return { events: r.events }
+    }
     case 'kick': {
       if (g && room.phase === 'playing' && room.host === id && msg.id !== id) {
         const gone = room.seats.find((s) => s.id === msg.id)
@@ -475,6 +492,7 @@ export function viewFor(room: RoomState, id: string, now: number): View {
       wins: s.wins,
       count: counts.get(s.id) ?? 0,
       bot: s.bot,
+      watching: g !== null && room.phase !== 'lobby' && !counts.has(s.id),
       quit: g !== null && (g.gone ?? []).includes(s.id),
     })),
     hand: me ? me.hand : [],
