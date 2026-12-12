@@ -4238,3 +4238,148 @@ html[data-font='elite'] {
     width: min(92vw, 520px);
   }
 }
+
+@media (max-height: 520px) and (orientation: landscape) {
+  :root {
+    --cw: 54px;
+    --ch: 76px;
+  }
+
+  .table {
+    gap: 6px;
+    padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+
+  .mbar {
+    padding: 3px 10px;
+  }
+
+  .mbar-menu {
+    height: 30px;
+  }
+
+  .felt {
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 32%);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'seats turn'
+      'center actions'
+      'ranks ranks'
+      'hand hand';
+    column-gap: 12px;
+    row-gap: 4px;
+  }
+
+  .seats {
+    grid-area: seats;
+    justify-content: flex-start;
+    padding-top: 0;
+  }
+
+  .watchers {
+    grid-area: seats;
+    justify-self: end;
+    align-self: start;
+    margin: 0;
+  }
+
+  .seat-tags {
+    display: none;
+  }
+
+  .seat-cards {
+    padding: 2px 8px 4px;
+  }
+
+  .center {
+    grid-area: center;
+    flex-direction: row;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .pile {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 260px;
+    height: 100%;
+    max-height: 130px;
+  }
+
+  .claim-box {
+    padding: 4px 12px 6px;
+  }
+
+  .claim-what {
+    font-size: 24px;
+  }
+
+  .claim-box .btn.big {
+    min-width: 0;
+    font-size: 17px;
+    padding: 8px 14px;
+  }
+
+  .call-wrap {
+    padding: 6px 2px 4px;
+  }
+
+  .dock {
+    display: contents;
+  }
+
+  .turn-bar {
+    grid-area: turn;
+    justify-content: flex-end;
+    align-self: center;
+  }
+
+  .turn-hint {
+    display: none;
+  }
+
+  .actions {
+    grid-area: actions;
+    flex-direction: column;
+    align-self: center;
+    justify-content: center;
+    max-width: none;
+  }
+
+  .actions .btn.big,
+  .actions .btn {
+    flex: 0 0 auto;
+    width: 100%;
+    padding: 8px 12px;
+  }
+
+  .ranks {
+    grid-area: ranks;
+    grid-template-columns: repeat(13, 1fr);
+    max-width: none;
+  }
+
+  .rank {
+    height: 32px;
+    font-size: 18px;
+  }
+
+  .hand {
+    grid-area: hand;
+    height: calc(var(--ch) + 22px);
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .spectate-note {
+    grid-area: hand;
+    min-height: 0;
+    margin: 0;
+    padding: 8px 14px;
+    font-size: 17px;
+  }
+
+  .spectate-note strong {
+    font-size: 21px;
+  }
+}
