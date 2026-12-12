@@ -15,6 +15,7 @@ Some stuff I added because a real table can't do it:
 - If you catch two bluffs in a row the screen catches fire (actual pixel fire, I tried smooth gradient flames first and they looked like orange tulips). It gets bigger every time you're right after that, and your call button keeps burning until you call wrong, which makes the next call feel *really* expensive.
 - When the cards you've picked don't match what you're claiming, they shake a little on your screen. Nobody else sees it, it's just there so lying feels like lying.
 - If you're playing it straight, there's a button (or just press A) that picks every card you have of the claimed rank, so you don't have to tap them one by one.
+- When the game ends everyone gets a verdict, worked out from the whole game. Smooth criminal for whoever got away with the most lies, lie detector for whoever caught the most, trust issues for calling honest plays, human vacuum for eating the most cards and so on (and if you did nothing notable you get called an NPC, sorry).
 
 ## how to play
 
