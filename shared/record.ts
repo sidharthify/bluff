@@ -1,6 +1,6 @@
 import { Action, Card, countsAs, GameEvent, OPENER, Rank, Replay, replaySteps, Rules } from './engine'
 
-export const RECORD_VERSION = 1
+export const RECORD_VERSION = 2
 
 export interface RecordPlayer {
   seat: number
@@ -41,6 +41,7 @@ export interface GameRecord {
   players: RecordPlayer[]
   turns: RecordTurn[]
   result: { winner: string | null; loser: string | null; finished: string[]; left: Record<string, number> }
+  replay: Replay
 }
 
 function cardsText(cards: Card[]): string {
@@ -194,12 +195,13 @@ export function recordOf(r: Replay, meta: { code: string; round: number; bots: R
       finished: last.finished.map(nameOf),
       left,
     },
+    replay: r,
   }
 }
 
 export function recordText(rec: GameRecord): string {
-  const { turns, ...head } = rec
+  const { turns, replay, ...head } = rec
   const lines = turns.map((t) => `    ${JSON.stringify(t)}`)
   const top = JSON.stringify(head, null, 2).replace(/\n}$/, '')
-  return `${top},\n  "turns": [\n${lines.join(',\n')}\n  ]\n}\n`
+  return `${top},\n  "turns": [\n${lines.join(',\n')}\n  ],\n  "replay": ${JSON.stringify(replay)}\n}\n`
 }

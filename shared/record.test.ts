@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, newGame, OPENER, RANKS, replayOf } from './engine'
+import { act, Action, newGame, OPENER, RANKS, replayOf, replaySteps } from './engine'
 import { recordOf, recordText } from './record'
 
 function seeded(seed: number) {
@@ -64,5 +64,6 @@ describe('record', () => {
     const g = played(5)
     const rec = recordOf(replayOf(g)!, { code: 'TEST', round: 2, bots: {}, startedAt: 0, winner: g.winner, loser: g.loser })
     expect(JSON.parse(recordText(rec))).toEqual(JSON.parse(JSON.stringify(rec)))
+    expect(replaySteps(JSON.parse(recordText(rec)).replay).at(-1)!.hands).toEqual(g.players.map((p) => p.hand))
   })
 })
