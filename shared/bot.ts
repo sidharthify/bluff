@@ -350,6 +350,12 @@ function lead(game: Game, me: string, level: BotLevel, rand: () => number): BotM
   }
   const [r, cs] = ranks[0]
   const cards = cs.slice(0, MAX_PLAY)
+  if (level === 'hard' && cards.length <= 2 && hand.length > cards.length + 3 && rand() < 0.1) {
+    const j = junk(hand, cards, rand, true)
+    if (j) {
+      cards.push(j)
+    }
+  }
   if (level === 'normal' && cards.length < MAX_PLAY && hand.length > cards.length + 1 && rand() < 0.2) {
     const j = junk(hand, cards, rand, false)
     if (j) {
@@ -369,10 +375,18 @@ function follow(game: Game, me: string, level: BotLevel, rand: () => number): Bo
   const honest = hand.filter((c) => countsAs(c, rank, game.rules)).slice(0, MAX_PLAY)
   const pileCount = game.pile.reduce((s, x) => s + x.cards.length, 0)
   const claimed = game.pile.filter((p) => p.claim === rank).reduce((s, p) => s + p.cards.length, 0)
+  const room = 4 + (game.rules.halves && rankValue(rank) % 2 === 0 ? 4 : 0) - claimed
   if (honest.length) {
     const cards = [...honest]
     if (level === 'easy' && cards.length < MAX_PLAY && rand() < 0.3) {
       const j = junk(hand, cards, rand, false)
+      if (j) {
+        cards.push(j)
+      }
+    }
+    const pad = level === 'hard' && cards.length < MAX_PLAY && pileCount <= 4 && hand.length > cards.length + 2 && cards.length + 1 < room
+    if (pad && rand() < 0.25) {
+      const j = junk(hand, cards, rand, true)
       if (j) {
         cards.push(j)
       }
@@ -395,7 +409,6 @@ function follow(game: Game, me: string, level: BotLevel, rand: () => number): Bo
     }
     return { t: 'pass' }
   }
-  const room = 4 + (game.rules.halves && rankValue(rank) % 2 === 0 ? 4 : 0) - claimed
   const risky = room <= 1
   let chance: number
   if (level === 'normal') {
@@ -411,7 +424,14 @@ function follow(game: Game, me: string, level: BotLevel, rand: () => number): Bo
   if (rand() < chance) {
     const j = junk(hand, [], rand, level === 'hard')
     if (j) {
-      return { t: 'play', cards: [j], claim: rank }
+      const cards = [j]
+      if (level === 'hard' && room >= 3 && hand.length >= 6 && pileCount <= 5 && rand() < 0.45) {
+        const k = junk(hand, cards, rand, true)
+        if (k) {
+          cards.push(k)
+        }
+      }
+      return { t: 'play', cards, claim: rank }
     }
   }
   return { t: 'pass' }
