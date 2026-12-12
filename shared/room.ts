@@ -1,5 +1,5 @@
 import { BOT_LEVELS, botName, BotLevel } from './bot'
-import { Action, act, Card, CALL_WINDOW_MS, DEFAULT_RULES, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
+import { Action, act, Card, inPlay, CALL_WINDOW_MS, DEFAULT_RULES, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
 
 export interface Seat {
   id: string
@@ -45,6 +45,7 @@ export type ClientMsg =
   | { t: 'peek'; slot: number }
   | { t: 'force'; rank: Rank }
   | { t: 'snap'; taps: number[] }
+  | { t: 'quit' }
 
 export interface SeatView {
   id: string
@@ -53,6 +54,7 @@ export interface SeatView {
   wins: number
   count: number
   bot?: BotLevel
+  quit: boolean
 }
 
 export interface PileView {
@@ -347,7 +349,28 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       room.seats.push(seat)
       return { events: [], notices: [{ type: 'joined', id: seat.id, name: seat.name }] }
     }
+    case 'quit': {
+      if (!g || room.phase !== 'playing' || !g.players.some((p) => p.id === id) || !inPlay(g, id)) {
+        return { events: [] }
+      }
+      const r = settleAct(room, g, { t: 'quit', id, at: now }, now)
+      if (!r.ok) {
+        return { events: [], error: r.error }
+      }
+      return { events: r.events }
+    }
     case 'kick': {
+      if (g && room.phase === 'playing' && room.host === id && msg.id !== id) {
+        const gone = room.seats.find((s) => s.id === msg.id)
+        if (!gone || gone.connected || !g.players.some((p) => p.id === msg.id) || !inPlay(g, msg.id)) {
+          return { events: [], error: "can't kick right now" }
+        }
+        const r = settleAct(room, g, { t: 'quit', id: gone.id, at: now }, now)
+        if (!r.ok) {
+          return { events: [], error: r.error }
+        }
+        return { events: r.events }
+      }
       if (room.host !== id || room.phase !== 'lobby' || msg.id === id) {
         return { events: [], error: "can't kick right now" }
       }
@@ -445,7 +468,15 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     phase: room.phase,
     host: room.host,
     you: id,
-    seats: room.seats.map((s) => ({ id: s.id, name: s.name, connected: s.connected, wins: s.wins, count: counts.get(s.id) ?? 0, bot: s.bot })),
+    seats: room.seats.map((s) => ({
+      id: s.id,
+      name: s.name,
+      connected: s.connected,
+      wins: s.wins,
+      count: counts.get(s.id) ?? 0,
+      bot: s.bot,
+      quit: g !== null && (g.gone ?? []).includes(s.id),
+    })),
     hand: me ? me.hand : [],
     turn: g && !g.loser ? g.players[g.turn].id : null,
     rank: g ? g.rank : null,
