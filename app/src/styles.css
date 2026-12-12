@@ -515,9 +515,19 @@ input::placeholder {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: safe center;
   gap: 16px;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lobby > .panel {
+  flex-shrink: 0;
+  margin-block: auto;
 }
 
 .lobby-panel {
@@ -625,7 +635,9 @@ input::placeholder {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  align-self: center;
+  align-self: flex-start;
+  position: sticky;
+  top: 0;
 }
 
 /* audio */
@@ -2199,6 +2211,7 @@ button,
 
   .lobby-side {
     width: min(92vw, 420px);
+    position: static;
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
   }
