@@ -16,6 +16,7 @@ export interface Stats {
   duelsWon: number
   place: number
   left: number
+  quit: boolean
 }
 
 export interface Verdict {
@@ -40,6 +41,7 @@ function blank(): Stats {
     duelsWon: 0,
     place: 0,
     left: 0,
+    quit: false,
   }
 }
 
@@ -81,6 +83,8 @@ export function statsOf(r: Replay): Map<string, Stats> {
         const took = e.taken + e.given
         loser.pickedUp += took
         loser.biggestPickup = Math.max(loser.biggestPickup, took)
+      } else if (e.type === 'quit') {
+        stats.get(e.by)!.quit = true
       } else if (e.type === 'duelEnd' && e.winner) {
         stats.get(e.winner)!.duelsWon += 1
       }
@@ -160,7 +164,15 @@ export function verdictsOf(r: Replay, loser: string | null): Map<string, Verdict
   }
   const out = new Map<string, Verdict>()
   const taken = new Set<string>()
+  for (const [id, s] of stats) {
+    if (s.quit) {
+      out.set(id, { title: 'walked out', line: 'left in the middle of the game' })
+    }
+  }
   for (const p of r.players) {
+    if (out.has(p.id)) {
+      continue
+    }
     const pick = won.get(p.id)!.find((v) => !taken.has(v.title)) ?? won.get(p.id)![0]
     if (pick) {
       out.set(p.id, pick)
