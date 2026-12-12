@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { anyoneHere, botTurn, CallSummary, ClientMsg, emptyRoom, handle, join, leave, Notice, RoomState, RoomSummary, ServerMsg, summaryOf, tick, viewFor } from '../../shared/room'
 import { CALL_WINDOW_MS, GameEvent } from '../../shared/engine'
-import { BotMove, decide } from '../../shared/bot'
+import { BotMove, decide, plan } from '../../shared/bot'
 
 interface Env {
   ROOMS: DurableObjectNamespace<Room>
@@ -18,6 +18,7 @@ export class Room extends DurableObject<Env> {
   room: RoomState | null = null
   lastCall: CallSummary | null = null
   botTimer: ReturnType<typeof setTimeout> | null = null
+  botPlan: { id: string; seen: number; move: BotMove } | null = null
   pendTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -194,11 +195,22 @@ export class Room extends DurableObject<Env> {
       clearTimeout(this.botTimer)
       this.botTimer = null
     }
+    this.botPlan = null
     const room = this.room
-    if (!room || !anyoneHere(room) || !botTurn(room)) {
+    const turn = room ? botTurn(room) : null
+    if (!room || !anyoneHere(room) || !turn) {
       return
     }
-    let wait = 900 + Math.random() * 900
+    let think = 900 + Math.random() * 900
+    const g0 = room.game
+    if (g0 && !g0.pending) {
+      const p = plan(g0, turn.id, turn.level)
+      if (p) {
+        this.botPlan = { id: turn.id, seen: g0.history.length, move: p.move }
+        think *= p.pace
+      }
+    }
+    let wait = think
     for (const e of events) {
       if (e.type === 'call') {
         wait += 3200 + e.cards.length * 420
@@ -212,7 +224,7 @@ export class Room extends DurableObject<Env> {
     if (g && g.pending) {
       wait += 600
     } else if (g && g.callOpen && g.lastPlay) {
-      wait = Math.max(wait, CALL_WINDOW_MS - (now - g.lastPlay.at) + 300)
+      wait = Math.max(wait, CALL_WINDOW_MS - (now - g.lastPlay.at) + 300 + Math.max(0, think - 1350))
     }
     this.botTimer = setTimeout(() => {
       this.botTimer = null
@@ -230,7 +242,9 @@ export class Room extends DurableObject<Env> {
     }
     const now = Date.now()
     const tries: BotMove[] = []
-    const pick = decide(room.game, turn.id, turn.level)
+    const held = this.botPlan
+    this.botPlan = null
+    const pick = held && held.id === turn.id && held.seen === room.game.history.length ? held.move : decide(room.game, turn.id, turn.level)
     if (pick) {
       tries.push(pick)
     }
