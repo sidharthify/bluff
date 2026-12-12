@@ -21,6 +21,9 @@ export interface RoomState {
   owner: string | null
   rules: Rules
   replay: Replay | null
+  record?: boolean
+  recorded?: boolean
+  startedAt?: number | null
 }
 
 export type Notice =
@@ -46,6 +49,7 @@ export type ClientMsg =
   | { t: 'force'; rank: Rank }
   | { t: 'snap'; taps: number[] }
   | { t: 'quit' }
+  | { t: 'record'; on: boolean }
   | { t: 'deal'; id: string }
 
 export interface SeatView {
@@ -104,6 +108,9 @@ export interface View {
   pending: PendingView | null
   seen: SeenView[]
   shield: string | null
+  record: boolean
+  recorded: boolean
+  startedAt: number | null
 }
 
 export type ServerMsg =
@@ -293,6 +300,8 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       room.phase = 'playing'
       room.round += 1
       room.starter = made.game.players[made.game.turn].id
+      room.recorded = room.record === true
+      room.startedAt = now
       return { events: made.events }
     }
     case 'lobby': {
@@ -322,6 +331,16 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
         }
       }
       room.rules = next
+      return { events: [] }
+    }
+    case 'record': {
+      if (room.host !== id) {
+        return { events: [], error: 'only the host can turn recording on' }
+      }
+      if (room.phase === 'playing') {
+        return { events: [], error: 'wait for this game to end' }
+      }
+      room.record = msg.on === true
       return { events: [] }
     }
     case 'bot': {
@@ -514,6 +533,9 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     pending,
     seen,
     shield: g ? g.shield ?? null : null,
+    record: room.record === true,
+    recorded: room.recorded === true,
+    startedAt: room.startedAt ?? null,
   }
 }
 
