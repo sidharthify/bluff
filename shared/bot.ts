@@ -32,7 +32,7 @@ export interface Seen {
 }
 
 function cloneGameShell(game: Game): Game {
-  const players: Player[] = game.players.map((p, i) => ({ id: p.id, name: p.name, hand: [...game.opening.hands[i]] }))
+  const players: Player[] = game.players.slice(0, game.opening.hands.length).map((p, i) => ({ id: p.id, name: p.name, hand: [...game.opening.hands[i]] }))
   return {
     players,
     turn: game.opening.turn,
@@ -149,6 +149,13 @@ export function seenBy(game: Game, me: string, deep: boolean): Seen {
         for (const w of where.values()) {
           moveOff(w, e.by, 'gone')
         }
+      } else if (e.type === 'deal') {
+        for (const w of where.values()) {
+          if (w.size > 1 || !w.has(me)) {
+            w.add(e.by)
+          }
+        }
+        sync(shell.players[myIdx].hand, e.by)
       }
     }
     sync(shell.players[myIdx].hand, null)

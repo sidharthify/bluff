@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, auto, callBluff, Card, countsAs, dump, DUEL_GRACE_MS, DUEL_LEAD_MS, DUEL_MS, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, quit, RANKS, replayOf, replaySteps, Rules, skip, snap, snapDeck, snapMatch } from './engine'
+import { act, Action, auto, callBluff, Card, countsAs, deal, dump, DUEL_GRACE_MS, DUEL_LEAD_MS, DUEL_MS, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, quit, RANKS, replayOf, replaySteps, Rules, skip, snap, snapDeck, snapMatch } from './engine'
 
 const T = 100000
 
@@ -323,6 +323,28 @@ describe('quit', () => {
   })
 })
 
+describe('deal in', () => {
+  it('takes cards from the biggest hands', () => {
+    const g = rig([['AS', '2H', '2D', '2C', '2S', '3H'], ['3D', '3C'], ['4H', '4D']])
+    play(g, 'p0', ['AS'], 'A', T)
+    const r = deal(g, 'p3', 'P3')
+    expect(r.ok).toBe(true)
+    expect(g.players[3].hand.length).toBe(2)
+    expect(g.players[0].hand.length).toBe(3)
+    expect(total(g)).toBe(10)
+    expect(new Set(g.players.flatMap((p) => p.hand)).size).toBe(9)
+  })
+  it('waits for the first play', () => {
+    const g = rig([['AS', '2H'], ['3H', '3D'], ['4H', '4D']])
+    expect(deal(g, 'p3', 'P3').ok).toBe(false)
+  })
+  it('refuses someone already in', () => {
+    const g = rig([['AS', '2H'], ['3H', '3D'], ['4H', '4D']])
+    play(g, 'p0', ['AS'], 'A', T)
+    expect(deal(g, 'p1', 'P1').ok).toBe(false)
+  })
+})
+
 describe('heat', () => {
   it('gives nothing extra on the first play', () => {
     const g = rig([['AS', '2H'], ['3H', '3D'], ['4H']], { ...PLAIN, heat: true, odd: false, halves: false })
@@ -419,6 +441,8 @@ describe('replay', () => {
         a = { t: 'skip', at: now }
       } else if (roll > 0.975 && !g.gone?.length) {
         a = { t: 'quit', id: g.players[Math.floor(rand() * g.players.length)].id, at: now }
+      } else if (roll > 0.97 && g.players.length === 4) {
+        a = { t: 'deal', id: 'p4', name: 'P4', at: now }
       } else {
         const n = 1 + Math.floor(rand() * Math.min(4, me.hand.length))
         const cards = g.openerPending ? [OPENER] : me.hand.slice(0, n)

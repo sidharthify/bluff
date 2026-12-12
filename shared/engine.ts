@@ -136,6 +136,7 @@ export type GameEvent =
   | { type: 'over'; loser: string }
   | { type: 'skip'; by: string }
   | { type: 'quit'; by: string; count: number }
+  | { type: 'deal'; by: string; count: number }
   | { type: 'dump'; by: string; card: Card }
   | { type: 'peek'; by: string; of: string; from: 'hand' | 'play'; count: number }
   | { type: 'force'; by: string; next: string; rank: Rank }
@@ -185,6 +186,7 @@ export type Action =
   | { t: 'snap'; id: string; taps: number[] }
   | { t: 'auto'; at: number }
   | { t: 'quit'; id: string; at: number }
+  | { t: 'deal'; id: string; name: string; at: number }
 
 export interface Replay {
   players: { id: string; name: string }[]
@@ -353,6 +355,8 @@ export function act(game: Game, a: Action): Result {
     r = auto(game, a.at)
   } else if (a.t === 'quit') {
     r = quit(game, a.id, a.at)
+  } else if (a.t === 'deal') {
+    r = deal(game, a.id, a.name)
   } else {
     r = skip(game, a.at)
   }
@@ -375,7 +379,7 @@ export function replayOf(game: Game): Replay | null {
 }
 
 export function replaySteps(r: Replay): ReplayStep[] {
-  const players: Player[] = r.players.map((p, i) => ({ id: p.id, name: p.name, hand: [...r.opening.hands[i]] }))
+  const players: Player[] = r.players.slice(0, r.opening.hands.length).map((p, i) => ({ id: p.id, name: p.name, hand: [...r.opening.hands[i]] }))
   const game = blankGame(players, r.opening.turn, r.opening.seed, r.rules)
   const snap = (action: Action | null, events: GameEvent[]): ReplayStep => ({
     action,
@@ -883,3 +887,40 @@ export function quit(game: Game, id: string, now: number): Result {
   return { ok: true, events }
 }
 
+export function deal(game: Game, id: string, name: string): Result {
+  if (game.loser) {
+    return { ok: false, error: 'game is over' }
+  }
+  if (seatOf(game, id) >= 0) {
+    return { ok: false, error: "they're already in this game" }
+  }
+  if (game.pending) {
+    return { ok: false, error: waitText(game.pending) }
+  }
+  if (game.openerPending) {
+    return { ok: false, error: 'wait for the first play' }
+  }
+  const live = game.players.filter((x) => inPlay(game, x.id))
+  if (live.length >= MAX_PLAYERS) {
+    return { ok: false, error: 'table is full' }
+  }
+  const total = live.reduce((n, x) => n + x.hand.length, 0)
+  const want = Math.floor(total / (live.length + 1))
+  if (want < 2) {
+    return { ok: false, error: 'not enough cards left to deal them in' }
+  }
+  const hand: Card[] = []
+  while (hand.length < want) {
+    let donor = live[0]
+    for (const x of live) {
+      if (x.hand.length > donor.hand.length) {
+        donor = x
+      }
+    }
+    const i = Math.floor(nextRand(game) * donor.hand.length)
+    hand.push(donor.hand[i])
+    donor.hand = donor.hand.filter((_, k) => k !== i)
+  }
+  game.players.push({ id, name, hand: sortHand(hand) })
+  return { ok: true, events: [{ type: 'deal', by: id, count: hand.length }] }
+}
