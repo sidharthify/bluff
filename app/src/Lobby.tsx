@@ -6,6 +6,7 @@ import { BOT_LEVELS } from '../../shared/bot'
 import type { Status } from './net'
 import { AudioControls, Button, Help, SEAT_COLORS, SettingsButton, Switch } from './ui'
 import { ReplayViewer } from './Replay'
+import { downloadGame } from './download'
 
 export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: ClientMsg) => void; status: Status; onLeave: () => void }) {
   const [copied, setCopied] = useState(false)
@@ -152,6 +153,15 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
             hint="claim 4 aces after the first round and you snap duel the next player for who controls the call"
           />
         </div>
+        <div className="rules inset record-rule">
+          <Switch
+            on={view.record}
+            disabled={!isHost}
+            onClick={() => send({ t: 'record', on: !view.record })}
+            label="record games"
+            hint="keeps every move so anyone can download the whole game when it ends"
+          />
+        </div>
         <div className="lobby-actions">
           {isHost ? (
             <Button color="blue" big disabled={here < 2} onClick={() => send({ t: 'start' })}>
@@ -170,6 +180,11 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
         {view.replay ? (
           <button className="toggle" onClick={() => setWatching(true)}>
             last game
+          </button>
+        ) : null}
+        {view.replay && view.recorded ? (
+          <button className="toggle" onClick={() => downloadGame(view)}>
+            download last game
           </button>
         ) : null}
         <button className="toggle danger" onClick={onLeave}>

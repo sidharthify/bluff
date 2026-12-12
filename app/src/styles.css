@@ -4410,3 +4410,14 @@ html[data-font='elite'] {
     flex-basis: 90px;
   }
 }
+
+.over-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+}
+
+.record-rule {
+  margin-top: 6px;
+}

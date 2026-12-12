@@ -9,6 +9,7 @@ import { CardBack, CardFace } from './Card'
 import { AbilityLayer, SeenCards } from './Abilities'
 import { sfx } from './audio'
 import { kickBackground, setHeat } from './Background'
+import { downloadGame } from './download'
 import { ReplayViewer } from './Replay'
 import { PixelFire, StreakBurst } from './Streak'
 import { AudioControls, Button, Help, placeName, SEAT_COLORS, SettingsButton, useCompact } from './ui'
@@ -1608,9 +1609,16 @@ function GameOver({
           ))}
         </ul>
         {view.replay ? (
-          <button className="link replay-link" onClick={onReplay}>
-            watch the replay
-          </button>
+          <div className="over-links">
+            <button className="link replay-link" onClick={onReplay}>
+              watch the replay
+            </button>
+            {view.recorded ? (
+              <button className="link replay-link" onClick={() => downloadGame(view)}>
+                download game
+              </button>
+            ) : null}
+          </div>
         ) : null}
         {isHost ? (
           <div className="over-actions">
