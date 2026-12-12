@@ -4383,3 +4383,30 @@ html[data-font='elite'] {
     font-size: 21px;
   }
 }
+
+@media (max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px) {
+  .side {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .side > * {
+    flex-shrink: 0;
+  }
+
+  .side .log {
+    flex: 1 0 120px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .side .claim-block {
+    display: none;
+  }
+
+  .side .log {
+    flex-basis: 90px;
+  }
+}
