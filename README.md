@@ -51,7 +51,9 @@ You need 2 to 6 people and one normal deck. Every card gets dealt out, so some p
 - Playing your last cards doesn't make you out right away, your last play has to survive first. That means someone plays over it, everyone passes on it, or someone calls it and you were telling the truth. If you get caught lying on it you pick up the pile like anyone else and keep going.
 - First one out wins, and everyone else keeps playing for the other places.
 - It ends when there's only two people left (or as soon as someone goes out, if it's a 2 player game), and out of those two whoever is holding more cards comes last.
-- If someone drops off in the middle of a game, the host can skip their turn so you're not all stuck waiting.
+- If someone drops off in the middle of a game, the host can skip their turn so you're not all stuck waiting, or drop them from the game.
+- Hitting leave in the middle of a game (or getting dropped) throws your cards out and you're done for that game. If that leaves only two people, the game ends right there, same as if someone had gone out.
+- If someone opens the link while a game is going, they get to watch, and they're dealt in when the host deals the next one. The host can also deal them in straight away, which takes cards off whoever has the most until everyone's about even.
 
 ## house rules
 
