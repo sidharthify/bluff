@@ -526,7 +526,7 @@ export function Toasts({ items }: { items: Toast[] }) {
   )
 }
 
-const COMPACT_QUERY = '(max-width: 760px), (max-height: 520px)'
+const COMPACT_QUERY = '(max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px)'
 
 export function useCompact(): boolean {
   const [on, setOn] = useState(() => matchMedia(COMPACT_QUERY).matches)

@@ -2200,7 +2200,7 @@ button,
   }
 }
 
-@media (max-width: 760px), (max-height: 520px) {
+@media (max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px) {
   :root {
     --cw: 60px;
     --ch: 84px;
@@ -3319,7 +3319,7 @@ button,
   display: none;
 }
 
-@media (max-width: 760px), (max-height: 520px) {
+@media (max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px) {
   .sorter {
     display: none;
   }
@@ -3528,7 +3528,7 @@ html[data-font='elite'] {
   opacity: 0.75;
 }
 
-@media (max-width: 760px), (max-height: 520px) {
+@media (max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px) {
   .title-hi {
     font-size: 24px;
     margin-top: -8px;
@@ -3616,7 +3616,7 @@ html[data-font='elite'] {
   }
 }
 
-@media (max-width: 760px), (max-height: 520px) {
+@media (max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px) {
   .pick-all {
     font-size: 18px;
     padding: 6px 10px;
@@ -4089,7 +4089,7 @@ html[data-font='elite'] {
   min-width: 220px;
 }
 
-@media (max-width: 760px), (max-height: 520px) {
+@media (max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px) {
   .ab-title {
     font-size: 32px;
   }
@@ -4223,5 +4223,18 @@ html[data-font='elite'] {
 
   .dock .hand {
     order: 2;
+  }
+}
+
+@media (orientation: portrait) and (min-width: 761px) and (max-width: 1100px) {
+  :root {
+    --cw: 74px;
+    --ch: 104px;
+  }
+
+  .lobby-panel,
+  .lobby-side,
+  .home-panel {
+    width: min(92vw, 520px);
   }
 }
