@@ -124,6 +124,10 @@ If nobody's around, hit "play with bots" on the home screen, or have the host ad
 
 They only ever get what a player at the table would see, so they can't peek either. They run on the room server, so they keep playing even if the host's tab is in the background.
 
+### recording games
+
+The host can flip "record games" in the lobby, and then anyone can download each game as a .json file once it ends (or later from "download last game" in the lobby). It has everyone's starting hand and then one line per move with the hand that player was holding, what was on the table, what they did, how long they took to do it and what happened after. I'm collecting these from games with my friends so the bots can learn how real people lie.
+
 ## running it locally
 
 ```
