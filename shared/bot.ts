@@ -97,6 +97,7 @@ export function seenBy(game: Game, me: string, deep: boolean): Seen {
   sync(game.opening.hands[myIdx], null)
   const shell = cloneGameShell(game)
   for (const a of game.history) {
+    const lead = shell.pile.length === 1
     const r = act(shell, a)
     if (!r.ok) {
       break
@@ -118,12 +119,14 @@ export function seenBy(game: Game, me: string, deep: boolean): Seen {
           }
         }
       } else if (e.type === 'call') {
-        const rec = lies.get(e.target) ?? { told: 0, caught: 0 }
-        rec.told += 1
-        if (e.bluff) {
-          rec.caught += 1
+        if (!lead) {
+          const rec = lies.get(e.target) ?? { told: 0, caught: 0 }
+          rec.told += 1
+          if (e.bluff) {
+            rec.caught += 1
+          }
+          lies.set(e.target, rec)
         }
-        lies.set(e.target, rec)
         for (const c of e.cards) {
           where.set(c, new Set(['pile']))
         }
@@ -213,8 +216,9 @@ function odd(rules: Rules, claim: Rank): number {
   return rules.odd && rankValue(claim) % 2 === 1 ? 2 : 0
 }
 
-const PAD = [0, 0, 0.12, 0.12, 0.15]
-const RAW = [0, 0.35, 0.07, 0.03, 0.02]
+const PAD = [0, 0, 0.25, 0.2, 0.15]
+const RAW = [0, 0.2, 0.14, 0.03, 0.02]
+const LEAD_LIE = 0.08
 
 function bluffOdds(game: Game, me: string, level: BotLevel, seen: Seen, rand: () => number): number {
   const last = game.lastPlay!
@@ -237,10 +241,21 @@ function bluffOdds(game: Game, me: string, level: BotLevel, seen: Seen, rand: ()
   if (n > possible) {
     return 1
   }
+  let style = 1
+  const rec = level === 'hard' ? seen.lies.get(claimer) : undefined
+  if (rec) {
+    style = Math.max(0.4, Math.min(2.5, ((rec.caught + 1.2) / (rec.told + 4)) / 0.3))
+  }
+  if (game.pile.length === 1) {
+    let p = LEAD_LIE * style
+    if (possible <= n) {
+      p *= 3
+    }
+    return Math.max(0, Math.min(1, p))
+  }
   const before = (game.players.find((p) => p.id === claimer)?.hand.length ?? 0) + last.cards.length
   let pool = 52 - myHand.length
   let good = possible
-  let style = 1
   if (level === 'hard') {
     pool = Math.max(before, [...seen.where.values()].filter((w) => w.has(claimer)).length)
     const earlier = game.pile
@@ -248,18 +263,13 @@ function bluffOdds(game: Game, me: string, level: BotLevel, seen: Seen, rand: ()
       .filter((p) => p.by !== me && p.by !== claimer && p.claim === last.claim)
       .reduce((s, p) => s + p.cards.length - (p.opener ? 1 : 0), 0)
     good = Math.max(n, possible - Math.round(earlier * 0.5))
-    const rec = seen.lies.get(claimer)
-    if (rec) {
-      style = Math.max(0.4, Math.min(2.5, ((rec.caught + 1.2) / (rec.told + 4)) / 0.3))
-    }
   }
-  const fresh = game.pile.length === 1
   const P = (k: number) => exactly(pool, good, before, k)
   let honest = P(n)
   for (let k = n + 1; k <= Math.min(good, MAX_PLAY); k++) {
     honest += P(k) * 0.15
   }
-  let lie = P(0) * RAW[n] * style * (fresh ? 0.4 : 1)
+  let lie = P(0) * RAW[n] * style
   for (let k = 1; k < n; k++) {
     lie += P(k) * PAD[n] * style
   }

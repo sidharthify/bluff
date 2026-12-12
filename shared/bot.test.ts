@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, Card, Game, newGame, pendingActors, replayOf, replaySteps, Rules } from './engine'
+import { act, Action, Card, Game, newGame, OPENER, pendingActors, rankOf, replayOf, replaySteps, Rules } from './engine'
 import { BotLevel, decide, seenBy } from './bot'
 
 function seeded(seed: number) {
@@ -142,5 +142,35 @@ describe('bots with face card rules', () => {
       expect(steps[steps.length - 1].hands).toEqual(game.players.map((p) => p.hand))
     }
     expect([...seen].filter((t) => ['dump', 'peek', 'force', 'duel', 'duelEnd'].includes(t)).sort()).toEqual(['duel', 'duelEnd', 'dump', 'force', 'peek'])
+  })
+})
+
+describe('hard bots calling', () => {
+  it('trust a lead of four, since the leader picked the rank', () => {
+    const rules: Rules = { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
+    let calls = 0
+    for (let g = 0; g < 40; g++) {
+      const rand = seeded(7 + g)
+      const { game } = newGame(['a', 'b', 'c', 'd'].map((id) => ({ id, name: id })), rand, rules)
+      game.openerPending = false
+      game.openingRound = false
+      const leader = game.players[game.turn]
+      const counts = new Map<string, Card[]>()
+      for (const c of leader.hand) {
+        counts.set(rankOf(c), [...(counts.get(rankOf(c)) ?? []), c])
+      }
+      const best = [...counts.values()].sort((x, y) => y.length - x.length)[0]
+      if (best.length < 3 || best.includes(OPENER)) {
+        continue
+      }
+      const r = act(game, { t: 'play', id: leader.id, cards: best, claim: rankOf(best[0]), at: 0 })
+      expect(r.ok).toBe(true)
+      const next = game.players[game.turn]
+      const m = decide(game, next.id, 'hard', rand)
+      if (m && m.t === 'call') {
+        calls += 1
+      }
+    }
+    expect(calls).toBe(0)
   })
 })
