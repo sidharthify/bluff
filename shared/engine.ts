@@ -135,6 +135,7 @@ export type GameEvent =
   | { type: 'out'; by: string; place: number }
   | { type: 'over'; loser: string }
   | { type: 'skip'; by: string }
+  | { type: 'quit'; by: string; count: number }
   | { type: 'dump'; by: string; card: Card }
   | { type: 'peek'; by: string; of: string; from: 'hand' | 'play'; count: number }
   | { type: 'force'; by: string; next: string; rank: Rank }
@@ -164,6 +165,7 @@ export interface Game {
   dueled?: boolean
   lastDuel?: string | null
   openingRound?: boolean
+  gone?: string[]
 }
 
 export interface Opening {
@@ -182,6 +184,7 @@ export type Action =
   | { t: 'force'; id: string; rank: Rank }
   | { t: 'snap'; id: string; taps: number[] }
   | { t: 'auto'; at: number }
+  | { t: 'quit'; id: string; at: number }
 
 export interface Replay {
   players: { id: string; name: string }[]
@@ -348,6 +351,8 @@ export function act(game: Game, a: Action): Result {
     r = snap(game, a.id, a.taps)
   } else if (a.t === 'auto') {
     r = auto(game, a.at)
+  } else if (a.t === 'quit') {
+    r = quit(game, a.id, a.at)
   } else {
     r = skip(game, a.at)
   }
@@ -397,11 +402,15 @@ function seatOf(game: Game, id: string): number {
   return game.players.findIndex((p) => p.id === id)
 }
 
+export function inPlay(game: Game, id: string): boolean {
+  return !game.finished.includes(id) && !(game.gone ?? []).includes(id)
+}
+
 function nextSeat(game: Game, seat: number): number {
   let s = seat
   for (let i = 0; i < game.players.length; i++) {
     s = (s + 1) % game.players.length
-    if (!game.finished.includes(game.players[s].id)) {
+    if (inPlay(game, game.players[s].id)) {
       return s
     }
   }
@@ -442,7 +451,7 @@ function finish(game: Game, id: string, events: GameEvent[]): boolean {
     game.winner = id
   }
   events.push({ type: 'out', by: id, place: game.finished.length })
-  const left = game.players.filter((p) => !game.finished.includes(p.id))
+  const left = game.players.filter((p) => inPlay(game, p.id))
   if (left.length > 2) {
     return false
   }
@@ -813,3 +822,64 @@ export function skip(game: Game, now: number): Result {
   game.turn = nextSeat(game, seat)
   return { ok: true, events }
 }
+
+export function quit(game: Game, id: string, now: number): Result {
+  if (game.loser) {
+    return { ok: false, error: 'game is over' }
+  }
+  const seat = seatOf(game, id)
+  if (seat < 0) {
+    return { ok: false, error: "you're not in this game" }
+  }
+  if (!inPlay(game, id)) {
+    return { ok: false, error: "you're already out" }
+  }
+  const player = game.players[seat]
+  const count = player.hand.length
+  game.gone = [...(game.gone ?? []), id]
+  game.discarded += count
+  player.hand = []
+  const events: GameEvent[] = [{ type: 'quit', by: id, count }]
+  const p = game.pending
+  if (p && (p.by === id || (p.kind === 'duel' && p.vs === id))) {
+    game.pending = null
+  }
+  if (game.shield === id) {
+    game.shield = null
+  }
+  const left = game.players.filter((x) => inPlay(game, x.id)).sort((x, y) => x.hand.length - y.hand.length)
+  if (left.length <= 2) {
+    game.pending = null
+    const loser = left.length === 2 ? left[1].id : id
+    for (const x of left) {
+      if (x.id === loser) {
+        continue
+      }
+      game.finished.push(x.id)
+      if (!game.winner) {
+        game.winner = x.id
+      }
+      events.push({ type: 'out', by: x.id, place: game.finished.length })
+    }
+    game.loser = loser
+    events.push({ type: 'over', loser })
+    return { ok: true, events }
+  }
+  const theirTurn = game.turn === seat
+  if (theirTurn) {
+    game.turn = nextSeat(game, seat)
+    game.openerPending = false
+  }
+  if (game.lastPlay && game.lastPlay.by === id) {
+    const n = pileCards(game).length
+    game.discarded += n
+    endRound(game)
+    events.push({ type: 'clear', by: id, count: n, next: game.players[game.turn].id })
+  } else if (theirTurn && game.lastPlay && game.players[game.turn].id === game.lastPlay.by) {
+    if (settle(game, events, now)) {
+      return { ok: true, events }
+    }
+  }
+  return { ok: true, events }
+}
+

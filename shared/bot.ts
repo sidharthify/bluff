@@ -145,6 +145,10 @@ export function seenBy(game: Game, me: string, deep: boolean): Seen {
         }
       } else if (e.type === 'dump') {
         where.set(e.card, new Set(['pile']))
+      } else if (e.type === 'quit') {
+        for (const w of where.values()) {
+          moveOff(w, e.by, 'gone')
+        }
       }
     }
     sync(shell.players[myIdx].hand, null)

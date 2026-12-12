@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, auto, callBluff, Card, countsAs, dump, DUEL_GRACE_MS, DUEL_LEAD_MS, DUEL_MS, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, RANKS, replayOf, replaySteps, Rules, skip, snap, snapDeck, snapMatch } from './engine'
+import { act, Action, auto, callBluff, Card, countsAs, dump, DUEL_GRACE_MS, DUEL_LEAD_MS, DUEL_MS, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, quit, RANKS, replayOf, replaySteps, Rules, skip, snap, snapDeck, snapMatch } from './engine'
 
 const T = 100000
 
@@ -271,6 +271,58 @@ describe('skip', () => {
   })
 })
 
+describe('quit', () => {
+  it('throws out their hand and moves the turn on', () => {
+    const g = rig([['AS', '2H'], ['3H', '3D'], ['4H', '4D'], ['5H', '5D']])
+    play(g, 'p0', ['AS'], 'A', T)
+    const r = quit(g, 'p1', T + 10)
+    expect(r.ok && r.events.map((e) => e.type)).toEqual(['quit'])
+    expect(g.turn).toBe(2)
+    expect(g.discarded).toBe(2)
+    expect(g.loser).toBe(null)
+    expect(total(g)).toBe(8)
+  })
+  it('clears the pile when the last play was theirs', () => {
+    const g = rig([['AS', '2H'], ['3H', '3D'], ['4H', '4D'], ['5H', '5D']])
+    play(g, 'p0', ['AS'], 'A', T)
+    const r = quit(g, 'p0', T + 10)
+    expect(r.ok && r.events.map((e) => e.type)).toEqual(['quit', 'clear'])
+    expect(g.turn).toBe(1)
+    expect(g.lastPlay).toBe(null)
+    expect(total(g)).toBe(8)
+  })
+  it('skips them from then on', () => {
+    const g = rig([['AS', '2H'], ['3H', '3D'], ['4H', '4D'], ['5H', '5D']])
+    play(g, 'p0', ['AS'], 'A', T)
+    quit(g, 'p2', T + 10)
+    pass(g, 'p1', T + 2000)
+    expect(g.turn).toBe(3)
+  })
+  it('ends the game once only two are left, most cards comes last', () => {
+    const g = rig([['AS', '2H'], ['3H', '3D', '3C'], ['4H', '4D']])
+    play(g, 'p0', ['AS'], 'A', T)
+    const r = quit(g, 'p2', T + 10)
+    expect(r.ok && r.events.map((e) => e.type)).toEqual(['quit', 'out', 'over'])
+    expect(g.winner).toBe('p0')
+    expect(g.loser).toBe('p1')
+  })
+  it('makes the quitter last in a 2 player game', () => {
+    const g = rig([['AS', '2H'], ['3H', '3D']])
+    play(g, 'p0', ['AS'], 'A', T)
+    const r = quit(g, 'p0', T + 10)
+    expect(r.ok && r.events.map((e) => e.type)).toEqual(['quit', 'out', 'over'])
+    expect(g.winner).toBe('p1')
+    expect(g.loser).toBe('p0')
+  })
+  it('drops the opener lock when the opener leaves', () => {
+    const g = rig([['AS', '2H'], ['3H', '3D'], ['4H', '4D'], ['5H', '5D']])
+    quit(g, 'p0', T)
+    expect(g.turn).toBe(1)
+    expect(g.openerPending).toBe(false)
+    expect(play(g, 'p1', ['3H'], 'K', T).ok).toBe(true)
+  })
+})
+
 describe('heat', () => {
   it('gives nothing extra on the first play', () => {
     const g = rig([['AS', '2H'], ['3H', '3D'], ['4H']], { ...PLAIN, heat: true, odd: false, halves: false })
@@ -365,6 +417,8 @@ describe('replay', () => {
         a = { t: 'pass', id: me.id, at: now }
       } else if (roll > 0.98) {
         a = { t: 'skip', at: now }
+      } else if (roll > 0.975 && !g.gone?.length) {
+        a = { t: 'quit', id: g.players[Math.floor(rand() * g.players.length)].id, at: now }
       } else {
         const n = 1 + Math.floor(rand() * Math.min(4, me.hand.length))
         const cards = g.openerPending ? [OPENER] : me.hand.slice(0, n)
