@@ -118,9 +118,11 @@ Settings has the background (rangoli or the old swirl), the card style, typewrit
 
 If nobody's around, hit "play with bots" on the home screen, or have the host add some in the lobby next to your friends. There are three of them.
 
-- Easy plays whatever it has, bluffs with a bunch of cards at once and calls more or less at random.
-- Normal plays honestly when it can, bluffs a single card when the pile is small and calls when the odds look bad for you.
-- Hard counts cards. It remembers every card it's seen (its own, everything flipped in a call and who picked up which pile), works out how likely each claim is and learns how often each player lies. It won't let you go out on a lie it can smell.
+- Easy is the friend who's still learning. It lies a lot and not very well, it only calls when the claims stop adding up against its own hand, and it takes noticeably longer to play when it's lying, so you can read it if you pay attention.
+- Normal plays like a decent person at the table. It counts what everyone has claimed this round against its own cards, lies when the pile is small and someone's unlikely to call, remembers who's been caught before and holds a bit of a grudge against whoever last caught it. It also falls for the same tricks people do.
+- Hard is the one to worry about. It keeps track of where every card could be (its own, everything flipped in a call, who picked up which pile, and who passed on what, since someone who passes on 9s probably doesn't have any), learns how often each of you lies and calls, and only calls when the odds and the size of the pile make it worth it. It bluffs a lot more than the other two, it'll dump the cards it can't get rid of honestly, split a set to keep some for later, bluff harder into people who never call, and sometimes lead four fake 7s while sitting on the real ones just to put them down later and watch someone call "impossible" (it won't fall for that one itself though). It also messes with its timing now and then, so don't trust a hard bot that hesitates.
+
+Every hard and normal bot gets its own slightly different personality too, so two of them at the same table won't play exactly alike.
 
 They only ever get what a player at the table would see, so they can't peek either. They run on the room server, so they keep playing even if the host's tab is in the background.
 
