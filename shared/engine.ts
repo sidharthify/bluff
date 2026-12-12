@@ -204,6 +204,7 @@ export interface ReplayStep {
   rank: Rank | null
   finished: string[]
   discarded: number
+  callOpen: boolean
 }
 
 export type Result = { ok: true; events: GameEvent[] } | { ok: false; error: string }
@@ -390,6 +391,7 @@ export function replaySteps(r: Replay): ReplayStep[] {
     rank: game.rank,
     finished: [...game.finished],
     discarded: game.discarded,
+    callOpen: game.callOpen,
   })
   const steps: ReplayStep[] = [snap(null, [{ type: 'start', starter: players[r.opening.turn].id }])]
   for (const a of r.history) {
