@@ -270,6 +270,15 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           sfx.select()
           showBanner({ big: plural(e.rank), small: e.next === f.view.you ? `${nameOf(e.by)} says you lead with these` : `${nameOf(e.by, true)} picked for ${nameOf(e.next)}`, tone: 'gold' })
           pushLog({ kind: 'note', who: e.by, text: `made ${e.next === f.view.you ? 'you' : nameOf(e.next)} lead ${plural(e.rank)}`, badge: 'queens' })
+        } else if (e.type === 'quit') {
+          sfx.pass()
+          bubble(e.by, 'left')
+          pushLog({ kind: 'skip', who: e.by, text: 'left the game', badge: e.count ? `${e.count} thrown out` : undefined })
+        } else if (e.type === 'deal') {
+          sfx.card(0)
+          sfx.card(1)
+          showBanner({ big: e.by === f.view.you ? "you're in" : `${nameOf(e.by)} is in`, small: `dealt ${e.count} cards`, tone: 'gold' })
+          pushLog({ kind: 'start', who: e.by, text: 'got dealt in', badge: `${e.count} cards` })
         } else if (e.type === 'duel') {
           sfx.call()
           kickBackground(1.2)
@@ -475,7 +484,17 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   }, [])
 
   const meIdx = view.seats.findIndex((s) => s.id === view.you)
-  const others = [...view.seats.slice(meIdx + 1), ...view.seats.slice(0, Math.max(0, meIdx))]
+  const me = view.seats[meIdx]
+  const spectating = me !== undefined && me.watching
+  const walked = me !== undefined && me.quit
+  const others = [...view.seats.slice(meIdx + 1), ...view.seats.slice(0, Math.max(0, meIdx))].filter((s) => !s.watching)
+  const watchers = view.seats.filter((s) => s.watching && s.connected)
+  const leave = () => {
+    if (view.phase === 'playing' && !spectating && !walked) {
+      send({ t: 'quit' })
+    }
+    onLeave()
+  }
   const colorOf = (id: string) => SEAT_COLORS[Math.max(0, view.seats.findIndex((s) => s.id === id)) % SEAT_COLORS.length]
   const turnName = nameOf(view.turn)
   const pileCount = view.pile.reduce((n, p) => n + p.count + (p.shown?.length ?? 0), 0)
@@ -511,11 +530,15 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     }
   } else if (view.phase === 'playing' && view.turn && view.turn !== view.you) {
     turnWho = stuck ? `${turnName} dropped off` : `${turnName}'s turn`
-    if (view.finished.includes(view.you)) {
+    if (spectating) {
+      turnHint = "you're watching, you'll be in the next game"
+    } else if (walked) {
+      turnHint = 'you left this game'
+    } else if (view.finished.includes(view.you)) {
       turnHint = `you're out, ${placeName(view.finished.indexOf(view.you) + 1)}`
     }
   }
-  const order = view.seats.map((x) => x.id).filter((x) => !view.finished.includes(x))
+  const order = view.seats.filter((x) => !x.watching && !x.quit).map((x) => x.id).filter((x) => !view.finished.includes(x))
   const upNext = view.turn ? order[(order.indexOf(view.turn) + 1) % order.length] : null
 
   const claimWord = view.openerPending ? 'aces' : view.rank ? plural(view.rank) : 'anything'
@@ -608,7 +631,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           <AudioControls />
           <SettingsButton />
           <Help />
-          <button className="toggle danger" onClick={onLeave}>
+          <button className="toggle danger" onClick={leave}>
             leave
           </button>
           {status !== 'open' ? <div className="muted">reconnecting<span className="dots" /></div> : null}
@@ -627,7 +650,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             return (
               <motion.div
                 key={s.id}
-                className={`seat${isTurn ? ' turn' : ''}${!s.connected ? ' offline' : ''}`}
+                className={`seat${isTurn ? ' turn' : ''}${!s.connected || s.quit ? ' offline' : ''}`}
                 style={{ '--seat': colorOf(s.id) } as React.CSSProperties}
                 ref={(el) => {
                   if (el) {
@@ -653,7 +676,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                 </div>
                 {isTurn ? <div className="turn-arrow" /> : null}
                 <div className="seat-tags">
-                  {!s.connected && !s.bot ? <span className="chip red">offline</span> : null}
+                  {s.quit ? <span className="chip red">left</span> : !s.connected && !s.bot ? <span className="chip red">offline</span> : null}
                   {place ? <span className="chip gold">{placeName(place)}</span> : null}
                   {next ? <span className="chip">up next</span> : null}
                   {passed && !isTurn ? <span className="chip">passed</span> : null}
@@ -678,6 +701,22 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             )
           })}
         </div>
+
+        {watchers.length && view.phase === 'playing' ? (
+          <div className="watchers panel">
+            <span className="label">watching</span>
+            {watchers.map((w) => (
+              <span key={w.id} className="watcher">
+                <span className="watcher-name">{w.id === view.you ? 'you' : w.name}</span>
+                {view.host === view.you && w.id !== view.you ? (
+                  <button className="toggle" onClick={() => send({ t: 'deal', id: w.id })}>
+                    deal in
+                  </button>
+                ) : null}
+              </span>
+            ))}
+          </div>
+        ) : null}
 
         <div className="center">
           <div className="pile" ref={pileRef}>
@@ -871,13 +910,25 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
               </Button>
             ) : null}
             {stuck && view.host === view.you && !reveal ? (
-              <Button color="orange" big onClick={() => send({ t: 'skip' })}>
-                skip {turnName}
-              </Button>
+              <>
+                <Button color="orange" big onClick={() => send({ t: 'skip' })}>
+                  skip {turnName}
+                </Button>
+                <Button color="red" onClick={() => view.turn && send({ t: 'kick', id: view.turn })}>
+                  drop them
+                </Button>
+              </>
             ) : null}
           </div>
 
-          <Hand cards={hand} fib={fib} sort={sort} onCustom={() => pickSort('custom')} selected={selected} toggle={toggle} handRef={handRef} active={myTurn} lockedCard={mustAS ? OPENER : null} match={myTurn ? effectiveClaim : null} />
+          {spectating || walked ? (
+            <div className="spectate-note">
+              <strong>{spectating ? "you're watching" : 'you left this game'}</strong>
+              <span>{spectating ? "you'll get dealt in when the next game starts" : 'you can jump back in next game'}</span>
+            </div>
+          ) : (
+            <Hand cards={hand} fib={fib} sort={sort} onCustom={() => pickSort('custom')} selected={selected} toggle={toggle} handRef={handRef} active={myTurn} lockedCard={mustAS ? OPENER : null} match={myTurn ? effectiveClaim : null} />
+          )}
           <div className="sorter">
             <div className="label">sort hand</div>
             <div className="sorter-row">
@@ -894,10 +945,16 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             <div className="seat-top">
               <span className="seat-name">{view.seats[meIdx]?.name ?? 'you'}</span>
             </div>
-            <div className="me-count">
-              <Num n={hand.length} />
-              <span className="muted">{hand.length === 1 ? 'card' : 'cards'}</span>
-            </div>
+            {spectating ? (
+              <div className="me-count">
+                <span className="muted">watching</span>
+              </div>
+            ) : (
+              <div className="me-count">
+                <Num n={hand.length} />
+                <span className="muted">{hand.length === 1 ? 'card' : 'cards'}</span>
+              </div>
+            )}
             {myStreak >= 2 ? <div className="me-streak">{myStreak} bluffs caught in a row</div> : null}
           </div>
         </div>
@@ -1515,10 +1572,11 @@ function GameOver({
       }
       return view.finished.length
     }
-    return [...view.seats].sort((a, b) => placeOf(a.id) - placeOf(b.id) || a.count - b.count)
+    return view.seats.filter((s) => !s.watching).sort((a, b) => Number(a.quit) - Number(b.quit) || placeOf(a.id) - placeOf(b.id) || a.count - b.count)
   }, [view.seats, view.finished])
   const verdicts = useMemo(() => (view.replay ? verdictsOf(view.replay, view.loser) : null), [view.replay, view.loser])
   const last = view.loser === view.you
+  const joining = view.seats.filter((s) => s.watching && s.connected)
   return (
     <motion.div className="modal-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.div className="panel over" initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 28, delay: 0.25 }}>
@@ -1527,12 +1585,13 @@ function GameOver({
           <span className="hi" lang="hi">विजेता</span>
         </motion.div>
         <p className="muted">{won ? 'nobody could catch you, nice' : last ? 'most cards left, unlucky' : 'how everyone finished'}</p>
+        {joining.length ? <p className="over-joining">{joining.map((s) => (s.id === view.you ? 'you' : s.name)).join(', ')} {joining.length === 1 && joining[0].id !== view.you ? 'joins' : 'join'} next game</p> : null}
         <ul className="standings">
           {ranked.map((s, i) => (
             <motion.li key={s.id} initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 600, damping: 30, delay: 0.6 + i * 0.06 }}>
               <span className="dot" style={{ background: colorOf(s.id) }} />
               <span className="seat-name">{s.id === view.you ? 'you' : s.name}</span>
-              <span className="muted">{view.finished.includes(s.id) ? placeName(view.finished.indexOf(s.id) + 1) : s.id === view.loser ? `last, ${s.count} left` : `${s.count} left`}</span>
+              <span className="muted">{s.quit ? 'left mid game' : view.finished.includes(s.id) ? placeName(view.finished.indexOf(s.id) + 1) : s.id === view.loser ? `last, ${s.count} left` : `${s.count} left`}</span>
               {s.wins > 0 ? <span className="chip gold">{s.wins} {s.wins === 1 ? 'win' : 'wins'}</span> : null}
               {verdicts?.get(s.id) ? (
                 <motion.div
