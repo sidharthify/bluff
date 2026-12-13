@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { Card, DUEL_MS, RANKS, rankLabel, rankName, rankOf, snapDeck, snapMatch, sortHand } from '../../shared/engine'
+import { useEffect, useState } from 'react'
+import { motion } from 'motion/react'
+import { Card, RANKS, rankLabel, rankName, rankOf, sortHand } from '../../shared/engine'
 import type { ClientMsg, PendingView, SeenView, View } from '../../shared/room'
 import { CardBack, CardFace } from './Card'
 import { sfx } from './audio'
@@ -8,23 +8,6 @@ import { Button } from './ui'
 
 type NameOf = (id: string | null | undefined, cap?: boolean) => string
 type DuelView = Extract<PendingView, { kind: 'duel' }>
-
-function useClock(running: boolean) {
-  const [now, setNow] = useState(() => performance.now())
-  useEffect(() => {
-    if (!running) {
-      return
-    }
-    let raf = 0
-    const loop = () => {
-      setNow(performance.now())
-      raf = requestAnimationFrame(loop)
-    }
-    raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
-  }, [running])
-  return now
-}
 
 function Timer({ end }: { end: number }) {
   const [left] = useState(() => Math.max(0, end - performance.now()))
@@ -45,13 +28,13 @@ function waitLine(p: PendingView, nameOf: NameOf): string {
   if (p.kind === 'force') {
     return `${nameOf(p.by, true)} is picking what ${nameOf(p.next)} has to lead`
   }
-  return `${nameOf(p.by, true)} and ${nameOf(p.vs)} are in a snap duel`
+  return `${nameOf(p.by, true)} and ${nameOf(p.vs)} are in an ace duel`
 }
 
 export function AbilityLayer({ p, view, send, nameOf, at }: { p: PendingView; view: View; send: (m: ClientMsg) => void; nameOf: NameOf; at: number }) {
   const [end] = useState(() => at + p.left)
   if (p.kind === 'duel') {
-    return <Duel p={p} you={view.you} send={send} nameOf={nameOf} at={at} />
+    return <Duel p={p} view={view} send={send} nameOf={nameOf} at={at} />
   }
   if (p.by !== view.you) {
     return (
@@ -156,156 +139,80 @@ function ForcePick({ next, send }: { next: string; send: (m: ClientMsg) => void 
   )
 }
 
-const GRACE_MS = 160
-
-function Duel({ p, you, send, nameOf, at }: { p: DuelView; you: string; send: (m: ClientMsg) => void; nameOf: NameOf; at: number }) {
-  const deck = useMemo(() => snapDeck(p.seed), [p.seed])
-  const [start] = useState(() => at + p.startIn)
+function Duel({ p, view, send, nameOf, at }: { p: DuelView; view: View; send: (m: ClientMsg) => void; nameOf: NameOf; at: number }) {
+  const [end] = useState(() => at + p.left)
+  const you = view.you
   const mine = p.by === you || p.vs === you
-  const taps = useRef<number[]>([])
-  const [score, setScore] = useState(0)
-  const [flash, setFlash] = useState<{ key: number; good: boolean } | null>(null)
+  const [picked, setPicked] = useState<Card[]>([])
   const [sent, setSent] = useState(p.done.includes(you))
-  const now = useClock(true)
-  const t = now - start
-  const running = t >= 0 && t < DUEL_MS
-  let idx = -1
-  if (running) {
-    for (let i = 0; i < deck.length && deck[i].at <= t; i++) {
-      idx = i
-    }
-  }
-  const shownIdx = useRef(-1)
-  if (idx !== shownIdx.current) {
-    shownIdx.current = idx
-    if (idx >= 0) {
-      sfx.flip()
-    }
-  }
-
-  const hit = () => {
-    if (!mine || sent || !running || idx < 0) {
-      return
-    }
-    let i = idx
-    if (!snapMatch(deck, i) && i > 0 && snapMatch(deck, i - 1) && t - deck[i].at < GRACE_MS) {
-      i -= 1
-    }
-    if (taps.current.includes(i)) {
-      return
-    }
-    taps.current.push(i)
-    const good = snapMatch(deck, i)
-    setScore((s) => s + (good ? 1 : -1))
-    setFlash({ key: performance.now(), good })
-    if (good) {
-      sfx.select()
-    } else {
-      sfx.deselect()
-    }
-    navigator.vibrate?.(good ? 15 : [30, 20, 30])
-  }
-  const hitRef = useRef(hit)
-  hitRef.current = hit
-
-  useEffect(() => {
-    if (!mine) {
-      return
-    }
-    const on = (e: KeyboardEvent) => {
-      if (e.key === ' ' || e.key === 'Enter' || e.key === 's' || e.key === 'S') {
-        e.preventDefault()
-        e.stopImmediatePropagation()
-        hitRef.current()
-      }
-    }
-    addEventListener('keydown', on, true)
-    return () => removeEventListener('keydown', on, true)
-  }, [mine])
-
-  useEffect(() => {
-    if (mine && !sent && t >= DUEL_MS) {
-      setSent(true)
-      send({ t: 'snap', taps: taps.current })
-    }
-  }, [mine, sent, t, send])
-
   const other = p.by === you ? p.vs : p.by
+  const judge = p.judge === you ? 'your' : `${nameOf(p.judge)}'s`
   let stakes = ''
   if (p.by === you) {
-    stakes = `win and ${nameOf(p.vs)} can't call your aces`
+    stakes = `win and ${nameOf(p.vs)} can't call your aces. lose and one of them burns and you take the rest back`
   } else if (p.vs === you) {
-    stakes = `win and you see 2 of ${nameOf(p.by)}'s 4 cards`
+    stakes = `win and one of ${nameOf(p.by)}'s aces burns and they take the rest back. lose and you can't call them`
   } else {
-    stakes = `if ${nameOf(p.by)} wins, ${nameOf(p.vs)} can't call. if ${nameOf(p.vs)} wins, they see 2 of the cards`
+    stakes = `if ${nameOf(p.by)} wins, ${nameOf(p.vs)} can't call. if ${nameOf(p.vs)} wins, one ace burns`
   }
-  const cur = idx >= 0 ? deck[idx].card : null
-  const prev = idx > 0 ? deck[idx - 1].card : null
-  const count = Math.ceil(-t / 1000)
+  const toggle = (c: Card) => {
+    if (picked.includes(c)) {
+      sfx.deselect()
+      setPicked(picked.filter((x) => x !== c))
+      return
+    }
+    if (picked.length >= 2) {
+      return
+    }
+    sfx.select()
+    setPicked([...picked, c])
+  }
 
   return (
     <motion.div className="duel" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.25 } }}>
       <motion.div className="duel-title" initial={{ y: -30, scale: 1.6, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 16 }}>
-        snap duel
+        ace duel
         <span className="hi" lang="hi">मुकाबला</span>
       </motion.div>
       <div className="duel-vs">
         {nameOf(p.by, true)} vs {nameOf(p.vs)}
       </div>
       <div className="duel-stakes muted">{stakes}</div>
-      <div className="duel-stage">
-        {t < 0 ? (
-          <AnimatePresence mode="popLayout">
-            <motion.div key={count} className="duel-count" initial={{ scale: 2.2, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 18 }}>
-              {count}
-            </motion.div>
-          </AnimatePresence>
-        ) : running ? (
-          <>
-            <div className="duel-prev">{prev ? <div className="card"><CardFace card={prev} /></div> : null}</div>
-            <AnimatePresence mode="popLayout">
-              {cur ? (
-                <motion.div key={idx} className="duel-cur" initial={{ x: 60, rotate: 10, opacity: 0 }} animate={{ x: 0, rotate: 0, opacity: 1 }} exit={{ x: -60, opacity: 0, transition: { duration: 0.08 } }} transition={{ type: 'spring', stiffness: 900, damping: 30 }}>
-                  <div className="card">
-                    <CardFace card={cur} />
-                  </div>
-                </motion.div>
-              ) : null}
-            </AnimatePresence>
-          </>
-        ) : (
-          <div className="duel-wait">
-            {mine ? `waiting for ${nameOf(other)}` : 'adding up the scores'}
-            <span className="dots" />
-          </div>
-        )}
-        <AnimatePresence>
-          {flash ? (
-            <motion.div key={flash.key} className={`duel-flash ${flash.good ? 'good' : 'bad'}`} initial={{ scale: 0.6, opacity: 1, y: 0 }} animate={{ scale: 1.4, opacity: 0, y: -40 }} transition={{ duration: 0.5 }} onAnimationComplete={() => setFlash(null)}>
-              {flash.good ? '+1' : '-1'}
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-      </div>
-      <div className="ab-timer duel-timer">
-        <div className="ab-timer-fill static" style={{ width: `${running ? (1 - t / DUEL_MS) * 100 : t < 0 ? 100 : 0}%` }} />
-      </div>
-      {mine ? (
+      {mine && !sent ? (
         <>
-          <div className="duel-score">you {score >= 0 ? `+${score}` : score}</div>
-          <div onPointerDown={(e) => {
-            e.preventDefault()
-            hit()
-          }}>
-            <Button color="red" big disabled={!running || sent} hint="space" className="snap-btn">
-              snap
-            </Button>
+          <div className="ab-cards duel-hand">
+            {sortHand(view.hand).map((c) => (
+              <button key={c} className={`ab-card${picked.includes(c) ? ' on' : ''}`} onClick={() => toggle(c)}>
+                <div className="card">
+                  <CardFace card={c} />
+                </div>
+              </button>
+            ))}
           </div>
-          <div className="duel-how muted">hit snap when a card has the same rank as the one before it. a wrong snap costs you a point.</div>
+          <Button
+            color="red"
+            big
+            disabled={picked.length !== 2}
+            onClick={() => {
+              setSent(true)
+              sfx.card(0)
+              send({ t: 'wager', cards: picked })
+            }}
+          >
+            put down
+          </Button>
+          <div className="duel-how muted">put down 2 cards. whoever's ranks {judge} hand has more of wins. nobody sees what you picked.</div>
         </>
       ) : (
-        <div className="duel-how muted">watching</div>
+        <div className="duel-wait">
+          {mine ? `waiting for ${nameOf(other)}` : `checking ${judge} hand`}
+          <span className="dots" />
+        </div>
       )}
+      <div className="duel-timer">
+        <Timer end={end} />
+      </div>
+      {mine ? null : <div className="duel-how muted">watching</div>}
     </motion.div>
   )
 }

@@ -422,17 +422,14 @@ export function Help({ className }: { className?: string }) {
       <p>Aces, claim 4 and you have to win a duel for it.</p>
       <ul className="rules">
         <li>
-          Play exactly 4 cards as aces (real or not) and a snap duel starts between you and the player after you, who's the one who'd call
-          you. It never happens in the first round of the game (the ace of spades round).
+          Play exactly 4 cards as aces (real or not) and a duel starts between you and the player after you, who's the one who'd call
+          you. It never happens in the first round of the game (the ace of spades round), and it needs at least 3 players still in and 2
+          cards in both your hands.
         </li>
         <li>
-          There's a 3 second countdown, then 15 seconds of cards flipping one at a time, about one a second at the start and close to two a
-          second by the end. The card before is shown smaller next to it. Hit snap (or space) when a card is the same rank as the one before
-          it. A right snap is +1 and a wrong one is -1, so mashing the button loses you points.
-        </li>
-        <li>
-          Both of you get the exact same cards in the exact same order, and each of you plays it on your own screen, so a slow connection
-          doesn't cost you anything. You don't see the other person's score until it's over.
+          You both secretly pick 2 cards from your hand. Then the game looks at the hand of the player after the two of you, and whoever
+          picked the ranks that player is holding more of wins. If you picked a 2 and a 3 and they hold three 2s and one 3, you score 4.
+          Your cards stay in your hand, and nobody sees what anyone picked, only who won.
         </li>
         <li>
           If the ace player wins, the next player isn't allowed to call those aces. They can play or pass, and if they pass, the player after
@@ -442,7 +439,7 @@ export function Help({ className }: { className?: string }) {
           If the next player wins, one of the 4 cards (picked at random) is thrown out for good, and the ace player takes the other 3 back
           plus 1 random card from the winner. There's nothing left to call, so the winner just plays on.
         </li>
-        <li>A tie changes nothing, and the next player decides like normal.</li>
+        <li>On a tie the 4 cards come off the pile and you each take 2 of them. There's nothing left to call, so the next player plays on.</li>
         <li>
           Starting a duel doesn't say whether the aces were real, the fake ones get the duel too. To stop anyone from spamming it, there's
           only one duel per round, and nobody can start two duels in a row (someone else has to start one in between).

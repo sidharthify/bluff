@@ -57,11 +57,13 @@ function describe(step: Shown, nameOf: (id: string) => string): string[] {
     } else if (e.type === 'force') {
       out.push(`${nameOf(e.by)} made ${nameOf(e.next)} lead ${rankName(e.rank, 2)}`)
     } else if (e.type === 'duel') {
-      out.push(`${nameOf(e.by)} called 4 aces, snap duel with ${nameOf(e.vs)}`)
+      out.push(`${nameOf(e.by)} called 4 aces, duel with ${nameOf(e.vs)} judged by ${nameOf(e.judge)}'s hand`)
+    } else if (e.type === 'split') {
+      out.push(`${nameOf(e.by)} and ${nameOf(e.vs)} took 2 of the aces each`)
     } else if (e.type === 'burn') {
       out.push(`${nameOf(e.vs)} burned one of ${nameOf(e.by)}'s aces, ${nameOf(e.by)} took ${e.back + e.given} back`)
     } else if (e.type === 'duelEnd') {
-      out.push(e.winner ? `${nameOf(e.winner)} won the duel ${e.scores[0]} to ${e.scores[1]}` : `duel tied ${e.scores[0]} to ${e.scores[1]}`)
+      out.push(e.winner ? `${nameOf(e.winner)} won the duel` : 'duel tied')
     }
   }
   return out

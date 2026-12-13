@@ -204,7 +204,7 @@ const AWARDS: Award[] = [
   { title: 'heist gone wrong', min: 12, score: (s) => s.totals.biggestPickup, line: (n) => `ate a ${n} card pile in one go` },
   { title: 'saint', min: 6, score: (s) => (s.totals.plays >= 12 && s.totals.lies / Math.max(1, s.totals.plays) <= 0.1 ? 10 - (s.totals.lies / s.totals.plays) * 10 : 0), line: (_, s) => `lied on ${plural(s.totals.lies, 'play', 'plays')} out of ${s.totals.plays}, practically a monk` },
   { title: 'wrongly accused', min: 4, score: (s) => s.totals.framed, line: (n) => `got called ${n} times while telling the truth` },
-  { title: 'snap champion', min: 2, score: (s) => s.totals.duelsWon, line: (n) => `won ${n} snap duels` },
+  { title: 'ace duelist', min: 2, score: (s) => s.totals.duelsWon, line: (n) => `won ${n} ace duels` },
   { title: 'professional passer', min: 15, score: (s) => s.totals.passes, line: (n) => `passed ${n} times, the long game` },
   { title: 'walked out', min: 1, score: (s) => s.totals.quits, line: (n) => `left ${plural(n, 'game', 'games')} halfway through` },
 ]

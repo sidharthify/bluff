@@ -4075,54 +4075,9 @@ html[data-font='elite'] :is(input, button, .btn) {
   max-width: 440px;
 }
 
-.duel-stage {
-  position: relative;
-  --cw: 128px;
-  --ch: 178px;
-  width: 320px;
-  height: 200px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-}
-
-.duel-prev {
-  width: calc(var(--cw) * 0.62);
-  opacity: 0.55;
-  --cw: 80px;
-  --ch: 111px;
-}
-
-.duel-cur {
-  width: 128px;
-}
-
-.duel-count {
-  font-size: 110px;
-  color: var(--gold);
-  text-shadow: 0 6px 0 var(--gold-dark);
-}
-
 .duel-wait {
   font-size: 22px;
   color: var(--muted);
-}
-
-.duel-flash {
-  position: absolute;
-  top: 10px;
-  right: 0;
-  font-size: 44px;
-  pointer-events: none;
-}
-
-.duel-flash.good {
-  color: var(--green);
-}
-
-.duel-flash.bad {
-  color: var(--red);
 }
 
 .duel-timer {
@@ -4133,12 +4088,15 @@ html[data-font='elite'] :is(input, button, .btn) {
   background: var(--red);
 }
 
-.duel-score {
-  font-size: 30px;
+.duel-hand {
+  --cw: 64px;
+  --ch: 89px;
+  max-width: min(640px, 94vw);
 }
 
-.snap-btn {
-  min-width: 220px;
+.ab-card.on {
+  transform: translateY(-12px);
+  filter: drop-shadow(0 0 6px var(--gold));
 }
 
 @media (max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px) {
@@ -4148,13 +4106,9 @@ html[data-font='elite'] :is(input, button, .btn) {
   .duel-title {
     font-size: 40px;
   }
-  .duel-stage {
-    --cw: 104px;
-    --ch: 145px;
-    height: 160px;
-  }
-  .duel-cur {
-    width: 104px;
+  .duel-hand {
+    --cw: 48px;
+    --ch: 67px;
   }
 }
 

@@ -118,7 +118,7 @@ const AWARDS: Award[] = [
   { title: 'audacity', score: (s) => s.biggestLie, min: 3, line: (n) => `lied about ${n} cards in one go` },
   { title: 'heist gone wrong', score: (s) => s.biggestPickup, min: 10, line: (n) => `ate a ${n} card pile in one go` },
   { title: 'human vacuum', score: (s) => s.pickedUp, min: 10, line: (n) => `picked up ${n} cards all game` },
-  { title: 'snap champion', score: (s) => s.duelsWon, min: 1, line: (n) => (n === 1 ? 'won a snap duel' : `won ${n} snap duels`) },
+  { title: 'ace duelist', score: (s) => s.duelsWon, min: 1, line: (n) => (n === 1 ? 'won an ace duel' : `won ${n} ace duels`) },
   {
     title: 'saint',
     score: (s) => (s.plays >= 4 && s.lies === 0 ? s.plays : 0),

@@ -21,7 +21,7 @@ const RULES: ({ key: RuleKey; label: string; hint: string; full: string; wide?: 
   { key: 'jacks', label: 'jacks', hint: 'get away with 2+ jacks and dump one more card face up', full: 'get away with 2 or more jacks and you dump one more card face up' },
   { key: 'queens', label: 'queens', hint: "caught lying on 2+ queens, you pick the next lead's rank", full: 'get caught lying on 2 or more queens and you pick the rank whoever leads next has to play' },
   { key: 'kings', label: 'kings', hint: "called on 2+ real kings, you peek at a caller's card", full: "get called on 2 or more real kings and you peek at one of the caller's cards" },
-  { key: 'aces', label: 'aces', hint: 'claim 4 aces and snap duel the next player for the call', full: 'claim 4 aces after the first round and you snap duel the next player for who controls the call' },
+  { key: 'aces', label: 'aces', hint: 'claim 4 aces and duel the next player for the call', full: 'claim 4 aces after the first round and you duel the next player for who controls the call, judged by the hand after theirs' },
 ]
 
 export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: ClientMsg) => void; status: Status; onLeave: () => void }) {

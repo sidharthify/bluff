@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, auto, callBluff, Card, countsAs, deal, dump, DUEL_GRACE_MS, DUEL_LEAD_MS, DUEL_MS, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, quit, RANKS, replayOf, replaySteps, Rules, skip, snap, snapDeck, snapMatch } from './engine'
+import { act, Action, auto, callBluff, Card, countsAs, deal, dump, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, quit, RANKS, replayOf, replaySteps, Rules, skip, wager } from './engine'
 
 const T = 100000
 
@@ -479,11 +479,6 @@ describe('replay', () => {
 
 const FACES: Rules = { ...PLAIN, jacks: true, queens: true, kings: true, aces: true }
 
-function perfect(seed: number): number[] {
-  const deck = snapDeck(seed)
-  return deck.map((_, i) => i).filter((i) => snapMatch(deck, i))
-}
-
 describe('jacks', () => {
   it('lets a surviving 2 jack play dump a card face up once someone plays over it', () => {
     const g = lead([['JH', '5C', '9D'], ['JD', '3H'], ['4H']], FACES)
@@ -572,7 +567,7 @@ describe('queens', () => {
 
 describe('aces', () => {
   function duel() {
-    const g = lead([['AH', 'AC', 'AD', '5C', '9D'], ['3H', '3D'], ['4H']], FACES)
+    const g = lead([['AH', 'AC', 'AD', '5C', '9D', '2C', '7C'], ['3H', 'KD', '4C', '2D'], ['9H', '9S', '2H', 'KC', 'KS', 'KH'], ['4H']], FACES)
     g.openingRound = false
     play(g, 'p0', ['AH', 'AC', 'AD', '5C'], 'A', T)
     return g
@@ -582,59 +577,81 @@ describe('aces', () => {
     play(g, 'p0', ['AS', 'AH', 'AC', 'AD'], 'A', T)
     expect(g.pending).toBeFalsy()
   })
-  it('starts a duel with the next player on a 4 ace claim', () => {
+  it('needs someone to judge it', () => {
+    const g = lead([['AH', 'AC', 'AD', '5C', '9D', '2C'], ['3H', '3D']], FACES)
+    g.openingRound = false
+    play(g, 'p0', ['AH', 'AC', 'AD', '5C'], 'A', T)
+    expect(g.pending).toBeFalsy()
+  })
+  it('starts a duel with the next player judged by the one after', () => {
     const g = duel()
-    expect(g.pending).toMatchObject({ kind: 'duel', by: 'p0', vs: 'p1', start: T + DUEL_LEAD_MS })
+    expect(g.pending).toMatchObject({ kind: 'duel', by: 'p0', vs: 'p1', judge: 'p2', until: T + PICK_MS })
     expect(callBluff(g, 'p1', undefined, T + 2000).ok).toBe(false)
+  })
+  it('only takes 2 of your own cards', () => {
+    const g = duel()
+    expect(wager(g, 'p0', ['9D']).ok).toBe(false)
+    expect(wager(g, 'p0', ['9D', '9D']).ok).toBe(false)
+    expect(wager(g, 'p0', ['9D', '3H']).ok).toBe(false)
+    expect(wager(g, 'p2', ['9H', '9S']).ok).toBe(false)
+    expect(wager(g, 'p0', ['9D', '2C']).ok).toBe(true)
+    expect(wager(g, 'p0', ['9D', '7C']).ok).toBe(false)
   })
   it('shields the play from the next player if the ace player wins', () => {
     const g = duel()
-    const p = g.pending!
-    if (p.kind !== 'duel') {
-      return
-    }
-    expect(snap(g, 'p0', perfect(p.seed)).ok).toBe(true)
+    wager(g, 'p0', ['9D', '2C'])
     expect(g.pending).toBeTruthy()
-    const r = snap(g, 'p1', [])
-    expect(r.ok && r.events[0]).toMatchObject({ type: 'duelEnd', winner: 'p0' })
+    const r = wager(g, 'p1', ['3H', '4C'])
+    expect(r.ok && r.events).toEqual([{ type: 'duelEnd', by: 'p0', vs: 'p1', winner: 'p0' }])
+    expect(g.players[0].hand).toEqual(expect.arrayContaining(['9D', '2C', '7C']))
     expect(callBluff(g, 'p1', undefined, T + 30000).ok).toBe(false)
     pass(g, 'p1', T + 30000)
     expect(callBluff(g, 'p2', undefined, T + 31000).ok).toBe(true)
   })
   it('burns one of the cards and hands the rest back plus one if the next player wins', () => {
     const g = duel()
-    const p = g.pending!
-    if (p.kind !== 'duel') {
-      return
-    }
     const before = total(g)
-    snap(g, 'p0', [0])
-    const r = snap(g, 'p1', perfect(p.seed))
+    wager(g, 'p0', ['2C', '7C'])
+    const r = wager(g, 'p1', ['KD', '3H'])
     expect(r.ok && r.events.map((e) => e.type)).toEqual(['duelEnd', 'burn'])
     expect(r.ok && r.events[1]).toMatchObject({ type: 'burn', by: 'p0', vs: 'p1', back: 3, given: 1 })
     expect(g.discarded).toBe(1)
-    expect(g.players[0].hand.length).toBe(5)
+    expect(g.players[0].hand.length).toBe(7)
     expect(g.players[0].hand.filter((c) => ['AH', 'AC', 'AD', '5C'].includes(c)).length).toBe(3)
-    expect(g.players[1].hand.length).toBe(1)
+    expect(g.players[1].hand.length).toBe(3)
     expect(g.pile.length).toBe(0)
     expect(g.rank).toBe(null)
     expect(g.turn).toBe(1)
     expect(total(g)).toBe(before)
-    expect(callBluff(g, 'p1', undefined, T + 30000).ok).toBe(false)
-    expect(play(g, 'p1', g.players[1].hand, '3', T + 30000).ok).toBe(true)
+    expect(play(g, 'p1', [g.players[1].hand[0]], '3', T + 30000).ok).toBe(true)
+  })
+  it('splits the 4 cards 2 each on a tie', () => {
+    const g = duel()
+    const before = total(g)
+    wager(g, 'p0', ['2C', '7C'])
+    const r = wager(g, 'p1', ['2D', '3H'])
+    expect(r.ok && r.events.map((e) => e.type)).toEqual(['duelEnd', 'split'])
+    expect(g.players[0].hand.length).toBe(5)
+    expect(g.players[1].hand.length).toBe(6)
+    expect([...g.players[0].hand, ...g.players[1].hand].filter((c) => ['AH', 'AC', 'AD', '5C'].includes(c)).length).toBe(4)
+    expect(g.pile.length).toBe(0)
+    expect(g.turn).toBe(1)
+    expect(total(g)).toBe(before)
+  })
+  it('picks for whoever runs out of time', () => {
+    const g = duel()
+    wager(g, 'p0', ['9D', '2C'])
+    expect(auto(g, T + PICK_MS - 1).ok).toBe(false)
+    const r = auto(g, T + PICK_MS)
+    expect(r.ok && r.events[0].type).toBe('duelEnd')
+    expect(g.pending).toBeFalsy()
   })
   it('only runs once per round and not twice in a row for the same player', () => {
     const g = duel()
-    auto(g, T + DUEL_LEAD_MS + DUEL_MS + DUEL_GRACE_MS)
+    auto(g, T + PICK_MS)
     expect(g.pending).toBeFalsy()
-    expect(play(g, 'p1', ['3H'], 'A', T + 40000).ok).toBe(true)
+    expect(play(g, 'p1', [g.players[1].hand[0]], 'A', T + 40000).ok).toBe(true)
     expect(g.pending).toBeFalsy()
-  })
-  it('has more wrong cards than right ones to snap on', () => {
-    const deck = snapDeck(42)
-    const wrong = deck.map((_, i) => i).filter((i) => !snapMatch(deck, i))
-    expect(perfect(42).length).toBeGreaterThan(2)
-    expect(wrong.length).toBeGreaterThan(perfect(42).length)
   })
 })
 

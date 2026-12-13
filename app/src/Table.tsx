@@ -295,7 +295,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
         } else if (e.type === 'duel') {
           sfx.call()
           kickBackground(1.2)
-          pushLog({ kind: 'note', who: e.by, text: `called 4 aces and started a duel with ${e.vs === f.view.you ? 'you' : nameOf(e.vs)}`, badge: 'aces' })
+          pushLog({ kind: 'note', who: e.by, text: `called 4 aces and started a duel with ${e.vs === f.view.you ? 'you' : nameOf(e.vs)}, judged by ${e.judge === f.view.you ? 'your' : `${nameOf(e.judge)}'s`} hand`, badge: 'aces' })
         } else if (e.type === 'duelEnd') {
           let big = 'duel tied'
           if (e.winner) {
@@ -306,8 +306,11 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           } else {
             sfx.caught()
           }
-          showBanner({ big, small: `${e.scores[0]} to ${e.scores[1]}`, tone: e.winner ? 'gold' : 'plain' })
-          pushLog({ kind: 'note', text: `${big}, ${e.scores[0]} to ${e.scores[1]}`, badge: 'aces' })
+          showBanner({ big, small: e.winner ? 'aces' : '2 aces each', tone: e.winner ? 'gold' : 'plain' })
+          pushLog({ kind: 'note', text: big, badge: 'aces' })
+        } else if (e.type === 'split') {
+          const both = e.by === f.view.you || e.vs === f.view.you ? `you and ${nameOf(e.by === f.view.you ? e.vs : e.by)}` : `${nameOf(e.by)} and ${nameOf(e.vs)}`
+          pushLog({ kind: 'note', text: `${both} took 2 of the aces each`, badge: 'duel' })
         } else if (e.type === 'burn') {
           const who = e.by === f.view.you ? 'you take' : `${nameOf(e.by)} takes`
           pushLog({ kind: 'note', who: e.vs, text: `burned one of the aces, ${who} ${e.back + e.given} back`, badge: 'duel' })

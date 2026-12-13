@@ -27,7 +27,6 @@ export interface RecordTurn {
   fresh?: boolean
   rankPicked?: Rank
   slot?: number
-  taps?: number
   out: string[]
 }
 
@@ -98,13 +97,15 @@ function describe(e: GameEvent, nameOf: (id: string) => string): string {
     case 'force':
       return `${nameOf(e.by)} made ${nameOf(e.next)} lead ${e.rank}`
     case 'duel':
-      return `${nameOf(e.by)} started a duel with ${nameOf(e.vs)}`
+      return `${nameOf(e.by)} started a duel with ${nameOf(e.vs)}, judged by ${nameOf(e.judge)}'s hand`
     case 'timeout':
       return `${nameOf(e.by)} ran out of time`
     case 'burn':
       return `${nameOf(e.vs)} burned one ace, ${nameOf(e.by)} took ${e.back} back and ${e.given} more`
     case 'duelEnd':
-      return `duel ${e.scores[0]} to ${e.scores[1]}, ${e.winner ? `${nameOf(e.winner)} won` : 'tied'}`
+      return e.winner ? `${nameOf(e.winner)} won the duel` : 'duel tied'
+    case 'split':
+      return `${nameOf(e.by)} and ${nameOf(e.vs)} took 2 of the aces each`
   }
 }
 
@@ -166,8 +167,8 @@ export function recordOf(r: Replay, meta: { code: string; round: number; bots: R
       t.slot = a.slot
     } else if (a.t === 'dump') {
       t.cards = a.card
-    } else if (a.t === 'snap') {
-      t.taps = a.taps.length
+    } else if (a.t === 'wager') {
+      t.cards = cardsText(a.cards)
     }
     if (at !== null) {
       prevAt = at

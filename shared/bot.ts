@@ -1,4 +1,4 @@
-import { act, Action, Card, countsAs, Game, GameEvent, heatOf, inPlay, MAX_PLAY, OPENER, pendingActors, Player, Rank, RANKS, rankOf, rankValue, Rules, snapDeck, snapMatch } from './engine'
+import { act, Action, Card, countsAs, Game, GameEvent, heatOf, inPlay, MAX_PLAY, OPENER, pendingActors, Player, Rank, RANKS, rankOf, rankValue, Rules, shuffle } from './engine'
 
 export type BotLevel = 'easy' | 'normal' | 'hard'
 export const BOT_LEVELS: BotLevel[] = ['easy', 'normal', 'hard']
@@ -10,7 +10,7 @@ export type BotMove =
   | { t: 'dump'; card: Card }
   | { t: 'peek'; slot: number }
   | { t: 'force'; rank: Rank }
-  | { t: 'snap'; taps: number[] }
+  | { t: 'wager'; cards: Card[] }
 
 export interface BotPlan {
   move: BotMove
@@ -953,8 +953,6 @@ function opener(game: Game, me: string, level: BotLevel, rand: () => number): Bo
   return { t: 'play', cards, claim: 'A' }
 }
 
-const SNAP_HIT: Record<BotLevel, number> = { easy: 0.45, normal: 0.7, hard: 0.88 }
-const SNAP_MISS: Record<BotLevel, number> = { easy: 0.12, normal: 0.05, hard: 0.02 }
 
 function onPending(game: Game, me: string, level: BotLevel, rand: () => number): BotMove | null {
   const p = game.pending
@@ -983,15 +981,25 @@ function onPending(game: Game, me: string, level: BotLevel, rand: () => number):
     const ranks = [...RANKS].sort((a, b) => score(b) - score(a) || rand() - 0.5)
     return { t: 'force', rank: ranks[0] }
   }
-  const deck = snapDeck(p.seed)
-  const taps: number[] = []
-  for (let i = 0; i < deck.length; i++) {
-    const chance = snapMatch(deck, i) ? SNAP_HIT[level] : SNAP_MISS[level]
-    if (rand() < chance) {
-      taps.push(i)
-    }
+  return { t: 'wager', cards: wagerOf(game, me, hand, level, rand) }
+}
+
+function wagerOf(game: Game, me: string, hand: Card[], level: BotLevel, rand: () => number): Card[] {
+  if (level === 'easy') {
+    return shuffle(hand, rand).slice(0, 2)
   }
-  return { t: 'snap', taps }
+  const p = game.pending
+  const held = groupsOf(hand)
+  let score = (r: Rank) => MAX_PLAY - (held.get(r)?.length ?? 0)
+  if (level === 'hard' && p && p.kind === 'duel') {
+    const mind = mindOf(game, me)
+    score = (r: Rank) => holdOf(mind, game, p.judge, r, 0).dist.reduce((s, x, k) => s + x * k, 0)
+  }
+  const ranks = [...held.keys()].sort((a, b) => score(b) - score(a) || rand() - 0.5)
+  if (ranks.length === 1) {
+    return held.get(ranks[0])!.slice(0, 2)
+  }
+  return [held.get(ranks[0])![0], held.get(ranks[1])![0]]
 }
 
 function paceOf(move: BotMove, lie: boolean, rand: () => number, persona: Persona): number {

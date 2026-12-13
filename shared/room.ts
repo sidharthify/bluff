@@ -55,7 +55,7 @@ export type ClientMsg =
   | { t: 'dump'; card: Card }
   | { t: 'peek'; slot: number }
   | { t: 'force'; rank: Rank }
-  | { t: 'snap'; taps: number[] }
+  | { t: 'wager'; cards: Card[] }
   | { t: 'quit' }
   | { t: 'record'; on: boolean }
   | { t: 'tourney'; rounds: number }
@@ -84,7 +84,7 @@ export type PendingView =
   | { kind: 'dump'; by: string; left: number }
   | { kind: 'peek'; by: string; of: string; slots: number; left: number }
   | { kind: 'force'; by: string; next: string; left: number }
-  | { kind: 'duel'; by: string; vs: string; seed: number; startIn: number; left: number; done: string[] }
+  | { kind: 'duel'; by: string; vs: string; judge: string; left: number; done: string[] }
 
 export interface SeenView {
   of: string
@@ -605,7 +605,7 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
     case 'dump':
     case 'peek':
     case 'force':
-    case 'snap': {
+    case 'wager': {
       if (!g || room.phase !== 'playing') {
         return { events: [], error: 'no game running' }
       }
@@ -620,8 +620,8 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
         a = { t: 'peek', id, slot: msg.slot }
       } else if (msg.t === 'force') {
         a = { t: 'force', id, rank: msg.rank }
-      } else if (msg.t === 'snap') {
-        a = { t: 'snap', id, taps: Array.isArray(msg.taps) ? msg.taps.slice(0, 60) : [] }
+      } else if (msg.t === 'wager') {
+        a = { t: 'wager', id, cards: Array.isArray(msg.cards) ? msg.cards.slice(0, 2) : [] }
       } else {
         a = { t: 'call', id, at: now }
       }
@@ -660,7 +660,7 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     } else if (p.kind === 'force') {
       pending = { kind: 'force', by: p.by, next: p.next, left }
     } else {
-      pending = { kind: 'duel', by: p.by, vs: p.vs, seed: p.seed, startIn: p.start - now, left, done: Object.keys(p.taps) }
+      pending = { kind: 'duel', by: p.by, vs: p.vs, judge: p.judge, left, done: Object.keys(p.picks) }
     }
   }
   const seen = g ? (g.peeks ?? []).filter((x) => x.by === id).map((x) => ({ of: x.of, from: x.from, cards: x.cards })) : []

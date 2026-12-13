@@ -10,9 +10,6 @@ export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 6
 export const CALL_WINDOW_MS = 1500
 export const PICK_MS = 20000
-export const DUEL_LEAD_MS = 3000
-export const DUEL_MS = 15000
-export const DUEL_GRACE_MS = 5000
 export const TURN_MS = 60000
 
 export interface Rules {
@@ -117,7 +114,7 @@ export type Pending =
   | { kind: 'dump'; by: string; index: number; until: number }
   | { kind: 'peek'; by: string; of: string; hand: Card[]; until: number }
   | { kind: 'force'; by: string; next: string; until: number }
-  | { kind: 'duel'; by: string; vs: string; seed: number; start: number; until: number; taps: Record<string, number[]> }
+  | { kind: 'duel'; by: string; vs: string; judge: string; until: number; picks: Record<string, Card[]> }
 
 export interface Peek {
   by: string
@@ -141,8 +138,9 @@ export type GameEvent =
   | { type: 'dump'; by: string; card: Card }
   | { type: 'peek'; by: string; of: string; from: 'hand'; count: number }
   | { type: 'force'; by: string; next: string; rank: Rank }
-  | { type: 'duel'; by: string; vs: string }
-  | { type: 'duelEnd'; by: string; vs: string; scores: [number, number]; winner: string | null }
+  | { type: 'duel'; by: string; vs: string; judge: string }
+  | { type: 'duelEnd'; by: string; vs: string; winner: string | null }
+  | { type: 'split'; by: string; vs: string }
   | { type: 'burn'; by: string; vs: string; back: number; given: number }
   | { type: 'timeout'; by: string }
 
@@ -186,7 +184,7 @@ export type Action =
   | { t: 'dump'; id: string; card: Card }
   | { t: 'peek'; id: string; slot: number }
   | { t: 'force'; id: string; rank: Rank }
-  | { t: 'snap'; id: string; taps: number[] }
+  | { t: 'wager'; id: string; cards: Card[] }
   | { t: 'auto'; at: number }
   | { t: 'quit'; id: string; at: number }
   | { t: 'deal'; id: string; name: string; at: number }
@@ -212,7 +210,7 @@ export interface ReplayStep {
 
 export type Result = { ok: true; events: GameEvent[] } | { ok: false; error: string }
 
-function shuffle<T>(arr: T[], rand: () => number): T[] {
+export function shuffle<T>(arr: T[], rand: () => number): T[] {
   const a = [...arr]
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1))
@@ -278,67 +276,6 @@ function nextRand(game: Game): number {
   return mulberry(game.seed)
 }
 
-export interface SnapCard {
-  card: Card
-  at: number
-}
-
-export function snapDeck(seed: number): SnapCard[] {
-  let state = seed | 0
-  const rand = () => {
-    state = (state + 0x6d2b79f5) | 0
-    return mulberry(state)
-  }
-  const out: SnapCard[] = []
-  let t = 0
-  while (t < DUEL_MS) {
-    const prev = out.length ? out[out.length - 1].card : null
-    let rank: Rank
-    let suit: Suit
-    if (prev && rand() < 0.3) {
-      rank = rankOf(prev)
-      const others = SUITS.filter((x) => x !== suitOf(prev))
-      suit = others[Math.floor(rand() * others.length)]
-    } else {
-      const others = RANKS.filter((x) => !prev || x !== rankOf(prev))
-      rank = others[Math.floor(rand() * others.length)]
-      suit = SUITS[Math.floor(rand() * SUITS.length)]
-    }
-    out.push({ card: `${rank}${suit}` as Card, at: Math.round(t) })
-    t += 950 - (t / DUEL_MS) * 520
-  }
-  return out
-}
-
-export function snapMatch(deck: SnapCard[], i: number): boolean {
-  return i > 0 && i < deck.length && rankOf(deck[i].card) === rankOf(deck[i - 1].card)
-}
-
-export function cleanTaps(deck: SnapCard[], taps: unknown): number[] {
-  if (!Array.isArray(taps)) {
-    return []
-  }
-  const out: number[] = []
-  for (const i of taps) {
-    if (typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < deck.length && !out.includes(i)) {
-      out.push(i)
-    }
-  }
-  return out
-}
-
-export function snapScore(deck: SnapCard[], taps: number[]): number {
-  let score = 0
-  for (const i of cleanTaps(deck, taps)) {
-    if (snapMatch(deck, i)) {
-      score += 1
-    } else {
-      score -= 1
-    }
-  }
-  return score
-}
-
 export function act(game: Game, a: Action): Result {
   let r: Result
   if (a.t === 'play') {
@@ -353,8 +290,8 @@ export function act(game: Game, a: Action): Result {
     r = peek(game, a.id, a.slot)
   } else if (a.t === 'force') {
     r = force(game, a.id, a.rank)
-  } else if (a.t === 'snap') {
-    r = snap(game, a.id, a.taps)
+  } else if (a.t === 'wager') {
+    r = wager(game, a.id, a.cards)
   } else if (a.t === 'auto') {
     r = auto(game, a.at)
   } else if (a.t === 'quit') {
@@ -436,7 +373,7 @@ export function pendingActors(game: Game): string[] {
     return []
   }
   if (p.kind === 'duel') {
-    return [p.by, p.vs].filter((id) => !p.taps[id])
+    return [p.by, p.vs].filter((id) => !p.picks[id])
   }
   return [p.by]
 }
@@ -559,12 +496,13 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
   events.push({ type: 'play', by: id, count: cards.length, claim, opener, fresh })
   const vs = game.players[game.turn].id
   const duel = (game.rules ?? DEFAULT_RULES).aces && claim === 'A' && cards.length === MAX_PLAY && !opener
-  if (duel && !game.openingRound && !game.dueled && game.lastDuel !== id && vs !== id && !game.pending) {
+  const judge = game.players[nextSeat(game, game.turn)]
+  const armed = player.hand.length >= 2 && game.players[game.turn].hand.length >= 2 && judge.id !== id && judge.id !== vs
+  if (duel && armed && !game.openingRound && !game.dueled && game.lastDuel !== id && vs !== id && !game.pending) {
     game.dueled = true
     game.lastDuel = id
-    const start = now + DUEL_LEAD_MS
-    game.pending = { kind: 'duel', by: id, vs, seed: Math.floor(nextRand(game) * 4294967296) | 0, start, until: start + DUEL_MS + DUEL_GRACE_MS, taps: {} }
-    events.push({ type: 'duel', by: id, vs })
+    game.pending = { kind: 'duel', by: id, vs, judge: judge.id, until: now + PICK_MS, picks: {} }
+    events.push({ type: 'duel', by: id, vs, judge: judge.id })
   }
   return { ok: true, events }
 }
@@ -751,10 +689,15 @@ export function force(game: Game, id: string, rank: Rank): Result {
   return { ok: true, events: [{ type: 'force', by: id, next: p.next, rank }] }
 }
 
+function duelScore(judge: Card[], picked: Card[]): number {
+  const ranks = new Set(picked.map(rankOf))
+  return judge.filter((c) => ranks.has(rankOf(c))).length
+}
+
 function endDuel(game: Game, p: Extract<Pending, { kind: 'duel' }>): GameEvent[] {
-  const deck = snapDeck(p.seed)
-  const a = snapScore(deck, p.taps[p.by] ?? [])
-  const b = snapScore(deck, p.taps[p.vs] ?? [])
+  const judge = game.players[seatOf(game, p.judge)]?.hand ?? []
+  const a = duelScore(judge, p.picks[p.by] ?? [])
+  const b = duelScore(judge, p.picks[p.vs] ?? [])
   let winner: string | null = null
   if (a > b) {
     winner = p.by
@@ -762,14 +705,30 @@ function endDuel(game: Game, p: Extract<Pending, { kind: 'duel' }>): GameEvent[]
     winner = p.vs
   }
   game.pending = null
-  const events: GameEvent[] = [{ type: 'duelEnd', by: p.by, vs: p.vs, scores: [a, b], winner }]
+  const events: GameEvent[] = [{ type: 'duelEnd', by: p.by, vs: p.vs, winner }]
   const last = game.lastPlay
+  if (!last) {
+    return events
+  }
   if (winner === p.by) {
     game.shield = p.vs
-  } else if (winner === p.vs && last) {
+  } else if (winner === p.vs) {
     events.push(burn(game, p, last))
+  } else {
+    events.push(split(game, p, last))
   }
   return events
+}
+
+function unpile(game: Game, last: Play) {
+  game.pile = game.pile.filter((x) => x !== last)
+  if (game.pile.length === 0) {
+    endRound(game)
+  } else {
+    game.lastPlay = game.pile[game.pile.length - 1]
+    game.callOpen = false
+    game.shield = null
+  }
 }
 
 function burn(game: Game, p: Extract<Pending, { kind: 'duel' }>, last: Play): GameEvent {
@@ -783,27 +742,37 @@ function burn(game: Game, p: Extract<Pending, { kind: 'duel' }>, last: Play): Ga
     winner.hand = winner.hand.filter((c) => !given.includes(c))
   }
   aces.hand = sortHand([...aces.hand, ...back, ...given])
-  game.pile = game.pile.filter((x) => x !== last)
-  if (game.pile.length === 0) {
-    endRound(game)
-  } else {
-    game.lastPlay = game.pile[game.pile.length - 1]
-    game.callOpen = false
-    game.shield = null
-  }
+  unpile(game, last)
   return { type: 'burn', by: p.by, vs: p.vs, back: back.length, given: given.length }
 }
 
-export function snap(game: Game, id: string, taps: number[]): Result {
+function split(game: Game, p: Extract<Pending, { kind: 'duel' }>, last: Play): GameEvent {
+  const aces = game.players[seatOf(game, p.by)]
+  const other = game.players[seatOf(game, p.vs)]
+  const cards = shuffle(last.cards, () => nextRand(game))
+  aces.hand = sortHand([...aces.hand, ...cards.slice(0, 2)])
+  other.hand = sortHand([...other.hand, ...cards.slice(2)])
+  unpile(game, last)
+  return { type: 'split', by: p.by, vs: p.vs }
+}
+
+export function wager(game: Game, id: string, cards: Card[]): Result {
   const p = game.pending
   if (!p || p.kind !== 'duel' || (p.by !== id && p.vs !== id)) {
     return { ok: false, error: "you're not in a duel" }
   }
-  if (p.taps[id]) {
+  if (p.picks[id]) {
     return { ok: false, error: 'already sent' }
   }
-  p.taps = { ...p.taps, [id]: cleanTaps(snapDeck(p.seed), taps) }
-  if (!p.taps[p.by] || !p.taps[p.vs]) {
+  const hand = game.players[seatOf(game, id)].hand
+  if (!Array.isArray(cards) || cards.length !== 2 || cards[0] === cards[1]) {
+    return { ok: false, error: 'put down 2 cards' }
+  }
+  if (!cards.every((c) => hand.includes(c))) {
+    return { ok: false, error: "that card isn't yours" }
+  }
+  p.picks = { ...p.picks, [id]: [...cards] }
+  if (!p.picks[p.by] || !p.picks[p.vs]) {
     return { ok: true, events: [] }
   }
   return { ok: true, events: endDuel(game, p) }
@@ -826,6 +795,12 @@ export function auto(game: Game, now: number): Result {
   }
   if (p.kind === 'force') {
     return force(game, p.by, RANKS[Math.floor(nextRand(game) * RANKS.length)])
+  }
+  for (const id of [p.by, p.vs]) {
+    if (!p.picks[id]) {
+      const hand = game.players[seatOf(game, id)].hand
+      p.picks = { ...p.picks, [id]: shuffle(hand, () => nextRand(game)).slice(0, 2) }
+    }
   }
   return { ok: true, events: endDuel(game, p) }
 }

@@ -92,13 +92,13 @@ You pick from the hand they had *before* picking up the pile, otherwise you'd ke
 
 ### aces
 
-If you play exactly 4 cards as aces (real or not), a snap duel starts between you and the player after you, who's the person who'd be calling you. It never happens in the first round of the game, since that's always aces anyway.
+If you play exactly 4 cards as aces (real or not), a duel starts between you and the player after you, who's the person who'd be calling you. It never happens in the first round of the game, since that's always aces anyway, and it needs at least 3 players still in (someone has to judge it) and 2 cards left in both your hands.
 
-There's a 3 second countdown and then 15 seconds of cards flipping one at a time, about one a second at the start and close to two a second by the end, with the card before it shown smaller on the side. You hit snap (or space) when a card is the same rank as the one before it. A right snap is +1 and a wrong one is -1, so just mashing the button loses you points. Both of you get the exact same cards in the exact same order and each of you plays it on your own screen, so a bad connection doesn't cost you anything, and you don't see each other's score until it's done.
+You both secretly put down 2 cards from your hand. Then the game looks at the hand of the player after the two of you, and whoever picked the ranks that player is holding more of wins. Say you put down a 2 and a 3 and they've got three 2s and one 3, that's 4 for you. Your cards go back in your hand after, and nobody sees what anyone picked, just who won. If you take longer than 20 seconds it picks 2 at random for you.
 
 - If the ace player wins, the next player isn't allowed to call those aces. They can still play or pass, and if they pass, the person after them can call it like normal.
 - If the next player wins, one of the 4 cards (picked at random) gets thrown out of the game for good, and the ace player takes the other 3 back into their hand along with 1 random card from the winner's hand (unless that's the winner's last card). Nothing is left to call, so the winner just plays on, and if those aces had started the round they start a fresh one.
-- A tie doesn't change anything.
+- On a tie the 4 cards come off the pile and the two of you take 2 each. Nothing is left to call, so the next player just plays on.
 
 Fake aces get a duel too, so a duel starting doesn't tell anyone whether the aces were real. To stop someone from just spamming 4 aces every turn, there's only one duel a round and nobody can start two in a row (someone else has to start one in between).
 
