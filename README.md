@@ -108,6 +108,12 @@ Everyone gets a minute for each move. With 15 seconds left a countdown shows up 
 
 The face card abilities have their own shorter clock. The game waits while someone's picking a card, a rank or which card to peek at, but only for 20 seconds, and then it picks for them at random. The duel works the same way, if someone never finishes it they count as not having snapped at all. So someone dropping off can't hold up the whole table. Bots use all of these as well.
 
+## tournaments
+
+If one game isn't enough, the host can flip on "tournament" in the lobby and pick how many games it runs for (anywhere from 3 to 9, 5 by default, and it needs at least 3 people, bots count). House rules work the same as always and stay the same for the whole thing.
+
+Every game hands out points by where you finished, so in a game of 5 the first one out gets 4 and whoever's last gets nothing, and walking out of a game gets you nothing for that one either. After each game you see the standings and the host deals the next one (or ends it early, which still crowns someone). At the end there's a results screen with the champion, everyone's place in every game and a title for each person that's theirs alone, worked out from the whole tournament (who got away with the most lies, who caught the most bluffs, who ate the most piles, who came back from nowhere, who came last a suspicious number of times and so on). Anyone who shows up halfway through watches and gets to play the next one.
+
 ## controls
 
 Click or tap cards to pick them, pick a rank if you're starting the round, then hit play. The keys are space to play, p to pass, b to call bluff, a to pick all matching cards, esc to unselect and space to snap in a duel, and you can sort your hand by rank or suit or just drag cards around into whatever order you like.
