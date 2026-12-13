@@ -208,11 +208,8 @@ function Duel({ p, view, send, nameOf, at }: { p: DuelView; view: View; send: (m
       setPicked(picked.filter((x) => x !== c))
       return
     }
-    if (picked.length >= 2) {
-      return
-    }
     sfx.select()
-    setPicked([...picked, c])
+    setPicked([c])
   }
 
   return (
@@ -239,7 +236,7 @@ function Duel({ p, view, send, nameOf, at }: { p: DuelView; view: View; send: (m
           <Button
             color="red"
             big
-            disabled={picked.length !== 2}
+            disabled={picked.length !== 1}
             onClick={() => {
               setSent(true)
               sfx.card(0)
@@ -248,7 +245,7 @@ function Duel({ p, view, send, nameOf, at }: { p: DuelView; view: View; send: (m
           >
             put down
           </Button>
-          <div className="duel-how muted">put down 2 cards. whoever's ranks {judge} hand has more of wins. nobody sees what you picked.</div>
+          <div className="duel-how muted">pick 1 card. whoever's rank {judge} hand has more of wins. nobody sees what you picked.</div>
         </>
       ) : (
         <div className="duel-wait">

@@ -479,7 +479,7 @@ export function duelReady(game: Game, id: string, spend = MAX_PLAY): boolean {
   if (vs === seat || judge === seat || judge === vs) {
     return false
   }
-  return game.players[seat].hand.length - spend >= 2 && game.players[vs].hand.length >= 2
+  return game.players[seat].hand.length - spend >= 1 && game.players[vs].hand.length >= 1
 }
 
 export function play(game: Game, id: string, cards: Card[], claim: Rank, now: number): Result {
@@ -842,8 +842,8 @@ export function wager(game: Game, id: string, cards: Card[], now = 0): Result {
     return { ok: false, error: 'already sent' }
   }
   const hand = game.players[seatOf(game, id)].hand
-  if (!Array.isArray(cards) || cards.length !== 2 || cards[0] === cards[1]) {
-    return { ok: false, error: 'put down 2 cards' }
+  if (!Array.isArray(cards) || cards.length !== 1) {
+    return { ok: false, error: 'pick 1 card' }
   }
   if (!cards.every((c) => hand.includes(c))) {
     return { ok: false, error: "that card isn't yours" }
@@ -880,7 +880,7 @@ export function auto(game: Game, now: number): Result {
   for (const id of [p.by, p.vs]) {
     if (!p.picks[id]) {
       const hand = game.players[seatOf(game, id)].hand
-      p.picks = { ...p.picks, [id]: shuffle(hand, () => nextRand(game)).slice(0, 2) }
+      p.picks = { ...p.picks, [id]: shuffle(hand, () => nextRand(game)).slice(0, 1) }
     }
   }
   return { ok: true, events: endDuel(game, p, now) }

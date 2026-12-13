@@ -1017,7 +1017,7 @@ function onPending(game: Game, me: string, level: BotLevel, rand: () => number):
 
 function wagerOf(game: Game, me: string, hand: Card[], level: BotLevel, rand: () => number): Card[] {
   if (level === 'easy') {
-    return shuffle(hand, rand).slice(0, 2)
+    return shuffle(hand, rand).slice(0, 1)
   }
   const p = game.pending
   const held = groupsOf(hand)
@@ -1027,10 +1027,7 @@ function wagerOf(game: Game, me: string, hand: Card[], level: BotLevel, rand: ()
     score = (r: Rank) => holdOf(mind, game, p.judge, r, 0).dist.reduce((s, x, k) => s + x * k, 0)
   }
   const ranks = [...held.keys()].sort((a, b) => score(b) - score(a) || rand() - 0.5)
-  if (ranks.length === 1) {
-    return held.get(ranks[0])!.slice(0, 2)
-  }
-  return [held.get(ranks[0])![0], held.get(ranks[1])![0]]
+  return [held.get(ranks[0])![0]]
 }
 
 function paceOf(move: BotMove, lie: boolean, rand: () => number, persona: Persona): number {

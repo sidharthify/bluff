@@ -624,7 +624,7 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       } else if (msg.t === 'force') {
         a = { t: 'force', id, rank: msg.rank, at: now }
       } else if (msg.t === 'wager') {
-        a = { t: 'wager', id, cards: Array.isArray(msg.cards) ? msg.cards.slice(0, 2) : [], at: now }
+        a = { t: 'wager', id, cards: Array.isArray(msg.cards) ? msg.cards.slice(0, 1) : [], at: now }
       } else if (msg.t === 'give') {
         a = { t: 'give', id, cards: Array.isArray(msg.cards) ? msg.cards.slice(0, MAX_PLAY) : [], at: now }
       } else {
