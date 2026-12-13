@@ -104,7 +104,9 @@ Fake aces get a duel too, so a duel starting doesn't tell anyone whether the ace
 
 ### if someone takes too long
 
-The game waits while someone's picking a card, a rank or which card to peek at, but only for 20 seconds, and then it picks for them at random. The duel works the same way, if someone never finishes it they count as not having snapped at all. So someone dropping off can't hold up the whole table. Bots use all of these as well.
+Everyone gets a minute for each move. With 15 seconds left a countdown shows up (and it starts ticking at 10), and if the minute runs out the game moves for you: you pass if you're allowed to, and if you're not (you're opening, starting a round, or a queen made you lead) it puts down your lowest card as exactly what it is. The clock starts over after every move, so winning a call still gives you a full minute to lead.
+
+The face card abilities have their own shorter clock. The game waits while someone's picking a card, a rank or which card to peek at, but only for 20 seconds, and then it picks for them at random. The duel works the same way, if someone never finishes it they count as not having snapped at all. So someone dropping off can't hold up the whole table. Bots use all of these as well.
 
 ## controls
 
