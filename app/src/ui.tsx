@@ -88,9 +88,25 @@ export function AudioControls() {
   )
 }
 
-export function Switch({ on, onClick, label, hint, disabled }: { on: boolean; onClick: () => void; label: string; hint?: string; disabled?: boolean }) {
+export function Switch({
+  on,
+  onClick,
+  label,
+  hint,
+  disabled,
+  className,
+  title,
+}: {
+  on: boolean
+  onClick: () => void
+  label: string
+  hint?: string
+  disabled?: boolean
+  className?: string
+  title?: string
+}) {
   return (
-    <button className={`switch${on ? ' on' : ''}`} onClick={onClick} disabled={disabled}>
+    <button className={`switch${on ? ' on' : ''}${className ? ` ${className}` : ''}`} onClick={onClick} disabled={disabled} title={title} aria-pressed={on}>
       <span className="switch-text">
         <span>{label}</span>
         {hint ? <span className="muted switch-hint">{hint}</span> : null}

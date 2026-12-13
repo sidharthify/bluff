@@ -10,6 +10,20 @@ import { downloadGame } from './download'
 import { TourneyResults, TourneySetup } from './Tourney'
 import { MIN_TOURNEY_PLAYERS } from '../../shared/tourney'
 
+type RuleKey = 'heat' | 'odd' | 'halves' | 'jacks' | 'queens' | 'kings' | 'aces'
+
+const RULES: ({ key: RuleKey; label: string; hint: string; full: string; wide?: boolean } | { group: string; tone: string })[] = [
+  { key: 'heat', label: 'heat', hint: "the bigger the pile, the more extra cards whoever's wrong takes", full: "the longer the pile, the more cards whoever's right dumps on whoever's wrong", wide: true },
+  { group: 'brvtal mode', tone: 'brvtal' },
+  { key: 'odd', label: 'odd +2', hint: 'call an honest odd rank and you take 2 more', full: 'call an honest A, 3, 5, 7, 9, J or K and you take 2 more' },
+  { key: 'halves', label: 'halves', hint: 'a 2 passes as a 4, a 4 as an 8, and so on', full: 'half of an even rank counts as it, so a 2 passes as a 4 and a 4 as an 8' },
+  { group: 'face cards', tone: 'faces' },
+  { key: 'jacks', label: 'jacks', hint: 'get away with 2+ jacks and dump one more card face up', full: 'get away with 2 or more jacks and you dump one more card face up' },
+  { key: 'queens', label: 'queens', hint: "caught lying on 2+ queens, you pick the next lead's rank", full: 'get caught lying on 2 or more queens and you pick the rank whoever leads next has to play' },
+  { key: 'kings', label: 'kings', hint: "called on 2+ real kings, you peek at a caller's card", full: "get called on 2 or more real kings and you peek at one of the caller's cards" },
+  { key: 'aces', label: 'aces', hint: 'claim 4 aces and snap duel the next player for the call', full: 'claim 4 aces after the first round and you snap duel the next player for who controls the call' },
+]
+
 export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: ClientMsg) => void; status: Status; onLeave: () => void }) {
   const [copied, setCopied] = useState(false)
   const [watching, setWatching] = useState(false)
@@ -44,7 +58,8 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
   }
   return (
     <div className="lobby">
-      <div className="panel lobby-panel">
+      <div className="lobby-grid">
+      <div className="panel lobby-main">
         <div className="lobby-head">
           <div>
             <div className="room-code" aria-label={`room ${view.code}`}>
@@ -141,73 +156,6 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
             </AnimatePresence>
           </>
         ) : null}
-        <TourneySetup view={view} send={send} isHost={isHost} />
-        <div className="section-head">
-          <span>house rules</span>
-          {!isHost ? <span>{host ? host.name : 'the host'} picks</span> : null}
-        </div>
-        <div className="rules inset">
-          <Switch
-            on={view.rules.heat}
-            disabled={!isHost}
-            onClick={() => send({ t: 'rules', rules: { heat: !view.rules.heat } })}
-            label="heat"
-            hint="the longer the pile, the more cards whoever's right dumps on whoever's wrong"
-          />
-          <div className="brvtal">brvtal mode</div>
-          <Switch
-            on={view.rules.odd}
-            disabled={!isHost}
-            onClick={() => send({ t: 'rules', rules: { odd: !view.rules.odd } })}
-            label="odd +2"
-            hint="call an honest A, 3, 5, 7, 9, J or K and you take 2 more"
-          />
-          <Switch
-            on={view.rules.halves}
-            disabled={!isHost}
-            onClick={() => send({ t: 'rules', rules: { halves: !view.rules.halves } })}
-            label="halves"
-            hint="half of an even rank counts as it, so a 2 passes as a 4 and a 4 as an 8"
-          />
-          <div className="brvtal faces">face cards</div>
-          <Switch
-            on={view.rules.jacks}
-            disabled={!isHost}
-            onClick={() => send({ t: 'rules', rules: { jacks: !view.rules.jacks } })}
-            label="jacks"
-            hint="get away with 2 or more jacks and you dump one more card face up"
-          />
-          <Switch
-            on={view.rules.queens}
-            disabled={!isHost}
-            onClick={() => send({ t: 'rules', rules: { queens: !view.rules.queens } })}
-            label="queens"
-            hint="get caught lying on 2 or more queens and you pick the rank whoever leads next has to play"
-          />
-          <Switch
-            on={view.rules.kings}
-            disabled={!isHost}
-            onClick={() => send({ t: 'rules', rules: { kings: !view.rules.kings } })}
-            label="kings"
-            hint="get called on 2 or more real kings and you peek at one of the caller's cards"
-          />
-          <Switch
-            on={view.rules.aces}
-            disabled={!isHost}
-            onClick={() => send({ t: 'rules', rules: { aces: !view.rules.aces } })}
-            label="aces"
-            hint="claim 4 aces after the first round and you snap duel the next player for who controls the call"
-          />
-        </div>
-        <div className="rules inset record-rule">
-          <Switch
-            on={view.record}
-            disabled={!isHost}
-            onClick={() => send({ t: 'record', on: !view.record })}
-            label="record games"
-            hint="keeps every move so anyone can download the whole game when it ends"
-          />
-        </div>
         <div className="lobby-actions">
           {isHost ? (
             <Button color="blue" big disabled={here < need} onClick={() => send({ t: 'start' })}>
@@ -219,7 +167,48 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
         </div>
         {status !== 'open' ? <div className="muted">reconnecting<span className="dots" /></div> : null}
       </div>
-      <div className="lobby-side panel">
+      <div className="panel lobby-setup">
+        <div className="section-head">
+          <span>how you're playing</span>
+          {!isHost ? <span>{host ? host.name : 'the host'} picks</span> : null}
+        </div>
+        <TourneySetup view={view} send={send} isHost={isHost} />
+        <div className="section-head">
+          <span>house rules</span>
+        </div>
+        <div className="rule-grid">
+          {RULES.map((r) =>
+            'group' in r ? (
+              <div key={r.group} className={`rule-group ${r.tone}`}>
+                {r.group}
+              </div>
+            ) : (
+              <Switch
+                key={r.key}
+                className={`tile${r.wide ? ' wide' : ''}`}
+                on={view.rules[r.key]}
+                disabled={!isHost}
+                onClick={() => send({ t: 'rules', rules: { [r.key]: !view.rules[r.key] } })}
+                label={r.label}
+                hint={r.hint}
+                title={r.full}
+              />
+            ),
+          )}
+        </div>
+        <div className="rule-grid">
+          <Switch
+            className="tile wide"
+            on={view.record}
+            disabled={!isHost}
+            onClick={() => send({ t: 'record', on: !view.record })}
+            label="record games"
+            hint="anyone can download each game when it ends"
+            title="keeps every move so anyone can download the whole game when it ends"
+          />
+        </div>
+      </div>
+      <div className="panel lobby-bar">
         <AudioControls />
         <SettingsButton />
         <Help />
@@ -230,7 +219,7 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
         ) : null}
         {view.replay && view.recorded ? (
           <button className="toggle" onClick={() => downloadGame(view)}>
-            download last game
+            download it
           </button>
         ) : null}
         {view.tourney && view.tourney.done ? (
@@ -241,6 +230,7 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
         <button className="toggle danger" onClick={onLeave}>
           leave
         </button>
+      </div>
       </div>
       <AnimatePresence>{results && view.tourney ? <TourneyResults view={view} onClose={() => setResults(false)} /> : null}</AnimatePresence>
       <AnimatePresence>{watching && view.replay ? <ReplayViewer replay={view.replay} you={view.you} onClose={() => setWatching(false)} /> : null}</AnimatePresence>

@@ -1,34 +1,36 @@
 import { motion } from 'motion/react'
 import type { ClientMsg, View } from '../../shared/room'
 import { DEFAULT_TOURNEY_ROUNDS, MAX_TOURNEY_ROUNDS, MIN_TOURNEY_ROUNDS } from '../../shared/tourney'
-import { Button, MODAL_SPRING, placeName, SEAT_COLORS, Switch, useEscape } from './ui'
+import { Button, MODAL_SPRING, placeName, SEAT_COLORS, useEscape } from './ui'
 
 export function TourneySetup({ view, send, isHost }: { view: View; send: (m: ClientMsg) => void; isHost: boolean }) {
   const on = view.tourneyRounds > 0
   const rounds = on ? view.tourneyRounds : DEFAULT_TOURNEY_ROUNDS
   return (
-    <div className="rules inset tourney-setup">
-      <Switch
-        on={on}
-        disabled={!isHost}
-        onClick={() => send({ t: 'tourney', rounds: on ? 0 : rounds })}
-        label="tournament"
-        hint="play a set of games, score every finish and crown a champion at the end (needs 3 players)"
-      />
-      {on ? (
-        <div className="tourney-rounds">
-          <span className="muted">games</span>
-          <div className="stepper">
+    <div className="mode">
+      <div className="mode-row">
+        <div className="mode-pick" role="radiogroup" aria-label="mode">
+          <button role="radio" aria-checked={!on} className={!on ? 'on' : ''} disabled={!isHost} onClick={() => on && send({ t: 'tourney', rounds: 0 })}>
+            one game
+          </button>
+          <button role="radio" aria-checked={on} className={on ? 'on' : ''} disabled={!isHost} onClick={() => !on && send({ t: 'tourney', rounds })}>
+            tournament
+          </button>
+        </div>
+        {on ? (
+          <div className="stepper" aria-label="games in the tournament">
             <button className="toggle" disabled={!isHost || rounds <= MIN_TOURNEY_ROUNDS} onClick={() => send({ t: 'tourney', rounds: rounds - 1 })} aria-label="fewer games">
               -
             </button>
             <span className="stepper-n">{rounds}</span>
+            <span className="stepper-label">games</span>
             <button className="toggle" disabled={!isHost || rounds >= MAX_TOURNEY_ROUNDS} onClick={() => send({ t: 'tourney', rounds: rounds + 1 })} aria-label="more games">
               +
             </button>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
+      <p className="mode-hint">{on ? 'points for every finish and a champion at the end, needs 3 players' : 'one game at a time, deal again whenever'}</p>
     </div>
   )
 }
