@@ -196,11 +196,11 @@ function Duel({ p, view, send, nameOf, at }: { p: DuelView; view: View; send: (m
   const judge = p.judge === you ? 'your' : `${nameOf(p.judge)}'s`
   let stakes = ''
   if (p.by === you) {
-    stakes = `win and ${nameOf(p.vs)} can't call your aces. lose and one of them burns and you take the rest back`
+    stakes = `win and ${nameOf(p.vs)} picks up the pile. lose and you do. either way one ace burns for good`
   } else if (p.vs === you) {
-    stakes = `win and one of ${nameOf(p.by)}'s aces burns and they take the rest back. lose and you can't call them`
+    stakes = `win and ${nameOf(p.by)} picks up the pile. lose and you do. either way one ace burns for good`
   } else {
-    stakes = `if ${nameOf(p.by)} wins, ${nameOf(p.vs)} can't call. if ${nameOf(p.vs)} wins, one ace burns`
+    stakes = 'the loser picks up the pile and one ace burns for good'
   }
   const toggle = (c: Card) => {
     if (picked.includes(c)) {

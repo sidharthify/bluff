@@ -445,8 +445,9 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     send({ t: 'play', cards: selected, claim: effectiveClaim })
     setSelected([])
   }
+  const duelPick = view.duelReady && selected.length === MAX_PLAY && selected.every((c) => rankOf(c) === 'A')
   const doDuel = () => {
-    if (!myTurn || locked || selected.length !== MAX_PLAY) {
+    if (!myTurn || locked || !duelPick) {
       return
     }
     send({ t: 'play', cards: selected, claim: 'A' })
@@ -970,14 +971,16 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           <div className="actions">
             {myTurn ? (
               <>
-                <Button color="blue" big disabled={!canPlay} onClick={doPlay} hint="space" className={locked ? 'locked' : ''}>
-                  {selected.length === 0
-                    ? 'play'
-                    : !effectiveClaim
-                      ? `play ${selected.length}`
-                      : `play ${countWords(selected.length, effectiveClaim)}`}
-                </Button>
-                {view.duelReady && selected.length === MAX_PLAY ? (
+                {duelPick && effectiveClaim === 'A' ? null : (
+                  <Button color="blue" big disabled={!canPlay} onClick={doPlay} hint="space" className={locked ? 'locked' : ''}>
+                    {selected.length === 0
+                      ? 'play'
+                      : !effectiveClaim
+                        ? `play ${selected.length}`
+                        : `play ${countWords(selected.length, effectiveClaim)}`}
+                  </Button>
+                )}
+                {duelPick ? (
                   <Button color="red" big disabled={locked} onClick={doDuel} className={locked ? 'locked' : ''}>
                     4 aces, duel
                   </Button>

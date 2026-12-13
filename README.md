@@ -92,7 +92,7 @@ You pick from the hand they had *before* picking up the pile, otherwise you'd ke
 
 ### aces
 
-On your turn you can play exactly 4 cards as aces (real or not) in any round, even when the round is 7s or whatever else. Nobody can call it. Instead a duel starts between you and the player after you, who's the person who'd be calling you. It never happens in the first round of the game, since that's always aces anyway, and it needs at least 3 players still in (someone has to judge it) and 2 cards left in both your hands.
+On your turn you can play all 4 real aces in any round, even when the round is 7s or whatever else. Nobody can call it. Instead a duel starts between you and the player after you, who's the person who'd be calling you. It never happens in the first round of the game, since that's always aces anyway, and it needs at least 3 players still in (someone has to judge it) and 2 cards left in both your hands.
 
 You both secretly put down 2 cards from your hand. Then the game looks at the hand of the player after the two of you, and whoever picked the ranks that player is holding more of wins. Say you put down a 2 and a 3 and they've got three 2s and one 3, that's 4 for you. Your cards go back in your hand after, and nobody sees what anyone picked, just who won. If you take longer than 20 seconds it picks 2 at random for you.
 
@@ -100,7 +100,7 @@ You both secretly put down 2 cards from your hand. Then the game looks at the ha
 - Once an ace has been burned like that, 4 aces never starts a duel again for the rest of the game, and aces go back to being a normal rank.
 - On a tie the 4 cards come off the pile and the two of you take 2 each. The round carries on with whatever rank it was before, and duels are still possible later.
 
-Fake aces get a duel too, so a duel starting doesn't tell anyone whether the aces were real. There's only one duel a round and nobody can start two in a row (someone else has to start one in between).
+Only the real 4 aces start a duel, so a duel starting tells everyone you had them, and 4 fake aces are just a normal play that can be called. There's only one duel a round and nobody can start two in a row (someone else has to start one in between).
 
 ### if someone takes too long
 

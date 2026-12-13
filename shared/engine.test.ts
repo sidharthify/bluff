@@ -593,9 +593,9 @@ describe('queens', () => {
 
 describe('aces', () => {
   function duel() {
-    const g = lead([['AH', 'AC', 'AD', '5C', '9D', '2C', '7C'], ['3H', 'KD', '4C', '2D'], ['9H', '9S', '2H', 'KC', 'KS', 'KH'], ['4H']], FACES)
+    const g = lead([['AH', 'AC', 'AD', 'AS', '9D', '2C', '7C'], ['3H', 'KD', '4C', '2D'], ['9H', '9S', '2H', 'KC', 'KS', 'KH'], ['4H']], FACES)
     g.openingRound = false
-    play(g, 'p0', ['AH', 'AC', 'AD', '5C'], 'A', T)
+    play(g, 'p0', ['AH', 'AC', 'AD', 'AS'], 'A', T)
     return g
   }
   it('skips the opening round', () => {
@@ -604,9 +604,9 @@ describe('aces', () => {
     expect(g.pending).toBeFalsy()
   })
   it('needs someone to judge it', () => {
-    const g = lead([['AH', 'AC', 'AD', '5C', '9D', '2C'], ['3H', '3D']], FACES)
+    const g = lead([['AH', 'AC', 'AD', 'AS', '9D', '2C'], ['3H', '3D']], FACES)
     g.openingRound = false
-    play(g, 'p0', ['AH', 'AC', 'AD', '5C'], 'A', T)
+    play(g, 'p0', ['AH', 'AC', 'AD', 'AS'], 'A', T)
     expect(g.pending).toBeFalsy()
   })
   it('starts a duel with the next player judged by the one after', () => {
@@ -649,7 +649,7 @@ describe('aces', () => {
     const r = wager(g, 'p1', ['KD', '3H'])
     expect(r.ok && r.events[1]).toEqual({ type: 'burn', winner: 'p1', loser: 'p0', taken: 3, given: 1 })
     expect(g.players[0].hand.length).toBe(7)
-    expect(g.players[0].hand.filter((c) => ['AH', 'AC', 'AD', '5C'].includes(c)).length).toBe(3)
+    expect(g.players[0].hand.filter((c) => ['AH', 'AC', 'AD', 'AS'].includes(c)).length).toBe(3)
     expect(g.players[1].hand.length).toBe(3)
     expect(g.turn).toBe(1)
     expect(total(g)).toBe(before)
@@ -657,13 +657,14 @@ describe('aces', () => {
   })
   it('lets you claim 4 aces in any round, but only as a duel', () => {
     const g = duel()
-    const sevens = lead([['AH', 'AC', 'AD', '5C', '9D', '2C', '7C'], ['3H', 'KD', '4C', '2D'], ['9H', '9S', '2H', 'KC', 'KS', 'KH'], ['4H', '4S']], FACES)
+    const sevens = lead([['AH', 'AC', 'AD', 'AS', '9D', '2C', '7C'], ['3H', 'KD', '4C', '2D'], ['9H', '9S', '2H', 'KC', 'KS', 'KH'], ['4H', '4S']], FACES)
     sevens.openingRound = false
     sevens.turn = 3
     play(sevens, 'p3', ['4H'], '7', T)
     pass(sevens, 'p3', T)
     expect(play(sevens, 'p0', ['AH', 'AC', 'AD'], 'A', T + 2000).ok).toBe(false)
-    expect(play(sevens, 'p0', ['AH', 'AC', 'AD', '5C'], 'A', T + 2000).ok).toBe(true)
+    expect(play(sevens, 'p0', ['AH', 'AC', 'AD', '9D'], 'A', T + 2000).ok).toBe(false)
+    expect(play(sevens, 'p0', ['AH', 'AC', 'AD', 'AS'], 'A', T + 2000).ok).toBe(true)
     expect(sevens.pending).toMatchObject({ kind: 'duel', by: 'p0', vs: 'p1' })
     expect(callBluff(sevens, 'p1', undefined, T + 5000).ok).toBe(false)
     wager(sevens, 'p0', ['2C', '7C'])
@@ -681,10 +682,17 @@ describe('aces', () => {
     expect(r.ok && r.events.map((e) => e.type)).toEqual(['duelEnd', 'split'])
     expect(g.players[0].hand.length).toBe(5)
     expect(g.players[1].hand.length).toBe(6)
-    expect([...g.players[0].hand, ...g.players[1].hand].filter((c) => ['AH', 'AC', 'AD', '5C'].includes(c)).length).toBe(4)
+    expect([...g.players[0].hand, ...g.players[1].hand].filter((c) => ['AH', 'AC', 'AD', 'AS'].includes(c)).length).toBe(4)
     expect(g.pile.length).toBe(0)
     expect(g.turn).toBe(1)
     expect(total(g)).toBe(before)
+  })
+  it('treats 4 fake aces as a normal play', () => {
+    const g = lead([['AH', 'AC', 'AD', '5C', '9D', '2C', '7C'], ['3H', 'KD', '4C', '2D'], ['9H', '9S', '2H', 'KC', 'KS', 'KH'], ['4H']], FACES)
+    g.openingRound = false
+    play(g, 'p0', ['AH', 'AC', 'AD', '5C'], 'A', T)
+    expect(g.pending).toBeFalsy()
+    expect(callBluff(g, 'p1', undefined, T + 2000).ok).toBe(true)
   })
   it('picks for whoever runs out of time', () => {
     const g = duel()

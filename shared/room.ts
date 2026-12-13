@@ -705,7 +705,7 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     replay: room.phase === 'playing' ? null : room.replay ?? null,
     pending,
     seen,
-    duelReady: g ? g.rank !== 'A' && duelReady(g, id) : false,
+    duelReady: g && me ? me.hand.filter((c) => rankOf(c) === 'A').length === MAX_PLAY && duelReady(g, id) : false,
     record: room.record === true,
     tourneyRounds: room.tourneyRounds ?? 0,
     tourneyGame: room.tourneyGame === true,

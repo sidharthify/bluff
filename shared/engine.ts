@@ -443,6 +443,10 @@ function endRound(game: Game) {
   game.openingRound = false
 }
 
+export function realAces(cards: Card[]): boolean {
+  return cards.length === MAX_PLAY && cards.every((c) => rankOf(c) === 'A')
+}
+
 export function duelReady(game: Game, id: string, spend = MAX_PLAY): boolean {
   if (!(game.rules ?? DEFAULT_RULES).aces || game.acesBurned || game.openingRound || game.openerPending || game.dueled || game.lastDuel === id || game.pending) {
     return false
@@ -497,7 +501,7 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
       return { ok: false, error: 'the game always starts on aces' }
     }
     opener = true
-  } else if (game.rank && claim !== game.rank && !(claim === 'A' && cards.length === MAX_PLAY && duelReady(game, id))) {
+  } else if (game.rank && claim !== game.rank && !(claim === 'A' && realAces(cards) && duelReady(game, id))) {
     return { ok: false, error: `it's ${rankName(game.rank, 2)} right now` }
   }
   const events: GameEvent[] = []
@@ -517,7 +521,7 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
   events.push({ type: 'play', by: id, count: cards.length, claim, opener, fresh })
   const vs = game.players[game.turn].id
   const judge = game.players[nextSeat(game, game.turn)]
-  if (claim === 'A' && cards.length === MAX_PLAY && !opener && duelReady(game, id, 0)) {
+  if (claim === 'A' && realAces(cards) && !opener && duelReady(game, id, 0)) {
     game.dueled = true
     game.lastDuel = id
     game.pending = { kind: 'duel', by: id, vs, judge: judge.id, until: now + PICK_MS, picks: {} }

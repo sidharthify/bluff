@@ -422,7 +422,7 @@ export function Help({ className }: { className?: string }) {
       <p>Aces, claim 4 and you have to win a duel for it.</p>
       <ul className="rules">
         <li>
-          On your turn you can play exactly 4 cards as aces (real or not) in any round. Nobody can call it, a duel starts between you and
+          On your turn you can play all 4 real aces in any round. Nobody can call it, a duel starts between you and
           the player after you instead. It never happens in the first round of the game (the ace of spades round), and it needs at least 3 players still in and 2
           cards in both your hands.
         </li>
@@ -437,8 +437,7 @@ export function Help({ className }: { className?: string }) {
         </li>
         <li>On a tie the 4 cards come off the pile and you each take 2 of them. The round carries on, and duels are still possible later.</li>
         <li>
-          Starting a duel doesn't say whether the aces were real, the fake ones get the duel too. To stop anyone from spamming it, there's only
-          one duel per round, and nobody can start two duels in a row (someone else has to start one in between).
+          Only the real 4 aces start a duel, 4 fake aces are just a normal play anyone can call. There's only one duel per round, and nobody can start two duels in a row (someone else has to start one in between).
         </li>
       </ul>
       <p>
