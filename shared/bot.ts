@@ -178,13 +178,13 @@ function step(mind: Mind, a: Action) {
   }
   if (a.t === 'pass' && shell.rank && shell.lastPlay && shell.lastPlay.by !== a.id) {
     const m = mind.lack.get(a.id) ?? new Map<Rank, number>()
-    m.set(shell.rank, 0.85)
+    m.set(shell.rank, 0.95)
     mind.lack.set(a.id, m)
   }
   let played: RoundPlay | null = null
   if (a.t === 'play') {
     played = { by: a.id, claim: a.claim, n: a.cards.length, ctx: ctxOf(shell, a), think }
-    if (think !== null && a.id !== me) {
+    if (think !== null && a.id !== me && played.ctx !== 'lead') {
       const p = profileOf(mind, a.id)
       p.thinks.push(think)
       if (p.thinks.length > 24) {
@@ -447,10 +447,11 @@ function atLeast(hold: Hold, n: number): number {
 const LIQUID = 3.5
 const W_OPP = 0.3
 const LEAD_CALL = 0.45
-const LEAD_LIE = 0.1
-const FAKE_WHEN_SHORT = 0.3
-const FAKE_SIZE = [0, 0.5, 0.42, 0.06, 0.02]
-const LAST_LIE = 0.22
+const LEAD_LIE = [0, 0.13, 0.32, 0.4, 0.17]
+const FOLLOW_TRUE = 0.86
+const FAKE_WHEN_SHORT = 0.28
+const FAKE_SIZE = [0, 0.72, 0.16, 0.04, 0.08]
+const LAST_LIE = 0.2
 
 function styleOf(mind: Mind, who: string): number {
   const p = mind.profiles.get(who)
@@ -465,7 +466,7 @@ function styleOf(mind: Mind, who: string): number {
 function tellOf(mind: Mind, who: string): number {
   const p = mind.profiles.get(who)
   const last = mind.round.length ? mind.round[mind.round.length - 1] : null
-  if (!p || !last || last.by !== who || last.think === null || p.thinks.length < 6) {
+  if (!p || !last || last.by !== who || last.think === null || last.ctx === 'lead' || p.thinks.length < 6) {
     return 1
   }
   const sorted = [...p.thinks].sort((x, y) => x - y)
@@ -474,11 +475,11 @@ function tellOf(mind: Mind, who: string): number {
   if (spread < 250) {
     return 1
   }
-  if (last.think > mid * 1.6) {
-    return 1.35
+  if (last.think > mid * 1.5) {
+    return 2.2
   }
   if (last.think < mid * 0.6) {
-    return 0.85
+    return 0.75
   }
   return 1
 }
@@ -507,45 +508,59 @@ function hardLie(mind: Mind, game: Game): number {
   if (real > hold.possible) {
     return 1
   }
-  const sel = 13
   const style = styleOf(mind, claimer)
+  const tell = tellOf(mind, claimer)
+  const withTell = (p: number) => {
+    if (tell === 1 || p <= 0 || p >= 1) {
+      return p
+    }
+    const odds = (p / (1 - p)) * tell
+    return odds / (1 + odds)
+  }
+  const now = mine[mine.length - 1]
+  if (mine.length > 1 && now.before + now.n > max) {
+    return withTell(Math.min(0.9, 0.15 * style))
+  }
   const k = mine.length
   let lieW = 0
   let total = 0
   for (let mask = 0; mask < 1 << k; mask++) {
     let need = 0
+    let leadNeed = 0
     let w = 1
-    let leadHonest = false
     for (let i = 0; i < k; i++) {
       const p = mine[i]
       const honest = (mask & (1 << i)) !== 0
       const size = Math.min(MAX_PLAY, p.n)
+      const q = Math.min(0.9, (LEAD_LIE[size] ?? 0.2) * style)
+      const own = p.n - (i === 0 && last.opener && k === 1 ? 1 : 0)
       if (honest) {
-        need += p.n - (i === 0 && last.opener && k === 1 ? 1 : 0)
+        need += own
         if (p.ctx === 'lead') {
-          leadHonest = true
-          w *= 1 - LEAD_LIE * style
+          leadNeed += own
+          w *= 1 - q
         } else if (p.ctx === 'last') {
-          w *= 1 - LAST_LIE * style
+          w *= 1 - Math.min(0.9, LAST_LIE * style)
         } else {
-          w *= 0.95
+          w *= FOLLOW_TRUE
         }
       } else {
         if (p.ctx === 'lead') {
-          w *= LEAD_LIE * style * (FAKE_SIZE[size] ?? 0.02) * 2
+          w *= q
         } else if (p.ctx === 'last') {
-          w *= LAST_LIE * style * (FAKE_SIZE[size] ?? 0.02) * 2
+          w *= Math.min(0.9, LAST_LIE * style)
         } else {
-          w *= FAKE_WHEN_SHORT * style * (FAKE_SIZE[size] ?? 0.02)
+          w *= FAKE_WHEN_SHORT * style * (FAKE_SIZE[size] ?? 0.04)
         }
         if (p.before + p.n > max) {
-          w *= 0.01
+          w *= 0.5
         }
       }
     }
     let have = atLeast(hold, need)
-    if (leadHonest) {
-      have = Math.min(1, have * sel)
+    if (leadNeed > 0) {
+      const base = atLeast(hold, leadNeed)
+      have = base > 0 ? Math.min(1, have / base) : 0
     }
     w *= have
     total += w
@@ -553,12 +568,7 @@ function hardLie(mind: Mind, game: Game): number {
       lieW += w
     }
   }
-  let p = total > 0 ? lieW / total : 0.5
-  const tell = tellOf(mind, claimer)
-  if (tell !== 1 && p > 0 && p < 1) {
-    const odds = (p / (1 - p)) * tell
-    p = odds / (1 + odds)
-  }
+  const p = withTell(total > 0 ? lieW / total : 0.5)
   return Math.max(0, Math.min(1, p))
 }
 
@@ -580,7 +590,7 @@ function normalLie(mind: Mind, game: Game, me: string): number {
     return 0.97
   }
   const lead = game.pile.length === 1
-  let p = lead ? 0.12 : [0, 0.32, 0.3, 0.42, 0.55][Math.min(4, n)]
+  let p = lead ? 0.25 : [0, 0.32, 0.3, 0.42, 0.55][Math.min(4, n)]
   if (mine >= 2 && !lead) {
     p += 0.12 * (mine - 1)
   }
