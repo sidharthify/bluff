@@ -116,13 +116,23 @@ Settings has the background (rangoli or the old swirl), the card style, typewrit
 
 ## bots
 
-If nobody's around, hit "play with bots" on the home screen, or have the host add some in the lobby next to your friends. There are three of them.
+If nobody's around, hit "play with bots" on the home screen, or have the host add some in the lobby next to your friends (pick one, grab a random one, or fill up the table). The bots are a cast of characters instead of easy/normal/hard, because in bluff *how* someone plays matters way more than how good they are, and each one keeps the same habits every game so you can actually learn them.
 
-- Easy is the friend who's still learning. It lies a lot and not very well, it only calls when the claims stop adding up against its own hand, and it takes noticeably longer to play when it's lying, so you can read it if you pay attention.
-- Normal plays like a decent person at the table. It counts what everyone has claimed this round against its own cards, lies when the pile is small and someone's unlikely to call, remembers who's been caught before and holds a bit of a grudge against whoever last caught it. It also falls for the same tricks people do.
-- Hard is the one to worry about. It keeps track of where every card could be (its own, everything flipped in a call, who picked up which pile, and who passed on what, since someone who passes on 9s probably doesn't have any), learns how often each of you lies and calls, and only calls when the odds and the size of the pile make it worth it. It bluffs a lot more than the other two, it'll dump the cards it can't get rid of honestly, split a set to keep some for later, bluff harder into people who never call, and sometimes lead four fake 7s while sitting on the real ones just to put them down later and watch someone call "impossible" (it won't fall for that one itself though). It also messes with its timing now and then, so don't trust a hard bot that hesitates.
+| | who | what they're like |
+|---|---|---|
+| ★ | Pip | new to this, lies a lot and badly, and takes ages when it does |
+| ★ | Mochi | calls bluff on basically everything |
+| ★ | Biscuit | too nice to lie, but sure everyone else is |
+| ★★ | Juno | plays it straight and calls when the numbers don't add up |
+| ★★ | Rook | loves a bluff, especially on a small pile |
+| ★★ | Sable | sets traps and never forgets who caught her |
+| ★★★ | Ghost | barely lies, rarely calls, and it's usually right when it does |
+| ★★★ | Raven | lies about half the time and loves a trap |
+| ★★★ | Viper | reads your timing and bluffs into whoever never calls |
 
-Every hard and normal bot gets its own slightly different personality too, so two of them at the same table won't play exactly alike.
+The stars are how sharp they are. One star bots only really know their own hand and what's been claimed this round, so they fall for everything (and they're slow when they lie, so you can read them). Two star bots count claims like a person would, remember who's been caught and hold grudges. Three star bots track where every card could be (everything flipped in a call, who picked up which pile, and who passed on what, since someone who passes on 9s probably doesn't have any), learn how often each of you lies and calls and how long you take when you're lying, and only call when the odds and the size of the pile make it worth it. They'll also dump the cards they can't get rid of honestly, split a set to keep some for later and lead four fake 7s while sitting on the real ones, just to put them down later and watch someone call "impossible" (they won't fall for that one themselves though). They mess with their own timing now and then too, so don't trust a three star bot that hesitates.
+
+A lot of how they play came from recorded games with my friends, which is also how I found out that playing honestly and barely ever calling is annoyingly strong.
 
 They only ever get what a player at the table would see, so they can't peek either. They run on the room server, so they keep playing even if the host's tab is in the background.
 
