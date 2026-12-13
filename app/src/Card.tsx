@@ -1,49 +1,7 @@
 import { Card as CardT, rankLabel, rankOf, Suit, suitOf } from '../../shared/engine'
+import cards from '../../assets/art/cards.json'
 
-const BITMAPS: Record<Suit, string[]> = {
-  H: [
-    '.XX...XX.',
-    'XXXX.XXXX',
-    'XXXXXXXXX',
-    'XXXXXXXXX',
-    '.XXXXXXX.',
-    '..XXXXX..',
-    '...XXX...',
-    '....X....',
-  ],
-  D: [
-    '....X....',
-    '...XXX...',
-    '..XXXXX..',
-    '.XXXXXXX.',
-    'XXXXXXXXX',
-    '.XXXXXXX.',
-    '..XXXXX..',
-    '...XXX...',
-    '....X....',
-  ],
-  S: [
-    '....X....',
-    '...XXX...',
-    '..XXXXX..',
-    '.XXXXXXX.',
-    'XXXXXXXXX',
-    'XXXXXXXXX',
-    '.XX.X.XX.',
-    '....X....',
-    '...XXX...',
-  ],
-  C: [
-    '...XXX...',
-    '..XXXXX..',
-    '..XXXXX..',
-    'XXX.X.XXX',
-    'XXXXXXXXX',
-    'XXX.X.XXX',
-    '....X....',
-    '...XXX...',
-  ],
-}
+const BITMAPS: Record<Suit, string[]> = cards.suits
 
 export const SUIT_COLOR: Record<Suit, string> = {
   S: '#1d2427',
@@ -88,32 +46,7 @@ export function Pip({ suit, size, color }: { suit: Suit; size: number; color?: s
   )
 }
 
-const CROWNS: Record<'J' | 'Q' | 'K', string[]> = {
-  K: [
-    'o....o....o',
-    'oo..oXo..oo',
-    'ooo.ooo.ooo',
-    'ooooooooooo',
-    'oXooXoXooXo',
-    'ooooooooooo',
-  ],
-  Q: [
-    '.....X.....',
-    '....oXo....',
-    '.o..ooo..o.',
-    'oo.ooooo.oo',
-    'ooooXoXoooo',
-    '.ooooooooo.',
-  ],
-  J: [
-    '.......XXX.',
-    '.....XXXX..',
-    '..ooooXX...',
-    '.ooooooooo.',
-    'ooXoooooXoo',
-    'ooooooooooo',
-  ],
-}
+const CROWNS: Record<'J' | 'Q' | 'K', string[]> = cards.crowns
 
 function cells(rows: string[], ch: string): string {
   return paths(rows.map((r) => r.replace(/./g, (c) => (c === ch ? 'X' : '.'))))
