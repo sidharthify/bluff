@@ -308,6 +308,9 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           }
           showBanner({ big, small: `${e.scores[0]} to ${e.scores[1]}`, tone: e.winner ? 'gold' : 'plain' })
           pushLog({ kind: 'note', text: `${big}, ${e.scores[0]} to ${e.scores[1]}`, badge: 'aces' })
+        } else if (e.type === 'burn') {
+          const who = e.by === f.view.you ? 'you take' : `${nameOf(e.by)} takes`
+          pushLog({ kind: 'note', who: e.vs, text: `burned one of the aces, ${who} ${e.back + e.given} back`, badge: 'duel' })
         }
       }
       frameAt.current = f.at

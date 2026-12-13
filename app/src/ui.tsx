@@ -439,7 +439,8 @@ export function Help({ className }: { className?: string }) {
           them can still call it.
         </li>
         <li>
-          If the next player wins, they get to see 2 of the 4 cards (picked at random) before deciding whether to call. Only they see them.
+          If the next player wins, one of the 4 cards (picked at random) is thrown out for good, and the ace player takes the other 3 back
+          plus 1 random card from the winner. There's nothing left to call, so the winner just plays on.
         </li>
         <li>A tie changes nothing, and the next player decides like normal.</li>
         <li>
