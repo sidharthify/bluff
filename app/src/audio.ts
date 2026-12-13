@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
+import ostUrl from '../../assets/audio/ost.opus?url'
 
 const INTRO = 7.5
 const LOOP_FROM = 12.5
 const LOOP_TO = 102.5
 
-const raw = fetch(`${import.meta.env.BASE_URL}audio/ost.opus`).then((r) => r.arrayBuffer())
+const raw = fetch(ostUrl).then((r) => r.arrayBuffer())
 let track: Promise<AudioBuffer | null> | null = null
 let musicGain: GainNode | null = null
 let playing: AudioBufferSourceNode[] = []

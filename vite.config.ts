@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   root: 'app',
+  publicDir: '../assets/brand',
   base: './',
   plugins: [react()],
   build: {
