@@ -12,7 +12,7 @@ import { sfx, startMusic, useAudio } from './audio'
 import { Admin } from './Admin'
 import { Lobby } from './Lobby'
 import { Table } from './Table'
-import { About, Button, Help, Toasts } from './ui'
+import { About, Button, Help, SettingsButton, Toasts } from './ui'
 import { Intro } from './Intro'
 import { getSettings } from './settings'
 import { CardBack, CardFace } from './Card'
@@ -255,6 +255,7 @@ function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSe
       </motion.div>
       <motion.div className="home-links" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
         <Help />
+        <SettingsButton />
         <About />
       </motion.div>
       <AnimatePresence>
