@@ -3,7 +3,7 @@ import ostUrl from '../../assets/audio/ost.opus?url'
 
 const INTRO = 7.5
 const LOOP_FROM = 12.5
-const LOOP_TO = 102.5
+const LOOP_TO = 177.5
 
 const raw = fetch(ostUrl).then((r) => r.arrayBuffer())
 let track: Promise<AudioBuffer | null> | null = null

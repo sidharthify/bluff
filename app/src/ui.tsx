@@ -493,10 +493,10 @@ export function About({ className }: { className?: string }) {
         </a>{' '}
         by LocalThunk, and the pixel art and the way the cards move still owe a lot to it. The rangoli, the block print cards and the Hindi
         are ours. The music is ours too, it's{' '}
-        <a href="https://soundcloud.com/siddhi-846244093/apes-n-japes" target="_blank" rel="noopener">
-          "Apes n' Japes"
+        <a href="https://soundcloud.com/siddhi-846244093/apes-n-japes-kafi-mix" target="_blank" rel="noopener">
+          "Apes n' Japes (Kafi Mix)"
         </a>{' '}
-        by Siddhi (that's me), a lofi loop in 7/4 on raga Kafi with a vibraphone, a tanpura and finger snaps.
+        by Siddhi (that's me), a lofi loop in 7/4 on raga Kafi with a wobbly synth lead, a tanpura, tabla and bells.
       </p>
       <p>
         History from{' '}

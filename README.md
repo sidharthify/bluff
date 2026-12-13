@@ -178,7 +178,7 @@ npm run deploy
 
 That builds the site and pushes it along with the worker. If your Cloudflare login has more than one account, set `CLOUDFLARE_ACCOUNT_ID` to the one that owns the domain. The domain is set in `worker/wrangler.toml`, change it if you're running your own copy.
 
-The music is ["Apes n' Japes"](https://soundcloud.com/siddhi-846244093/apes-n-japes) by Siddhi (me), and it's up on SoundCloud if you want it outside the game. It used to be the Balatro OST, which obviously wasn't mine, so I made my own. It's a lofi loop in 7/4 on raga Kafi, with a vibraphone on the tune, a tanpura drone, a walking bass and finger snaps, and it wobbles a little like an old tape.
+The music is ["Apes n' Japes (Kafi Mix)"](https://soundcloud.com/siddhi-846244093/apes-n-japes-kafi-mix) by Siddhi (me), and it's up on SoundCloud if you want it outside the game (the [first version](https://soundcloud.com/siddhi-846244093/apes-n-japes) is up there too). It used to be the Balatro OST, which obviously wasn't mine, so I made my own, and then I went back and redid it after digging into how LouisF actually made the Balatro theme. It's a lofi loop in 7/4 on raga Kafi with a wobbly synth lead that slides between notes like a meend, a tanpura drone, tabla and bells answering the tune, and it's written fast and then slowed down to 70% so it sits back and drags a little like an old tape.
 
 ## license
 
