@@ -618,13 +618,13 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       } else if (msg.t === 'pass') {
         a = { t: 'pass', id, at: now }
       } else if (msg.t === 'dump') {
-        a = { t: 'dump', id, card: msg.card }
+        a = { t: 'dump', id, card: msg.card, at: now }
       } else if (msg.t === 'peek') {
-        a = { t: 'peek', id, slot: msg.slot }
+        a = { t: 'peek', id, slot: msg.slot, at: now }
       } else if (msg.t === 'force') {
-        a = { t: 'force', id, rank: msg.rank }
+        a = { t: 'force', id, rank: msg.rank, at: now }
       } else if (msg.t === 'wager') {
-        a = { t: 'wager', id, cards: Array.isArray(msg.cards) ? msg.cards.slice(0, 2) : [] }
+        a = { t: 'wager', id, cards: Array.isArray(msg.cards) ? msg.cards.slice(0, 2) : [], at: now }
       } else if (msg.t === 'give') {
         a = { t: 'give', id, cards: Array.isArray(msg.cards) ? msg.cards.slice(0, MAX_PLAY) : [], at: now }
       } else {

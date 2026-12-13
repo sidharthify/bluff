@@ -20,7 +20,7 @@ function Timer({ end }: { end: number }) {
 
 function waitLine(p: PendingView, nameOf: NameOf): string {
   if (p.kind === 'dump') {
-    return `${nameOf(p.by, true)} got away with jacks and is dumping a card`
+    return `${nameOf(p.by, true)} is throwing a card out for their jacks`
   }
   if (p.kind === 'peek') {
     return `${nameOf(p.by, true)} is peeking at one of ${nameOf(p.of)}'s cards`
@@ -66,7 +66,7 @@ function DumpPick({ hand, send }: { hand: Card[]; send: (m: ClientMsg) => void }
   return (
     <>
       <div className="ab-title">jack bonus</div>
-      <p className="ab-text">nobody called your jacks, so you get to dump one more card. it goes on the pile face up and nobody can call it.</p>
+      <p className="ab-text">your jacks went uncalled this round, so you get to throw one card out of the game. everyone sees what it was.</p>
       <div className="ab-cards">
         {sortHand(hand).map((c) => (
           <button

@@ -259,7 +259,7 @@ function applyEvents(mind: Mind, a: Action, events: GameEvent[], lastBefore: Rou
       }
       mind.round = []
     } else if (e.type === 'dump') {
-      where.set(e.card, new Set(['pile']))
+      where.set(e.card, new Set(['gone']))
     } else if (e.type === 'give') {
       for (const w of where.values()) {
         if (w.has(e.by)) {

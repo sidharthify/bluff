@@ -91,7 +91,7 @@ function describe(e: GameEvent, nameOf: (id: string) => string): string {
     case 'deal':
       return `${nameOf(e.by)} dealt in with ${e.count}`
     case 'dump':
-      return `${nameOf(e.by)} dumped ${e.card} face up`
+      return `${nameOf(e.by)} threw out ${e.card} for jacks`
     case 'peek':
       return `${nameOf(e.by)} peeked at ${e.count} of ${nameOf(e.of)}'s cards`
     case 'give':

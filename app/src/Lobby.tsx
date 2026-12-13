@@ -18,7 +18,7 @@ const RULES: ({ key: RuleKey; label: string; hint: string; full: string; wide?: 
   { key: 'odd', label: 'odd +2', hint: 'call an honest odd rank and you take 2 more', full: 'call an honest A, 3, 5, 7, 9, J or K and you take 2 more, picked by the player you called' },
   { key: 'halves', label: 'halves', hint: 'a 2 passes as a 4, a 4 as an 8, and so on', full: 'half of an even rank counts as it, so a 2 passes as a 4 and a 4 as an 8' },
   { group: 'face cards', tone: 'faces' },
-  { key: 'jacks', label: 'jacks', hint: 'get away with 2+ jacks and dump one more card face up', full: 'get away with 2 or more jacks and you dump one more card face up' },
+  { key: 'jacks', label: 'jacks', hint: 'get away with 2+ jacks and throw a card out when the round ends', full: 'get away with 2 or more jacks and you throw one card out of the game once the round is over' },
   { key: 'queens', label: 'queens', hint: "caught lying on 2+ queens with a real one in, you pick the next lead's rank", full: 'get caught lying on 2 or more queens with at least one real queen in there and you pick the rank whoever leads next has to play' },
   { key: 'kings', label: 'kings', hint: "called on 2+ real kings, you peek at a caller's card", full: "get called on 2 or more real kings and you peek at one of the caller's cards" },
   { key: 'aces', label: 'aces', hint: 'play all 4 real aces any round and duel the next player', full: 'play all 4 real aces in any round after the first and you duel the next player instead of being called, judged by the hand after theirs. the loser takes the pile and one ace burns for good' },

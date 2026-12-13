@@ -275,7 +275,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           pushLog({ kind: 'last', who: e.loser, text: e.loser === f.view.you ? 'are last' : 'is last' })
         } else if (e.type === 'dump') {
           sfx.card(0)
-          pushLog({ kind: 'extra', who: e.by, text: 'dumped one more face up', badge: `jacks, ${rankName(rankOf(e.card), 1)}` })
+          pushLog({ kind: 'extra', who: e.by, text: 'threw a card out', badge: `jacks, ${rankName(rankOf(e.card), 1)}` })
         } else if (e.type === 'peek') {
           const of = e.of === f.view.you ? 'your' : `${nameOf(e.of)}'s`
           pushLog({ kind: 'note', who: e.by, text: `peeked at one of ${of} cards`, badge: 'kings' })

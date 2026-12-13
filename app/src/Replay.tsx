@@ -51,7 +51,7 @@ function describe(step: Shown, nameOf: (id: string) => string): string[] {
     } else if (e.type === 'over') {
       out.push(`${nameOf(e.loser)} ${e.loser === step.you ? 'are' : 'is'} last`)
     } else if (e.type === 'dump') {
-      out.push(`${nameOf(e.by)} got away with jacks and dumped ${rankName(rankOf(e.card), 1)} face up`)
+      out.push(`${nameOf(e.by)} threw out ${rankName(rankOf(e.card), 1)} for their jacks`)
     } else if (e.type === 'peek') {
       out.push(`${nameOf(e.by)} peeked at one of ${nameOf(e.of)}'s cards`)
     } else if (e.type === 'give') {

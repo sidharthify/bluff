@@ -363,20 +363,19 @@ export function Help({ className }: { className?: string }) {
       <ul className="rules">
         <li>
           Play 2 or more cards as jacks. If that play survives, which means someone plays over it, or everyone passes and it comes back to
-          you, you get to pick one more card from your hand and put it on the pile.
+          you, you get to throw one card from your hand out of the game.
         </li>
         <li>
-          That extra card goes down face up, on top of your jacks, so everyone can see what it is. Nobody can call it, and it isn't checked
-          against anything, it's just a free card out of your hand. It stays in the pile like any other card, so whoever picks up the pile
-          later picks it up too.
+          It waits until the round is over (the pile gets thrown out or someone picks it up), so nobody hears about it mid round. Then you
+          pick the card and it goes out face up. Nobody can call it, it's just a free card out of your hand.
         </li>
         <li>
           It works whether your jacks were real or not. If it only worked on lies, everyone would know you lied the second you got to dump
           a card, so it fires on both and gives nothing away.
         </li>
         <li>
-          If the extra card was your last one, you're out right there (your jacks already survived, so there's nothing left to check). If
-          that happened because everyone passed, the pile gets thrown out and the next player starts the new round.
+          If the card you throw out was your last one, you're out right there, and if you were leading the next round the player after you
+          leads instead.
         </li>
         <li>
           There are only 4 jacks in the deck, so if someone claims 2 jacks and then someone else claims 2 more in the same round, one of
