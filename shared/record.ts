@@ -101,7 +101,7 @@ function describe(e: GameEvent, nameOf: (id: string) => string): string {
     case 'timeout':
       return `${nameOf(e.by)} ran out of time`
     case 'burn':
-      return `${nameOf(e.vs)} burned one ace, ${nameOf(e.by)} took ${e.back} back and ${e.given} more`
+      return `one ace burned, ${nameOf(e.loser)} took ${e.taken} from the pile and ${e.given} from ${nameOf(e.winner)}`
     case 'duelEnd':
       return e.winner ? `${nameOf(e.winner)} won the duel` : 'duel tied'
     case 'split':

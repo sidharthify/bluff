@@ -94,7 +94,6 @@ function cloneGameShell(game: Game): Game {
     history: [],
     pending: null,
     peeks: [],
-    shield: null,
     dueled: false,
     lastDuel: null,
     openingRound: true,
@@ -626,7 +625,7 @@ function stakes(game: Game) {
 
 function shouldCall(game: Game, me: string, level: BotLevel, mind: Mind, persona: Persona, rand: () => number): boolean {
   const last = game.lastPlay
-  if (!last || !game.callOpen || last.by === me || game.shield === me) {
+  if (!last || !game.callOpen || last.by === me) {
     return false
   }
   if (level === 'easy') {

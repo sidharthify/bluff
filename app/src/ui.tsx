@@ -422,8 +422,8 @@ export function Help({ className }: { className?: string }) {
       <p>Aces, claim 4 and you have to win a duel for it.</p>
       <ul className="rules">
         <li>
-          Play exactly 4 cards as aces (real or not) and a duel starts between you and the player after you, who's the one who'd call
-          you. It never happens in the first round of the game (the ace of spades round), and it needs at least 3 players still in and 2
+          On your turn you can play exactly 4 cards as aces (real or not) in any round. Nobody can call it, a duel starts between you and
+          the player after you instead. It never happens in the first round of the game (the ace of spades round), and it needs at least 3 players still in and 2
           cards in both your hands.
         </li>
         <li>
@@ -432,17 +432,13 @@ export function Help({ className }: { className?: string }) {
           Your cards stay in your hand, and nobody sees what anyone picked, only who won.
         </li>
         <li>
-          If the ace player wins, the next player isn't allowed to call those aces. They can play or pass, and if they pass, the player after
-          them can still call it.
+          Whoever wins, one of the 4 cards (picked at random) is thrown out for good. The loser picks up the pile with the other 3 in it, plus
+          1 random card from the winner. The winner leads the next round, and 4 aces can't start a duel again for the rest of the game.
         </li>
+        <li>On a tie the 4 cards come off the pile and you each take 2 of them. The round carries on, and duels are still possible later.</li>
         <li>
-          If the next player wins, one of the 4 cards (picked at random) is thrown out for good, and the ace player takes the other 3 back
-          plus 1 random card from the winner. There's nothing left to call, so the winner just plays on.
-        </li>
-        <li>On a tie the 4 cards come off the pile and you each take 2 of them. There's nothing left to call, so the next player plays on.</li>
-        <li>
-          Starting a duel doesn't say whether the aces were real, the fake ones get the duel too. To stop anyone from spamming it, there's
-          only one duel per round, and nobody can start two duels in a row (someone else has to start one in between).
+          Starting a duel doesn't say whether the aces were real, the fake ones get the duel too. To stop anyone from spamming it, there's only
+          one duel per round, and nobody can start two duels in a row (someone else has to start one in between).
         </li>
       </ul>
       <p>

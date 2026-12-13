@@ -141,7 +141,7 @@ export type GameEvent =
   | { type: 'duel'; by: string; vs: string; judge: string }
   | { type: 'duelEnd'; by: string; vs: string; winner: string | null }
   | { type: 'split'; by: string; vs: string }
-  | { type: 'burn'; by: string; vs: string; back: number; given: number }
+  | { type: 'burn'; winner: string; loser: string; taken: number; given: number }
   | { type: 'timeout'; by: string }
 
 export interface Game {
@@ -163,8 +163,8 @@ export interface Game {
   history: Action[]
   pending?: Pending | null
   peeks?: Peek[]
-  shield?: string | null
   dueled?: boolean
+  acesBurned?: boolean
   lastDuel?: string | null
   openingRound?: boolean
   gone?: string[]
@@ -257,8 +257,8 @@ function blankGame(players: Player[], turn: number, seed: number, rules: Rules):
     history: [],
     pending: null,
     peeks: [],
-    shield: null,
     dueled: false,
+    acesBurned: false,
     lastDuel: null,
     openingRound: true,
   }
@@ -415,7 +415,6 @@ function settle(game: Game, events: GameEvent[], now: number): boolean {
     return false
   }
   game.callOpen = false
-  game.shield = null
   const by = game.players[seatOf(game, last.by)]
   if (by.hand.length === 0) {
     return finish(game, by.id, events)
@@ -432,9 +431,24 @@ function endRound(game: Game) {
   game.callOpen = false
   game.rank = null
   game.passes = []
-  game.shield = null
   game.dueled = false
   game.openingRound = false
+}
+
+export function duelReady(game: Game, id: string, spend = MAX_PLAY): boolean {
+  if (!(game.rules ?? DEFAULT_RULES).aces || game.acesBurned || game.openingRound || game.openerPending || game.dueled || game.lastDuel === id || game.pending) {
+    return false
+  }
+  const seat = seatOf(game, id)
+  if (seat < 0) {
+    return false
+  }
+  const vs = nextSeat(game, seat)
+  const judge = nextSeat(game, vs)
+  if (vs === seat || judge === seat || judge === vs) {
+    return false
+  }
+  return game.players[seat].hand.length - spend >= 2 && game.players[vs].hand.length >= 2
 }
 
 export function play(game: Game, id: string, cards: Card[], claim: Rank, now: number): Result {
@@ -475,7 +489,7 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
       return { ok: false, error: 'the game always starts on aces' }
     }
     opener = true
-  } else if (game.rank && claim !== game.rank) {
+  } else if (game.rank && claim !== game.rank && !(claim === 'A' && cards.length === MAX_PLAY && duelReady(game, id))) {
     return { ok: false, error: `it's ${rankName(game.rank, 2)} right now` }
   }
   const events: GameEvent[] = []
@@ -491,14 +505,11 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
   game.rank = claim
   game.passes = []
   game.openerPending = false
-  game.shield = null
   game.turn = nextSeat(game, seat)
   events.push({ type: 'play', by: id, count: cards.length, claim, opener, fresh })
   const vs = game.players[game.turn].id
-  const duel = (game.rules ?? DEFAULT_RULES).aces && claim === 'A' && cards.length === MAX_PLAY && !opener
   const judge = game.players[nextSeat(game, game.turn)]
-  const armed = player.hand.length >= 2 && game.players[game.turn].hand.length >= 2 && judge.id !== id && judge.id !== vs
-  if (duel && armed && !game.openingRound && !game.dueled && game.lastDuel !== id && vs !== id && !game.pending) {
+  if (claim === 'A' && cards.length === MAX_PLAY && !opener && duelReady(game, id, 0)) {
     game.dueled = true
     game.lastDuel = id
     game.pending = { kind: 'duel', by: id, vs, judge: judge.id, until: now + PICK_MS, picks: {} }
@@ -572,9 +583,6 @@ export function callBluff(game: Game, id: string, rand?: () => number, now = 0):
   }
   if (callerSeat !== game.turn) {
     return { ok: false, error: "only the next player can call" }
-  }
-  if (game.shield === id) {
-    return { ok: false, error: "you lost the duel, so you can't call this one" }
   }
   const checked = last.cards.filter((c) => !(last.opener && c === OPENER))
   const rules = game.rules ?? DEFAULT_RULES
@@ -710,10 +718,8 @@ function endDuel(game: Game, p: Extract<Pending, { kind: 'duel' }>): GameEvent[]
   if (!last) {
     return events
   }
-  if (winner === p.by) {
-    game.shield = p.vs
-  } else if (winner === p.vs) {
-    events.push(burn(game, p, last))
+  if (winner) {
+    events.push(burn(game, winner, winner === p.by ? p.vs : p.by, last))
   } else {
     events.push(split(game, p, last))
   }
@@ -726,24 +732,28 @@ function unpile(game: Game, last: Play) {
     endRound(game)
   } else {
     game.lastPlay = game.pile[game.pile.length - 1]
+    game.rank = game.lastPlay.claim
     game.callOpen = false
-    game.shield = null
   }
 }
 
-function burn(game: Game, p: Extract<Pending, { kind: 'duel' }>, last: Play): GameEvent {
-  const aces = game.players[seatOf(game, p.by)]
-  const winner = game.players[seatOf(game, p.vs)]
-  const back = shuffle(last.cards, () => nextRand(game)).slice(1)
+function burn(game: Game, winnerId: string, loserId: string, last: Play): GameEvent {
+  const winner = game.players[seatOf(game, winnerId)]
+  const loser = game.players[seatOf(game, loserId)]
+  const burned = last.cards[Math.floor(nextRand(game) * last.cards.length)]
+  last.cards = last.cards.filter((c) => c !== burned)
   game.discarded += 1
+  const taken = pileCards(game)
   let given: Card[] = []
   if (winner.hand.length > 1) {
     given = shuffle(winner.hand, () => nextRand(game)).slice(0, 1)
     winner.hand = winner.hand.filter((c) => !given.includes(c))
   }
-  aces.hand = sortHand([...aces.hand, ...back, ...given])
-  unpile(game, last)
-  return { type: 'burn', by: p.by, vs: p.vs, back: back.length, given: given.length }
+  loser.hand = sortHand([...loser.hand, ...taken, ...given])
+  endRound(game)
+  game.acesBurned = true
+  game.turn = seatOf(game, winnerId)
+  return { type: 'burn', winner: winnerId, loser: loserId, taken: taken.length, given: given.length }
 }
 
 function split(game: Game, p: Extract<Pending, { kind: 'duel' }>, last: Play): GameEvent {
@@ -847,9 +857,6 @@ export function quit(game: Game, id: string, now: number): Result {
   const p = game.pending
   if (p && (p.by === id || (p.kind === 'duel' && p.vs === id))) {
     game.pending = null
-  }
-  if (game.shield === id) {
-    game.shield = null
   }
   const left = game.players.filter((x) => inPlay(game, x.id)).sort((x, y) => x.hand.length - y.hand.length)
   if (left.length <= 2) {

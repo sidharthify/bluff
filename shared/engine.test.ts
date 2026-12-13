@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, auto, callBluff, Card, countsAs, deal, dump, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, quit, RANKS, replayOf, replaySteps, Rules, skip, wager } from './engine'
+import { act, Action, auto, callBluff, Card, countsAs, deal, dump, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, quit, RANKS, replayOf, replaySteps, Rules, skip, wager, duelReady } from './engine'
 
 const T = 100000
 
@@ -597,33 +597,55 @@ describe('aces', () => {
     expect(wager(g, 'p0', ['9D', '2C']).ok).toBe(true)
     expect(wager(g, 'p0', ['9D', '7C']).ok).toBe(false)
   })
-  it('shields the play from the next player if the ace player wins', () => {
+  it('burns one ace and hands the pile to the next player if the ace player wins', () => {
     const g = duel()
+    const before = total(g)
     wager(g, 'p0', ['9D', '2C'])
     expect(g.pending).toBeTruthy()
     const r = wager(g, 'p1', ['3H', '4C'])
-    expect(r.ok && r.events).toEqual([{ type: 'duelEnd', by: 'p0', vs: 'p1', winner: 'p0' }])
-    expect(g.players[0].hand).toEqual(expect.arrayContaining(['9D', '2C', '7C']))
-    expect(callBluff(g, 'p1', undefined, T + 30000).ok).toBe(false)
-    pass(g, 'p1', T + 30000)
-    expect(callBluff(g, 'p2', undefined, T + 31000).ok).toBe(true)
+    expect(r.ok && r.events).toEqual([
+      { type: 'duelEnd', by: 'p0', vs: 'p1', winner: 'p0' },
+      { type: 'burn', winner: 'p0', loser: 'p1', taken: 3, given: 1 },
+    ])
+    expect(g.players[0].hand.length).toBe(2)
+    expect(g.players[1].hand.length).toBe(8)
+    expect(g.discarded).toBe(1)
+    expect(g.pile.length).toBe(0)
+    expect(g.rank).toBe(null)
+    expect(g.turn).toBe(0)
+    expect(g.acesBurned).toBe(true)
+    expect(total(g)).toBe(before)
   })
-  it('burns one of the cards and hands the rest back plus one if the next player wins', () => {
+  it('burns one ace and hands the pile back to the ace player if they lose', () => {
     const g = duel()
     const before = total(g)
     wager(g, 'p0', ['2C', '7C'])
     const r = wager(g, 'p1', ['KD', '3H'])
-    expect(r.ok && r.events.map((e) => e.type)).toEqual(['duelEnd', 'burn'])
-    expect(r.ok && r.events[1]).toMatchObject({ type: 'burn', by: 'p0', vs: 'p1', back: 3, given: 1 })
-    expect(g.discarded).toBe(1)
+    expect(r.ok && r.events[1]).toEqual({ type: 'burn', winner: 'p1', loser: 'p0', taken: 3, given: 1 })
     expect(g.players[0].hand.length).toBe(7)
     expect(g.players[0].hand.filter((c) => ['AH', 'AC', 'AD', '5C'].includes(c)).length).toBe(3)
     expect(g.players[1].hand.length).toBe(3)
-    expect(g.pile.length).toBe(0)
-    expect(g.rank).toBe(null)
     expect(g.turn).toBe(1)
     expect(total(g)).toBe(before)
-    expect(play(g, 'p1', [g.players[1].hand[0]], '3', T + 30000).ok).toBe(true)
+    expect(duelReady(g, 'p1', 0)).toBe(false)
+  })
+  it('lets you claim 4 aces in any round, but only as a duel', () => {
+    const g = duel()
+    const sevens = lead([['AH', 'AC', 'AD', '5C', '9D', '2C', '7C'], ['3H', 'KD', '4C', '2D'], ['9H', '9S', '2H', 'KC', 'KS', 'KH'], ['4H', '4S']], FACES)
+    sevens.openingRound = false
+    sevens.turn = 3
+    play(sevens, 'p3', ['4H'], '7', T)
+    pass(sevens, 'p3', T)
+    expect(play(sevens, 'p0', ['AH', 'AC', 'AD'], 'A', T + 2000).ok).toBe(false)
+    expect(play(sevens, 'p0', ['AH', 'AC', 'AD', '5C'], 'A', T + 2000).ok).toBe(true)
+    expect(sevens.pending).toMatchObject({ kind: 'duel', by: 'p0', vs: 'p1' })
+    expect(callBluff(sevens, 'p1', undefined, T + 5000).ok).toBe(false)
+    wager(sevens, 'p0', ['2C', '7C'])
+    wager(sevens, 'p1', ['2D', '3H'])
+    expect(sevens.rank).toBe('7')
+    expect(sevens.lastPlay?.by).toBe('p3')
+    expect(play(sevens, 'p1', sevens.players[1].hand.slice(0, 4), 'A', T + 9000).ok).toBe(false)
+    expect(g.pending).toBeTruthy()
   })
   it('splits the 4 cards 2 each on a tie', () => {
     const g = duel()
@@ -646,13 +668,7 @@ describe('aces', () => {
     expect(r.ok && r.events[0].type).toBe('duelEnd')
     expect(g.pending).toBeFalsy()
   })
-  it('only runs once per round and not twice in a row for the same player', () => {
-    const g = duel()
-    auto(g, T + PICK_MS)
-    expect(g.pending).toBeFalsy()
-    expect(play(g, 'p1', [g.players[1].hand[0]], 'A', T + 40000).ok).toBe(true)
-    expect(g.pending).toBeFalsy()
-  })
+
 })
 
 describe('timeouts', () => {

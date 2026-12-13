@@ -312,8 +312,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           const both = e.by === f.view.you || e.vs === f.view.you ? `you and ${nameOf(e.by === f.view.you ? e.vs : e.by)}` : `${nameOf(e.by)} and ${nameOf(e.vs)}`
           pushLog({ kind: 'note', text: `${both} took 2 of the aces each`, badge: 'duel' })
         } else if (e.type === 'burn') {
-          const who = e.by === f.view.you ? 'you take' : `${nameOf(e.by)} takes`
-          pushLog({ kind: 'note', who: e.vs, text: `burned one of the aces, ${who} ${e.back + e.given} back`, badge: 'duel' })
+          pushLog({ kind: 'caught', who: e.loser, text: `${e.loser === f.view.you ? 'pick' : 'picks'} up ${e.taken + e.given}, one ace burned`, badge: 'duel' })
         }
       }
       frameAt.current = f.at
@@ -398,8 +397,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const fresh = view.rank === null && !view.openerPending
   const lastPlay = view.pile.length ? view.pile[view.pile.length - 1] : null
   const locked = performance.now() < windowEnd
-  const shielded = view.shield === view.you
-  const canCall = view.callOpen && lastPlay !== null && lastPlay.by !== view.you && view.turn === view.you && view.phase === 'playing' && !reveal && !pending && !shielded
+  const canCall = view.callOpen && lastPlay !== null && lastPlay.by !== view.you && view.turn === view.you && view.phase === 'playing' && !reveal && !pending
   const forcedLead = view.rank !== null && lastPlay === null && !view.openerPending
   const effectiveClaim: Rank | null = view.openerPending ? 'A' : view.rank ?? claim
   const mustAS = myTurn && view.openerPending && hand.includes(OPENER)
@@ -442,6 +440,13 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       return
     }
     send({ t: 'play', cards: selected, claim: effectiveClaim })
+    setSelected([])
+  }
+  const doDuel = () => {
+    if (!myTurn || locked || selected.length !== MAX_PLAY) {
+      return
+    }
+    send({ t: 'play', cards: selected, claim: 'A' })
     setSelected([])
   }
   const doPass = () => {
@@ -570,8 +575,6 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       turnHint = 'play the ace of spades'
     } else if (forcedLead && view.rank) {
       turnHint = `you have to lead ${plural(view.rank)}`
-    } else if (shielded && view.rank) {
-      turnHint = `you lost the duel, so play ${plural(view.rank)} or pass`
     } else if (fresh && selected.length === 0) {
       turnHint = 'pick cards'
     } else if (fresh && !claim) {
@@ -971,6 +974,11 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                       ? `play ${selected.length}`
                       : `play ${countWords(selected.length, effectiveClaim)}`}
                 </Button>
+                {view.duelReady && selected.length === MAX_PLAY ? (
+                  <Button color="red" big disabled={locked} onClick={doDuel} className={locked ? 'locked' : ''}>
+                    4 aces, duel
+                  </Button>
+                ) : null}
                 {lastPlay !== null ? (
                   <Button color="gray" big disabled={!canPass} onClick={doPass} hint="P" className={locked ? 'locked' : ''}>
                     pass

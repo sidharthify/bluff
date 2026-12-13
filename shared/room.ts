@@ -1,7 +1,7 @@
 import { botName, BotLevel, Persona } from './bot'
 import { CAST, characterOf, levelOf } from './cast'
 import { finish, MAX_TOURNEY_ROUNDS, MIN_TOURNEY_PLAYERS, MIN_TOURNEY_ROUNDS, newTournament, ranked, recordGame, Tournament } from './tourney'
-import { Action, act, Card, countsAs, inPlay, TURN_MS, rankOf, sortHand, CALL_WINDOW_MS, DEFAULT_RULES, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
+import { Action, act, Card, countsAs, inPlay, TURN_MS, rankOf, sortHand, CALL_WINDOW_MS, DEFAULT_RULES, duelReady, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
 
 export interface Seat {
   id: string
@@ -117,7 +117,7 @@ export interface View {
   replay: Replay | null
   pending: PendingView | null
   seen: SeenView[]
-  shield: string | null
+  duelReady: boolean
   record: boolean
   tourneyRounds: number
   tourney: TourneyView | null
@@ -698,7 +698,7 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     replay: room.phase === 'playing' ? null : room.replay ?? null,
     pending,
     seen,
-    shield: g ? g.shield ?? null : null,
+    duelReady: g ? g.rank !== 'A' && duelReady(g, id) : false,
     record: room.record === true,
     tourneyRounds: room.tourneyRounds ?? 0,
     tourneyGame: room.tourneyGame === true,
