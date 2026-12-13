@@ -652,7 +652,8 @@ export function callBluff(game: Game, id: string, rand?: () => number, now = 0):
   if (!game.loser && big && !bluff && rules.kings && last.claim === 'K' && callerHand.length > 0 && winnerPlayer.hand.length > 0) {
     game.pending = { kind: 'peek', by: last.by, of: id, hand: shuffle(callerHand, () => nextRand(game)), until: now + PICK_MS }
   }
-  if (!game.loser && big && bluff && rules.queens && last.claim === 'Q' && game.players[next].id !== last.by) {
+  const queens = last.cards.some((c) => countsAs(c, 'Q', rules))
+  if (!game.loser && big && bluff && queens && rules.queens && last.claim === 'Q' && game.players[next].id !== last.by) {
     game.pending = { kind: 'force', by: last.by, next: game.players[next].id, until: now + PICK_MS }
   }
   if (!game.loser && pick > 0) {

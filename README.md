@@ -80,9 +80,9 @@ It works whether your jacks were real or not. My first idea was to only reward a
 
 ### queens
 
-If you play 2 or more cards as queens, get called, and at least one of them isn't a queen, you pick up the pile like normal (heat and all), but you also get to pick the rank for the next round instead of the person who caught you. Whoever leads next (the caller, or the person after them if being right put them out) has to start on that rank. They can't pass because they're starting the round, and they can't pick their own rank, so if they don't have the one you picked, their first play has to be a lie, and you're usually the one sitting right there to call it.
+If you play 2 or more cards as queens with at least one real queen in there, get called, and at least one of them isn't a queen, you pick up the pile like normal (heat and all), but you also get to pick the rank for the next round instead of the person who caught you. Whoever leads next (the caller, or the person after them if being right put them out) has to start on that rank. They can't pass because they're starting the round, and they can't pick their own rank, so if they don't have the one you picked, their first play has to be a lie, and you're usually the one sitting right there to call it.
 
-You also just picked up the whole pile, so you know a lot of cards at that point. If you're holding all 4 of something, picking that rank means their first play is a guaranteed lie. With halves on a 6 counts as a queen, so a 6 in there doesn't make it a lie.
+All fake queens get nothing, you have to actually have a queen in there. You also just picked up the whole pile, so you know a lot of cards at that point. If you're holding all 4 of something, picking that rank means their first play is a guaranteed lie. With halves on a 6 counts as a queen, so a 6 in there doesn't make it a lie.
 
 ### kings
 

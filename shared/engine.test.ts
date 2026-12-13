@@ -583,6 +583,12 @@ describe('queens', () => {
     expect(play(g, 'p1', ['3H'], '3', T + 3000).ok).toBe(false)
     expect(play(g, 'p1', ['3H'], '7', T + 3000).ok).toBe(true)
   })
+  it('needs at least one real queen in there', () => {
+    const g = lead([['5C', '9D', '2H'], ['3H', '3D'], ['4H']], FACES)
+    play(g, 'p0', ['5C', '9D'], 'Q', T)
+    callBluff(g, 'p1', undefined, T + 2000)
+    expect(g.pending).toBeFalsy()
+  })
   it('does nothing when the queens were real', () => {
     const g = lead([['QH', 'QC', '9D'], ['3H', '3D'], ['4H']], FACES)
     play(g, 'p0', ['QH', 'QC'], 'Q', T)

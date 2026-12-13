@@ -386,8 +386,8 @@ export function Help({ className }: { className?: string }) {
       <p>Queens, get caught and you still get the last word.</p>
       <ul className="rules">
         <li>
-          Play 2 or more cards as queens, get called, and have at least one of them not be a queen (with halves on, a 6 counts as a queen,
-          so a 6 doesn't make it a lie).
+          Play 2 or more cards as queens with at least one real queen in there, get called, and have at least one of them not be a queen
+          (with halves on, a 6 counts as a queen). All fake queens get nothing.
         </li>
         <li>
           You pick up the pile like normal (heat and everything), but then you pick the rank for the next round instead of the person who
