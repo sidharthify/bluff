@@ -4523,8 +4523,23 @@ html[data-font='elite'] :is(input, button, .btn) {
 }
 
 .pips > span.on {
-  background: var(--gold);
-  box-shadow: 0 1px 0 var(--gold-dark);
+  background: var(--tone, var(--gold));
+  box-shadow: 0 1px 0 var(--tone-dark, var(--gold-dark));
+}
+
+.pips.tier-1 {
+  --tone: var(--green);
+  --tone-dark: var(--green-dark);
+}
+
+.pips.tier-2 {
+  --tone: var(--blue);
+  --tone-dark: var(--blue-dark);
+}
+
+.pips.tier-3 {
+  --tone: #e0574a;
+  --tone-dark: var(--red-dark);
 }
 
 .bot-chip {
@@ -4555,14 +4570,12 @@ html[data-font='elite'] :is(input, button, .btn) {
 }
 
 .bench-card {
-  --tone: var(--green);
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
   padding: 7px 9px 9px;
   border: 0;
-  border-top: 3px solid var(--tone);
   border-radius: var(--r-sm);
   background: var(--panel-dark);
   color: var(--text);
@@ -4571,14 +4584,6 @@ html[data-font='elite'] :is(input, button, .btn) {
   cursor: pointer;
   box-shadow: 0 3px 0 var(--shadow);
   transition: transform 0.12s, background 0.12s;
-}
-
-.bench-card.tier-2 {
-  --tone: var(--blue);
-}
-
-.bench-card.tier-3 {
-  --tone: var(--red);
 }
 
 .bench-card:hover:not(:disabled) {
@@ -4721,4 +4726,13 @@ html[data-font='elite'] :is(input, button, .btn) {
   .hurry-n {
     font-size: 22px;
   }
+}
+
+.bench-head .pips {
+  gap: 3px;
+}
+
+.bench-head .pips > span {
+  width: 8px;
+  height: 8px;
 }
