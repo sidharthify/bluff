@@ -143,6 +143,7 @@ export type GameEvent =
   | { type: 'force'; by: string; next: string; rank: Rank }
   | { type: 'duel'; by: string; vs: string }
   | { type: 'duelEnd'; by: string; vs: string; scores: [number, number]; winner: string | null }
+  | { type: 'burn'; by: string; vs: string; back: number; given: number }
   | { type: 'timeout'; by: string }
 
 export interface Game {
@@ -766,11 +767,31 @@ function endDuel(game: Game, p: Extract<Pending, { kind: 'duel' }>): GameEvent[]
   if (winner === p.by) {
     game.shield = p.vs
   } else if (winner === p.vs && last) {
-    const cards = shuffle(last.cards, () => nextRand(game)).slice(0, 2)
-    game.peeks = [...(game.peeks ?? []), { by: p.vs, of: p.by, from: 'play', cards, at: last.at }]
-    events.push({ type: 'peek', by: p.vs, of: p.by, from: 'play', count: cards.length })
+    events.push(burn(game, p, last))
   }
   return events
+}
+
+function burn(game: Game, p: Extract<Pending, { kind: 'duel' }>, last: Play): GameEvent {
+  const aces = game.players[seatOf(game, p.by)]
+  const winner = game.players[seatOf(game, p.vs)]
+  const back = shuffle(last.cards, () => nextRand(game)).slice(1)
+  game.discarded += 1
+  let given: Card[] = []
+  if (winner.hand.length > 1) {
+    given = shuffle(winner.hand, () => nextRand(game)).slice(0, 1)
+    winner.hand = winner.hand.filter((c) => !given.includes(c))
+  }
+  aces.hand = sortHand([...aces.hand, ...back, ...given])
+  game.pile = game.pile.filter((x) => x !== last)
+  if (game.pile.length === 0) {
+    endRound(game)
+  } else {
+    game.lastPlay = game.pile[game.pile.length - 1]
+    game.callOpen = false
+    game.shield = null
+  }
+  return { type: 'burn', by: p.by, vs: p.vs, back: back.length, given: given.length }
 }
 
 export function snap(game: Game, id: string, taps: number[]): Result {

@@ -601,20 +601,27 @@ describe('aces', () => {
     pass(g, 'p1', T + 30000)
     expect(callBluff(g, 'p2', undefined, T + 31000).ok).toBe(true)
   })
-  it('shows the next player 2 of the cards if they win', () => {
+  it('burns one of the cards and hands the rest back plus one if the next player wins', () => {
     const g = duel()
     const p = g.pending!
     if (p.kind !== 'duel') {
       return
     }
+    const before = total(g)
     snap(g, 'p0', [0])
     const r = snap(g, 'p1', perfect(p.seed))
-    expect(r.ok && r.events.map((e) => e.type)).toEqual(['duelEnd', 'peek'])
-    const seen = g.peeks![0]
-    expect(seen.by).toBe('p1')
-    expect(seen.cards.length).toBe(2)
-    expect(seen.cards.every((c) => ['AH', 'AC', 'AD', '5C'].includes(c))).toBe(true)
-    expect(callBluff(g, 'p1', undefined, T + 30000).ok).toBe(true)
+    expect(r.ok && r.events.map((e) => e.type)).toEqual(['duelEnd', 'burn'])
+    expect(r.ok && r.events[1]).toMatchObject({ type: 'burn', by: 'p0', vs: 'p1', back: 3, given: 1 })
+    expect(g.discarded).toBe(1)
+    expect(g.players[0].hand.length).toBe(5)
+    expect(g.players[0].hand.filter((c) => ['AH', 'AC', 'AD', '5C'].includes(c)).length).toBe(3)
+    expect(g.players[1].hand.length).toBe(1)
+    expect(g.pile.length).toBe(0)
+    expect(g.rank).toBe(null)
+    expect(g.turn).toBe(1)
+    expect(total(g)).toBe(before)
+    expect(callBluff(g, 'p1', undefined, T + 30000).ok).toBe(false)
+    expect(play(g, 'p1', g.players[1].hand, '3', T + 30000).ok).toBe(true)
   })
   it('only runs once per round and not twice in a row for the same player', () => {
     const g = duel()
