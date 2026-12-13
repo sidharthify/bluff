@@ -135,8 +135,12 @@ function Title() {
           </motion.span>
         ))}
       </h1>
-      <motion.span className="hi title-hi" lang="hi" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }}>
-        झांसा
+      <motion.span className="hi title-hi" lang="hi" aria-label="झांसा" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }}>
+        {['झां', 'सा'].map((g, i) => (
+          <span key={g} className="wobble-hi" aria-hidden="true" style={{ animationDelay: `${(i + 5) * -0.35}s` }}>
+            {g}
+          </span>
+        ))}
       </motion.span>
     </div>
   )

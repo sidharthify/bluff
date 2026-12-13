@@ -3553,6 +3553,23 @@ html[data-font='elite'] {
   font-size: 34px;
   margin-top: -14px;
   letter-spacing: 0.08em;
+  animation: glint 5.5s ease-in-out infinite;
+}
+
+.title-hi .wobble-hi {
+  display: inline-block;
+  animation: wobble-hi 2.8s ease-in-out infinite;
+}
+
+@keyframes wobble-hi {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-4px) rotate(3deg); }
+}
+
+@keyframes glint {
+  0%, 70%, 100% { filter: brightness(1); text-shadow: 0 3px 0 var(--shadow); }
+  78% { filter: brightness(1.45); text-shadow: 0 3px 0 var(--shadow), 0 0 14px rgba(212, 174, 85, 0.55); }
+  86% { filter: brightness(1); text-shadow: 0 3px 0 var(--shadow); }
 }
 
 .btn .hi {
