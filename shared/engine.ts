@@ -122,7 +122,7 @@ export type Pending =
 export interface Peek {
   by: string
   of: string
-  from: 'hand' | 'play'
+  from: 'hand'
   cards: Card[]
   at: number
 }
@@ -139,7 +139,7 @@ export type GameEvent =
   | { type: 'quit'; by: string; count: number }
   | { type: 'deal'; by: string; count: number }
   | { type: 'dump'; by: string; card: Card }
-  | { type: 'peek'; by: string; of: string; from: 'hand' | 'play'; count: number }
+  | { type: 'peek'; by: string; of: string; from: 'hand'; count: number }
   | { type: 'force'; by: string; next: string; rank: Rank }
   | { type: 'duel'; by: string; vs: string }
   | { type: 'duelEnd'; by: string; vs: string; scores: [number, number]; winner: string | null }

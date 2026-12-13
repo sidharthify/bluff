@@ -629,10 +629,6 @@ function shouldCall(game: Game, me: string, level: BotLevel, mind: Mind, persona
   if (!last || !game.callOpen || last.by === me || game.shield === me) {
     return false
   }
-  const saw = (game.peeks ?? []).find((p) => p.by === me && p.from === 'play' && p.of === last.by && p.at === last.at)
-  if (saw && level !== 'easy') {
-    return saw.cards.some((c) => !countsAs(c, last.claim, game.rules))
-  }
   if (level === 'easy') {
     const n = last.cards.length - (last.opener ? 1 : 0)
     const myHand = game.players.find((x) => x.id === me)!.hand

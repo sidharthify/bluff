@@ -330,7 +330,7 @@ export function SeenCards({ seen, nameOf, onDone }: { seen: SeenView; nameOf: Na
           ))}
         </div>
         <p className="ab-text">
-          {seen.from === 'hand' ? `${of} ${of === 'you' ? 'have' : 'has'} ${/^[aeiou]/.test(rankName(rankOf(seen.cards[0]), 1)) ? 'an' : 'a'} ${rankName(rankOf(seen.cards[0]), 1)}` : `2 of the 4 cards ${of} called aces`}
+          {`${of} ${of === 'you' ? 'have' : 'has'} ${/^[aeiou]/.test(rankName(rankOf(seen.cards[0]), 1)) ? 'an' : 'a'} ${rankName(rankOf(seen.cards[0]), 1)}`}
         </p>
       </motion.div>
     </motion.div>

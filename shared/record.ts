@@ -94,7 +94,7 @@ function describe(e: GameEvent, nameOf: (id: string) => string): string {
     case 'dump':
       return `${nameOf(e.by)} dumped ${e.card} face up`
     case 'peek':
-      return `${nameOf(e.by)} saw ${e.count} of ${nameOf(e.of)}'s cards (${e.from})`
+      return `${nameOf(e.by)} peeked at ${e.count} of ${nameOf(e.of)}'s cards`
     case 'force':
       return `${nameOf(e.by)} made ${nameOf(e.next)} lead ${e.rank}`
     case 'duel':

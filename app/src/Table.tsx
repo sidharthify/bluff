@@ -278,7 +278,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           pushLog({ kind: 'extra', who: e.by, text: 'dumped one more face up', badge: `jacks, ${rankName(rankOf(e.card), 1)}` })
         } else if (e.type === 'peek') {
           const of = e.of === f.view.you ? 'your' : `${nameOf(e.of)}'s`
-          pushLog({ kind: 'note', who: e.by, text: e.from === 'hand' ? `peeked at one of ${of} cards` : `saw 2 of ${of} aces`, badge: e.from === 'hand' ? 'kings' : 'duel' })
+          pushLog({ kind: 'note', who: e.by, text: `peeked at one of ${of} cards`, badge: 'kings' })
         } else if (e.type === 'force') {
           sfx.select()
           showBanner({ big: plural(e.rank), small: e.next === f.view.you ? `${nameOf(e.by)} says you lead with these` : `${nameOf(e.by, true)} picked for ${nameOf(e.next)}`, tone: 'gold' })

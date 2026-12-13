@@ -53,7 +53,7 @@ function describe(step: Shown, nameOf: (id: string) => string): string[] {
     } else if (e.type === 'dump') {
       out.push(`${nameOf(e.by)} got away with jacks and dumped ${rankName(rankOf(e.card), 1)} face up`)
     } else if (e.type === 'peek') {
-      out.push(e.from === 'hand' ? `${nameOf(e.by)} peeked at one of ${nameOf(e.of)}'s cards` : `${nameOf(e.by)} saw 2 of ${nameOf(e.of)}'s aces`)
+      out.push(`${nameOf(e.by)} peeked at one of ${nameOf(e.of)}'s cards`)
     } else if (e.type === 'force') {
       out.push(`${nameOf(e.by)} made ${nameOf(e.next)} lead ${rankName(e.rank, 2)}`)
     } else if (e.type === 'duel') {

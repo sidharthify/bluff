@@ -88,7 +88,7 @@ export type PendingView =
 
 export interface SeenView {
   of: string
-  from: 'hand' | 'play'
+  from: 'hand'
   cards: Card[]
 }
 
