@@ -167,6 +167,7 @@ Everything runs on one Cloudflare Worker at [bluff.sidharthify.tech](https://blu
 - `shared/bot.ts` is the bots, with tests next to it
 - `worker/` is the room server
 - `app/` is everything you see
+- `assets/` is the art, the music and the background shaders
 
 ## hosting
 
@@ -178,3 +179,7 @@ npm run deploy
 That builds the site and pushes it along with the worker. If your Cloudflare login has more than one account, set `CLOUDFLARE_ACCOUNT_ID` to the one that owns the domain. The domain is set in `worker/wrangler.toml`, change it if you're running your own copy.
 
 The music is ["Apes n' Japes"](https://soundcloud.com/siddhi-846244093/apes-n-japes) by Siddhi (me), and it's up on SoundCloud if you want it outside the game. It used to be the Balatro OST, which obviously wasn't mine, so I made my own. It's a lofi loop in 7/4 on raga Kafi, with a vibraphone on the tune, a tanpura drone, a walking bass and finger snaps, and it wobbles a little like an old tape.
+
+## license
+
+The code is MIT (see `LICENSE`), so take it apart, fork it, run your own server, whatever you want. The art, the music and the background shaders (everything in `assets/`, plus the screenshots in `docs/`) are CC BY-NC-SA 4.0 instead (see `LICENSE-ASSETS`), which means you can use them in mods and fan stuff as long as you credit me, keep it non-commercial and share your changes the same way. I just don't want someone putting a reskin of this up on a store and charging for my song. The fonts aren't mine, they keep their own licenses.
