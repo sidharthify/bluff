@@ -335,11 +335,14 @@ export function seenBy(game: Game, me: string, deep: boolean): Seen {
   return { where: mind.where, lies, calls }
 }
 
-interface Persona {
+export interface Persona {
   nerve: number
   suspicion: number
   trick: number
   temper: number
+  calls: number
+  tell: number
+  fake: number
 }
 
 function hashOf(s: string): number {
@@ -357,9 +360,17 @@ function personaOf(me: string, level: BotLevel): Persona {
   const c = hashOf(`${me}c`)
   const d = hashOf(`${me}d`)
   if (level === 'easy') {
-    return { nerve: 0.8 + a * 0.8, suspicion: (b - 0.5) * 0.3, trick: 0, temper: 0.5 + c }
+    return { nerve: 0.8 + a * 0.8, suspicion: (b - 0.5) * 0.3, trick: 0, temper: 0.5 + c, calls: 1, tell: 1.7, fake: 0 }
   }
-  return { nerve: 0.75 + a * 0.55, suspicion: (b - 0.5) * 0.12, trick: level === 'hard' ? 0.5 + c * 0.7 : 0.3 + c * 0.4, temper: 0.3 + d * 0.6 }
+  return {
+    nerve: 0.75 + a * 0.55,
+    suspicion: (b - 0.5) * 0.12,
+    trick: level === 'hard' ? 0.5 + c * 0.7 : 0.3 + c * 0.4,
+    temper: 0.3 + d * 0.6,
+    calls: 1,
+    tell: level === 'normal' ? 1.25 : 1,
+    fake: level === 'hard' ? 0.15 : 0,
+  }
 }
 
 function maxOf(rules: Rules, rank: Rank): number {
@@ -628,10 +639,10 @@ function shouldCall(game: Game, me: string, level: BotLevel, mind: Mind, persona
     const mine = myHand.filter((c) => countsAs(c, last.claim, game.rules)).length
     const counted = claimedThisRound(mind, last.claim)
     if (n > 0 && counted + mine > maxOf(game.rules, last.claim)) {
-      return rand() < 0.85
+      return rand() < 0.85 * Math.min(1, persona.calls)
     }
     const claimer = game.players.find((x) => x.id === last.by)!
-    let p = n <= 0 ? 0 : [0, 0.1, 0.13, 0.2, 0.28][Math.min(4, n)]
+    let p = n <= 0 ? 0 : [0, 0.1, 0.13, 0.2, 0.28][Math.min(4, n)] * persona.calls
     if (claimer.hand.length === 0) {
       p += 0.3
     }
@@ -806,7 +817,7 @@ function rate(game: Game, me: string, mind: Mind, level: BotLevel, persona: Pers
     }
   }
   if (lie) {
-    value -= (1 - persona.nerve) * 1.2
+    value += (persona.nerve - 1) * 4
   }
   return { value, lie }
 }
@@ -987,27 +998,20 @@ function onPending(game: Game, me: string, level: BotLevel, rand: () => number):
   return { t: 'snap', taps }
 }
 
-function paceOf(level: BotLevel, move: BotMove, lie: boolean, rand: () => number): number {
+function paceOf(move: BotMove, lie: boolean, rand: () => number, persona: Persona): number {
   if (move.t !== 'play' && move.t !== 'pass') {
     return 1
   }
   const noise = 0.85 + rand() * 0.3
-  if (level === 'easy') {
-    return (lie ? 1.7 : 1) * noise
-  }
-  if (level === 'normal') {
-    return (lie ? 1.25 : 1) * noise
-  }
-  const r = rand()
-  if (r < 0.15) {
+  if (rand() < persona.fake) {
     return (lie ? 0.7 : 1.6) * noise
   }
-  return noise
+  return (lie ? persona.tell : 1) * noise
 }
 
 const TEMP: Record<BotLevel, number> = { easy: 1.6, normal: 0.7, hard: 0.3 }
 
-export function plan(game: Game, me: string, level: BotLevel, rand: () => number = Math.random): BotPlan | null {
+export function plan(game: Game, me: string, level: BotLevel, rand: () => number = Math.random, style?: Persona): BotPlan | null {
   if (game.loser) {
     return null
   }
@@ -1018,7 +1022,7 @@ export function plan(game: Game, me: string, level: BotLevel, rand: () => number
   if (game.players[game.turn]?.id !== me) {
     return null
   }
-  const persona = personaOf(me, level)
+  const persona = style ?? personaOf(me, level)
   const mind = mindOf(game, me)
   if (shouldCall(game, me, level, mind, persona, rand)) {
     return { move: { t: 'call' }, pace: 1 }
@@ -1028,19 +1032,19 @@ export function plan(game: Game, me: string, level: BotLevel, rand: () => number
   const isLie = (m: BotMove) => m.t === 'play' && m.cards.some((c) => !countsAs(c, m.claim, rules) && !(game.openerPending && c === OPENER))
   if (game.openerPending) {
     const move = opener(game, me, level, rand)
-    return { move, pace: paceOf(level, move, isLie(move), rand) }
+    return { move, pace: paceOf(move, isLie(move), rand, persona) }
   }
   const m = mind
   if (game.lastPlay && game.lastPlay.by === me && game.rank) {
     const opts = followOptions(game, me, m, level, persona, rand)
     const choice = pick(opts, TEMP[level], rand)
-    return { move: choice.move, pace: paceOf(level, choice.move, choice.lie, rand) }
+    return { move: choice.move, pace: paceOf(choice.move, choice.lie, rand, persona) }
   }
   let opts: Option[]
   if (game.rank === null) {
     if (hand.length <= MAX_PLAY && new Set(hand.map(rankOf)).size === 1) {
       const move: BotMove = { t: 'play', cards: [...hand], claim: rankOf(hand[0]) }
-      return { move, pace: paceOf(level, move, false, rand) }
+      return { move, pace: paceOf(move, false, rand, persona) }
     }
     opts = leadOptions(game, me, m, level, persona, rand)
   } else {
@@ -1055,10 +1059,10 @@ export function plan(game: Game, me: string, level: BotLevel, rand: () => number
   } else if (game.rank === null) {
     m.plan = null
   }
-  return { move: choice.move, pace: paceOf(level, choice.move, choice.lie, rand) }
+  return { move: choice.move, pace: paceOf(choice.move, choice.lie, rand, persona) }
 }
 
-export function decide(game: Game, me: string, level: BotLevel, rand: () => number = Math.random): BotMove | null {
-  const p = plan(game, me, level, rand)
+export function decide(game: Game, me: string, level: BotLevel, rand: () => number = Math.random, style?: Persona): BotMove | null {
+  const p = plan(game, me, level, rand, style)
   return p ? p.move : null
 }
