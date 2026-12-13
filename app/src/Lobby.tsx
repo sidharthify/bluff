@@ -59,16 +59,16 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
           </span>
         </div>
         <ul className="seat-list">
-          <AnimatePresence initial={false}>
+          <AnimatePresence initial={false} mode="popLayout">
             {view.seats.map((s, i) => (
               <motion.li
                 key={s.id}
                 className={s.connected ? '' : 'gone'}
-                layout
+                layout="position"
                 initial={{ x: -40, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
-                exit={{ x: 40, opacity: 0 }}
-                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                exit={{ x: 40, opacity: 0, transition: { duration: 0.16, ease: 'easeIn' } }}
+                transition={{ type: 'spring', stiffness: 520, damping: 34, restDelta: 0.5, restSpeed: 10 }}
               >
                 <span className="dot" style={{ background: SEAT_COLORS[i % SEAT_COLORS.length] }} />
                 <span className="seat-name">{s.name}</span>
