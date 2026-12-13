@@ -10,6 +10,7 @@ import { AbilityLayer, SeenCards } from './Abilities'
 import { sfx } from './audio'
 import { kickBackground, setHeat } from './Background'
 import { downloadGame } from './download'
+import { TourneyResults, TourneyTable } from './Tourney'
 import { ReplayViewer } from './Replay'
 import { PixelFire, StreakBurst } from './Streak'
 import { AudioControls, Button, Help, Pips, placeName, SEAT_COLORS, SettingsButton, useCompact } from './ui'
@@ -72,6 +73,8 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   const [view, setView] = useState<View>(() => frames.current[frames.current.length - 1].view)
   const [reveal, setReveal] = useState<{ key: number; ev: CallEvent } | null>(null)
   const [watching, setWatching] = useState(false)
+  const [results, setResults] = useState(false)
+  const shownFor = useRef('')
   const [banner, setBanner] = useState<Banner | null>(null)
   const [bubbles, setBubbles] = useState<Bubble[]>([])
   const [log, setLog] = useState<LogLine[]>([])
@@ -349,6 +352,27 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     const t = setTimeout(() => rerender((n) => n + 1), left + 20)
     return () => clearTimeout(t)
   }, [windowEnd])
+
+  useEffect(() => {
+    const t = view.tourney
+    if (!t || !t.done || !view.tourneyGame || view.phase !== 'over' || reveal) {
+      return
+    }
+    const key = `${t.rounds}-${t.played}-${view.round}`
+    if (shownFor.current === key) {
+      return
+    }
+    const id = window.setTimeout(() => {
+      shownFor.current = key
+      setResults(true)
+    }, 3200)
+    return () => window.clearTimeout(id)
+  }, [view.tourney, view.tourneyGame, view.phase, view.round, reveal])
+  useEffect(() => {
+    if (view.phase === 'playing') {
+      setResults(false)
+    }
+  }, [view.phase])
 
   const pending = view.pending ?? null
   const myTurn = view.turn === view.you && view.phase === 'playing' && !reveal && !pending
@@ -1031,7 +1055,8 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       <AnimatePresence>{burst ? <StreakBurst key={burst.key} level={burst.level} lost={burst.lost} onDone={() => setBurst(null)} /> : null}</AnimatePresence>
 
       <AnimatePresence>
-        {view.phase === 'over' && !reveal && !watching ? <GameOver view={view} send={send} nameOf={nameOf} colorOf={colorOf} onReplay={() => setWatching(true)} /> : null}
+        {view.phase === 'over' && !reveal && !watching && !results ? <GameOver view={view} send={send} nameOf={nameOf} colorOf={colorOf} onReplay={() => setWatching(true)} onResults={() => setResults(true)} /> : null}
+        {results && view.tourney ? <TourneyResults key="results" view={view} onClose={() => setResults(false)} /> : null}
         {watching && view.replay ? <ReplayViewer key="replay" replay={view.replay} you={view.you} onClose={() => setWatching(false)} /> : null}
       </AnimatePresence>
 
@@ -1599,14 +1624,17 @@ function GameOver({
   nameOf,
   colorOf,
   onReplay,
+  onResults,
 }: {
   view: View
   send: Room['send']
   nameOf: (id: string | null, cap?: boolean) => string
   colorOf: (id: string) => string
   onReplay: () => void
+  onResults: () => void
 }) {
   const isHost = view.host === view.you
+  const t = view.tourneyGame ? view.tourney : null
   const won = view.winner === view.you
   const ranked = useMemo(() => {
     const placeOf = (id: string) => {
@@ -1651,6 +1679,7 @@ function GameOver({
             </motion.li>
           ))}
         </ul>
+        {t ? <TourneyTable view={view} /> : null}
         {view.replay ? (
           <div className="over-links">
             <button className="link replay-link" onClick={onReplay}>
@@ -1663,7 +1692,29 @@ function GameOver({
             ) : null}
           </div>
         ) : null}
-        {isHost ? (
+        {t && t.done ? (
+          <div className="over-actions">
+            <Button color="orange" big onClick={onResults}>
+              final results
+            </Button>
+            {isHost ? (
+              <Button color="gray" onClick={() => send({ t: 'lobby' })}>
+                back to lobby
+              </Button>
+            ) : null}
+          </div>
+        ) : t && isHost ? (
+          <div className="over-actions">
+            <Button color="blue" big onClick={() => send({ t: 'start' })}>
+              next game, {t.played + 1} of {t.rounds}
+            </Button>
+            <Button color="gray" onClick={() => send({ t: 'lobby' })}>
+              end tournament
+            </Button>
+          </div>
+        ) : t ? (
+          <div className="waiting">waiting for the host to deal game {t.played + 1}<span className="dots" /></div>
+        ) : isHost ? (
           <div className="over-actions">
             <Button color="blue" big onClick={() => send({ t: 'start' })}>
               deal again

@@ -7,11 +7,16 @@ import type { Status } from './net'
 import { AudioControls, Button, Help, Pips, SEAT_COLORS, SettingsButton, Switch } from './ui'
 import { ReplayViewer } from './Replay'
 import { downloadGame } from './download'
+import { TourneyResults, TourneySetup } from './Tourney'
+import { MIN_TOURNEY_PLAYERS } from '../../shared/tourney'
 
 export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: ClientMsg) => void; status: Status; onLeave: () => void }) {
   const [copied, setCopied] = useState(false)
   const [watching, setWatching] = useState(false)
   const [bench, setBench] = useState(false)
+  const [results, setResults] = useState(false)
+  const tourney = view.tourneyRounds > 0
+  const need = tourney ? MIN_TOURNEY_PLAYERS : 2
   const isHost = view.host === view.you
   const here = view.seats.filter((s) => s.connected).length
   const host = view.seats.find((s) => s.id === view.host)
@@ -136,6 +141,7 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
             </AnimatePresence>
           </>
         ) : null}
+        <TourneySetup view={view} send={send} isHost={isHost} />
         <div className="section-head">
           <span>house rules</span>
           {!isHost ? <span>{host ? host.name : 'the host'} picks</span> : null}
@@ -204,8 +210,8 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
         </div>
         <div className="lobby-actions">
           {isHost ? (
-            <Button color="blue" big disabled={here < 2} onClick={() => send({ t: 'start' })}>
-              {here < 2 ? 'need one more person' : 'deal'}
+            <Button color="blue" big disabled={here < need} onClick={() => send({ t: 'start' })}>
+              {here < need ? (need - here === 1 ? 'need one more person' : `need ${need - here} more people`) : tourney ? `start the tournament, ${view.tourneyRounds} games` : 'deal'}
             </Button>
           ) : (
             <div className="waiting">waiting for {host ? host.name : 'the host'} to deal<span className="dots" /></div>
@@ -227,10 +233,16 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
             download last game
           </button>
         ) : null}
+        {view.tourney && view.tourney.done ? (
+          <button className="toggle" onClick={() => setResults(true)}>
+            tournament results
+          </button>
+        ) : null}
         <button className="toggle danger" onClick={onLeave}>
           leave
         </button>
       </div>
+      <AnimatePresence>{results && view.tourney ? <TourneyResults view={view} onClose={() => setResults(false)} /> : null}</AnimatePresence>
       <AnimatePresence>{watching && view.replay ? <ReplayViewer replay={view.replay} you={view.you} onClose={() => setWatching(false)} /> : null}</AnimatePresence>
     </div>
   )
