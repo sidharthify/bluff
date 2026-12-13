@@ -97,7 +97,7 @@ If you play exactly 4 cards as aces (real or not), a snap duel starts between yo
 There's a 3 second countdown and then 15 seconds of cards flipping one at a time, about one a second at the start and close to two a second by the end, with the card before it shown smaller on the side. You hit snap (or space) when a card is the same rank as the one before it. A right snap is +1 and a wrong one is -1, so just mashing the button loses you points. Both of you get the exact same cards in the exact same order and each of you plays it on your own screen, so a bad connection doesn't cost you anything, and you don't see each other's score until it's done.
 
 - If the ace player wins, the next player isn't allowed to call those aces. They can still play or pass, and if they pass, the person after them can call it like normal.
-- If the next player wins, they get shown 2 of the 4 cards (picked at random, and only they see them) before deciding whether to call.
+- If the next player wins, one of the 4 cards (picked at random) gets thrown out of the game for good, and the ace player takes the other 3 back into their hand along with 1 random card from the winner's hand (unless that's the winner's last card). Nothing is left to call, so the winner just plays on, and if those aces had started the round they start a fresh one.
 - A tie doesn't change anything.
 
 Fake aces get a duel too, so a duel starting doesn't tell anyone whether the aces were real. To stop someone from just spamming 4 aces every turn, there's only one duel a round and nobody can start two in a row (someone else has to start one in between).
