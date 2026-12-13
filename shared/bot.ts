@@ -96,7 +96,6 @@ function cloneGameShell(game: Game): Game {
     pending: null,
     peeks: [],
     dueled: false,
-    lastDuel: null,
     openingRound: true,
   }
 }

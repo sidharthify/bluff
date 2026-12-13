@@ -436,7 +436,7 @@ export function Help({ className }: { className?: string }) {
         </li>
         <li>On a tie the 4 cards come off the pile and you each take 2 of them. The round carries on, and duels are still possible later.</li>
         <li>
-          Only the real 4 aces start a duel, 4 fake aces are just a normal play anyone can call. There's only one duel per round, and nobody can start two duels in a row (someone else has to start one in between).
+          Only the real 4 aces start a duel, 4 fake aces are just a normal play anyone can call. There's only one duel per round. Once a duel has a winner only 3 aces are left, so that's it for the game, but after a tie all 4 are still around and whoever gets them can duel again later.
         </li>
       </ul>
       <p>

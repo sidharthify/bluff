@@ -700,6 +700,8 @@ describe('aces', () => {
     wager(g, 'p0', ['2C', '7C'])
     const r = wager(g, 'p1', ['2D', '3H'])
     expect(r.ok && r.events.map((e) => e.type)).toEqual(['duelEnd', 'split'])
+    expect(g.acesBurned).toBeFalsy()
+    expect(duelReady(g, 'p0', 0)).toBe(true)
     expect(g.players[0].hand.length).toBe(5)
     expect(g.players[1].hand.length).toBe(6)
     expect([...g.players[0].hand, ...g.players[1].hand].filter((c) => ['AH', 'AC', 'AD', 'AS'].includes(c)).length).toBe(4)

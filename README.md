@@ -100,7 +100,7 @@ You both secretly put down 2 cards from your hand. Then the game looks at the ha
 - Once an ace has been burned like that, 4 aces never starts a duel again for the rest of the game, and aces go back to being a normal rank.
 - On a tie the 4 cards come off the pile and the two of you take 2 each. The round carries on with whatever rank it was before, and duels are still possible later.
 
-Only the real 4 aces start a duel, so a duel starting tells everyone you had them, and 4 fake aces are just a normal play that can be called. There's only one duel a round and nobody can start two in a row (someone else has to start one in between).
+Only the real 4 aces start a duel, so a duel starting tells everyone you had them, and 4 fake aces are just a normal play that can be called. There's only one duel a round, and once a duel has a winner it's over for good since only 3 aces are left, but after a tie all 4 are still around so whoever ends up with them can start another one later.
 
 ### if someone takes too long
 

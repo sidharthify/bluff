@@ -169,7 +169,6 @@ export interface Game {
   peeks?: Peek[]
   dueled?: boolean
   acesBurned?: boolean
-  lastDuel?: string | null
   openingRound?: boolean
   gone?: string[]
 }
@@ -264,7 +263,6 @@ function blankGame(players: Player[], turn: number, seed: number, rules: Rules):
     peeks: [],
     dueled: false,
     acesBurned: false,
-    lastDuel: null,
     openingRound: true,
   }
 }
@@ -469,7 +467,7 @@ export function realAces(cards: Card[]): boolean {
 }
 
 export function duelReady(game: Game, id: string, spend = MAX_PLAY): boolean {
-  if (!(game.rules ?? DEFAULT_RULES).aces || game.acesBurned || game.openingRound || game.openerPending || game.dueled || game.lastDuel === id || game.pending) {
+  if (!(game.rules ?? DEFAULT_RULES).aces || game.acesBurned || game.openingRound || game.openerPending || game.dueled || game.pending) {
     return false
   }
   const seat = seatOf(game, id)
@@ -544,7 +542,6 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
   const judge = game.players[nextSeat(game, game.turn)]
   if (claim === 'A' && realAces(cards) && !opener && duelReady(game, id, 0)) {
     game.dueled = true
-    game.lastDuel = id
     game.pending = { kind: 'duel', by: id, vs, judge: judge.id, until: now + PICK_MS, picks: {} }
     events.push({ type: 'duel', by: id, vs, judge: judge.id })
   }
