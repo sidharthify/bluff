@@ -114,6 +114,7 @@ export type Pending =
   | { kind: 'dump'; by: string; index: number; until: number }
   | { kind: 'peek'; by: string; of: string; hand: Card[]; until: number }
   | { kind: 'force'; by: string; next: string; until: number }
+  | { kind: 'give'; by: string; to: string; count: number; until: number; then: Pending | null }
   | { kind: 'duel'; by: string; vs: string; judge: string; until: number; picks: Record<string, Card[]> }
 
 export interface Peek {
@@ -138,6 +139,7 @@ export type GameEvent =
   | { type: 'dump'; by: string; card: Card }
   | { type: 'peek'; by: string; of: string; from: 'hand'; count: number }
   | { type: 'force'; by: string; next: string; rank: Rank }
+  | { type: 'give'; by: string; to: string; count: number }
   | { type: 'duel'; by: string; vs: string; judge: string }
   | { type: 'duelEnd'; by: string; vs: string; winner: string | null }
   | { type: 'split'; by: string; vs: string }
@@ -184,6 +186,7 @@ export type Action =
   | { t: 'dump'; id: string; card: Card }
   | { t: 'peek'; id: string; slot: number }
   | { t: 'force'; id: string; rank: Rank }
+  | { t: 'give'; id: string; cards: Card[]; at: number }
   | { t: 'wager'; id: string; cards: Card[] }
   | { t: 'auto'; at: number }
   | { t: 'quit'; id: string; at: number }
@@ -290,6 +293,8 @@ export function act(game: Game, a: Action): Result {
     r = peek(game, a.id, a.slot)
   } else if (a.t === 'force') {
     r = force(game, a.id, a.rank)
+  } else if (a.t === 'give') {
+    r = give(game, a.id, a.cards, a.at)
   } else if (a.t === 'wager') {
     r = wager(game, a.id, a.cards)
   } else if (a.t === 'auto') {
@@ -387,6 +392,9 @@ function waitText(p: Pending): string {
   }
   if (p.kind === 'force') {
     return 'wait for the queen pick'
+  }
+  if (p.kind === 'give') {
+    return 'wait for the odd pick'
   }
   return 'wait for the duel'
 }
@@ -600,8 +608,17 @@ export function callBluff(game: Game, id: string, rand?: () => number, now = 0):
     odd = 2
   }
   const winnerPlayer = game.players[winnerSeat]
-  const given = shuffle(winnerPlayer.hand, rand ?? (() => nextRand(game))).slice(0, heat + odd)
+  let given = shuffle(winnerPlayer.hand, rand ?? (() => nextRand(game))).slice(0, heat)
   winnerPlayer.hand = winnerPlayer.hand.filter((c) => !given.includes(c))
+  let pick = 0
+  if (odd > 0 && winnerPlayer.hand.length > odd) {
+    pick = odd
+    odd = 0
+  } else if (odd > 0) {
+    odd = winnerPlayer.hand.length
+    given = [...given, ...winnerPlayer.hand]
+    winnerPlayer.hand = []
+  }
   loser.hand = sortHand([...loser.hand, ...given])
   endRound(game)
   const events: GameEvent[] = []
@@ -633,6 +650,9 @@ export function callBluff(game: Game, id: string, rand?: () => number, now = 0):
   }
   if (!game.loser && big && bluff && rules.queens && last.claim === 'Q' && game.players[next].id !== last.by) {
     game.pending = { kind: 'force', by: last.by, next: game.players[next].id, until: now + PICK_MS }
+  }
+  if (!game.loser && pick > 0) {
+    game.pending = { kind: 'give', by: winnerPlayer.id, to: loser.id, count: pick, until: now + PICK_MS, then: game.pending ?? null }
   }
   return { ok: true, events }
 }
@@ -669,6 +689,29 @@ export function dump(game: Game, id: string, card: Card): Result {
     events.push({ type: 'clear', by: id, count, next: game.players[game.turn].id })
   }
   return { ok: true, events }
+}
+
+export function give(game: Game, id: string, cards: Card[], now: number): Result {
+  const p = game.pending
+  if (!p || p.kind !== 'give' || p.by !== id) {
+    return { ok: false, error: 'nothing to hand over right now' }
+  }
+  const player = game.players[seatOf(game, id)]
+  if (!Array.isArray(cards) || cards.length !== p.count || new Set(cards).size !== cards.length) {
+    return { ok: false, error: `pick ${p.count} cards` }
+  }
+  if (!cards.every((c) => player.hand.includes(c))) {
+    return { ok: false, error: "that card isn't yours" }
+  }
+  player.hand = player.hand.filter((c) => !cards.includes(c))
+  const to = game.players[seatOf(game, p.to)]
+  if (to && inPlay(game, to.id)) {
+    to.hand = sortHand([...to.hand, ...cards])
+  } else {
+    game.discarded += cards.length
+  }
+  game.pending = p.then ? { ...p.then, until: now + PICK_MS } : null
+  return { ok: true, events: [{ type: 'give', by: id, to: p.to, count: cards.length }] }
 }
 
 export function peek(game: Game, id: string, slot: number): Result {
@@ -805,6 +848,10 @@ export function auto(game: Game, now: number): Result {
   }
   if (p.kind === 'force') {
     return force(game, p.by, RANKS[Math.floor(nextRand(game) * RANKS.length)])
+  }
+  if (p.kind === 'give') {
+    const hand = game.players[seatOf(game, p.by)].hand
+    return give(game, p.by, shuffle(hand, () => nextRand(game)).slice(0, p.count), now)
   }
   for (const id of [p.by, p.vs]) {
     if (!p.picks[id]) {

@@ -60,7 +60,7 @@ You need 2 to 6 people and one normal deck. Every card gets dealt out, so some p
 The host turns these on or off in the lobby before dealing.
 
 - Heat (on by default). Every call costs the loser extra cards on top of the pile, because whoever was right gets to hand over random cards from their own hand. It's one card for every two plays in the pile and 4 at most, so 2 or 3 plays is 1 card, 4 or 5 is 2, 6 or 7 is 3, and 8 or more is 4.
-- Brvtal mode, odd +2. If you call an honest play on an odd rank (A, 3, 5, 7, 9, J or K) you get 2 more cards on top of everything else, handed over by the person you wrongly called.
+- Brvtal mode, odd +2. If you call an honest play on an odd rank (A, 3, 5, 7, 9, J or K) you get 2 more cards on top of everything else, handed over by the person you wrongly called. They get to pick which 2 (unless that's all they've got left, then they just go).
 - Brvtal mode, halves. On an even rank, a card worth exactly half of it counts as real. Aces are worth 1, so an ace passes as a 2, a 2 as a 4, a 3 as a 6, a 4 as an 8, a 5 as a 10 and a 6 as a queen (odd ranks work like normal).
 
 The version most of the internet plays (Cheat, or Bullshit in the US) makes every play go one rank up from the last one, so nobody ever picks what they claim. Here the round sticks to one rank until someone calls or everyone passes, and whoever wins a call picks the next rank, which gives you way more room to lie.

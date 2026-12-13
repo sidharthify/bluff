@@ -94,6 +94,8 @@ function describe(e: GameEvent, nameOf: (id: string) => string): string {
       return `${nameOf(e.by)} dumped ${e.card} face up`
     case 'peek':
       return `${nameOf(e.by)} peeked at ${e.count} of ${nameOf(e.of)}'s cards`
+    case 'give':
+      return `${nameOf(e.by)} handed ${e.count} to ${nameOf(e.to)}`
     case 'force':
       return `${nameOf(e.by)} made ${nameOf(e.next)} lead ${e.rank}`
     case 'duel':
@@ -167,7 +169,7 @@ export function recordOf(r: Replay, meta: { code: string; round: number; bots: R
       t.slot = a.slot
     } else if (a.t === 'dump') {
       t.cards = a.card
-    } else if (a.t === 'wager') {
+    } else if (a.t === 'wager' || a.t === 'give') {
       t.cards = cardsText(a.cards)
     }
     if (at !== null) {

@@ -11,6 +11,7 @@ export type BotMove =
   | { t: 'peek'; slot: number }
   | { t: 'force'; rank: Rank }
   | { t: 'wager'; cards: Card[] }
+  | { t: 'give'; cards: Card[] }
 
 export interface BotPlan {
   move: BotMove
@@ -259,6 +260,35 @@ function applyEvents(mind: Mind, a: Action, events: GameEvent[], lastBefore: Rou
       mind.round = []
     } else if (e.type === 'dump') {
       where.set(e.card, new Set(['pile']))
+    } else if (e.type === 'give') {
+      for (const w of where.values()) {
+        if (w.has(e.by)) {
+          w.add(e.to)
+        }
+      }
+      syncMine(mind, e.to)
+    } else if (e.type === 'burn') {
+      for (const w of where.values()) {
+        if (w.has('pile')) {
+          w.delete('pile')
+          w.add(e.loser)
+          w.add('gone')
+        }
+        if (w.has(e.winner)) {
+          w.add(e.loser)
+        }
+      }
+      mind.lack.delete(e.loser)
+      mind.round = []
+      syncMine(mind, e.loser)
+    } else if (e.type === 'split') {
+      for (const w of where.values()) {
+        if (w.has('pile')) {
+          w.add(e.by)
+          w.add(e.vs)
+        }
+      }
+      syncMine(mind, null)
     } else if (e.type === 'quit') {
       for (const w of where.values()) {
         moveOff(w, e.by, 'gone')
@@ -962,6 +992,9 @@ function onPending(game: Game, me: string, level: BotLevel, rand: () => number):
   if (p.kind === 'dump') {
     const card = junk(hand, [], rand, level !== 'easy') ?? hand[0]
     return { t: 'dump', card }
+  }
+  if (p.kind === 'give') {
+    return { t: 'give', cards: junkCards(hand, [], p.count, rand, level !== 'easy', null, game.rules) }
   }
   if (p.kind === 'peek') {
     return { t: 'peek', slot: Math.floor(rand() * p.hand.length) }

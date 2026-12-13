@@ -346,7 +346,7 @@ export function Help({ className }: { className?: string }) {
         </li>
         <li>
           Brvtal mode, odd +2. If you call an honest play on an odd rank (A, 3, 5, 7, 9, J or K), you get 2 extra cards on top of the pile, also
-          handed over from the player you wrongly called.
+          handed over from the player you wrongly called. They pick which 2.
         </li>
         <li>
           Brvtal mode, halves. On an even rank, a card worth exactly half of it counts as real. Aces are worth 1, so an ace passes as a 2, a 2

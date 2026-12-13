@@ -1,7 +1,7 @@
 import { botName, BotLevel, Persona } from './bot'
 import { CAST, characterOf, levelOf } from './cast'
 import { finish, MAX_TOURNEY_ROUNDS, MIN_TOURNEY_PLAYERS, MIN_TOURNEY_ROUNDS, newTournament, ranked, recordGame, Tournament } from './tourney'
-import { Action, act, Card, countsAs, inPlay, TURN_MS, rankOf, sortHand, CALL_WINDOW_MS, DEFAULT_RULES, duelReady, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
+import { Action, act, Card, countsAs, inPlay, TURN_MS, rankOf, sortHand, CALL_WINDOW_MS, DEFAULT_RULES, duelReady, Game, GameEvent, MAX_PLAY, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
 
 export interface Seat {
   id: string
@@ -56,6 +56,7 @@ export type ClientMsg =
   | { t: 'peek'; slot: number }
   | { t: 'force'; rank: Rank }
   | { t: 'wager'; cards: Card[] }
+  | { t: 'give'; cards: Card[] }
   | { t: 'quit' }
   | { t: 'record'; on: boolean }
   | { t: 'tourney'; rounds: number }
@@ -84,6 +85,7 @@ export type PendingView =
   | { kind: 'dump'; by: string; left: number }
   | { kind: 'peek'; by: string; of: string; slots: number; left: number }
   | { kind: 'force'; by: string; next: string; left: number }
+  | { kind: 'give'; by: string; to: string; count: number; left: number }
   | { kind: 'duel'; by: string; vs: string; judge: string; left: number; done: string[] }
 
 export interface SeenView {
@@ -605,6 +607,7 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
     case 'dump':
     case 'peek':
     case 'force':
+    case 'give':
     case 'wager': {
       if (!g || room.phase !== 'playing') {
         return { events: [], error: 'no game running' }
@@ -622,6 +625,8 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
         a = { t: 'force', id, rank: msg.rank }
       } else if (msg.t === 'wager') {
         a = { t: 'wager', id, cards: Array.isArray(msg.cards) ? msg.cards.slice(0, 2) : [] }
+      } else if (msg.t === 'give') {
+        a = { t: 'give', id, cards: Array.isArray(msg.cards) ? msg.cards.slice(0, MAX_PLAY) : [], at: now }
       } else {
         a = { t: 'call', id, at: now }
       }
@@ -659,6 +664,8 @@ export function viewFor(room: RoomState, id: string, now: number): View {
       pending = { kind: 'peek', by: p.by, of: p.of, slots: p.hand.length, left }
     } else if (p.kind === 'force') {
       pending = { kind: 'force', by: p.by, next: p.next, left }
+    } else if (p.kind === 'give') {
+      pending = { kind: 'give', by: p.by, to: p.to, count: p.count, left }
     } else {
       pending = { kind: 'duel', by: p.by, vs: p.vs, judge: p.judge, left, done: Object.keys(p.picks) }
     }

@@ -35,6 +35,9 @@ function moveOf(game: Game, levels: BotLevel[], rand: () => number, now: number)
   if (m.t === 'wager') {
     return { t: 'wager', id, cards: m.cards }
   }
+  if (m.t === 'give') {
+    return { t: 'give', id, cards: m.cards, at: now }
+  }
   if (m.t === 'play') {
     return { t: 'play', id, cards: m.cards, claim: m.claim, at: now }
   }

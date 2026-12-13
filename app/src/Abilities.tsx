@@ -28,6 +28,9 @@ function waitLine(p: PendingView, nameOf: NameOf): string {
   if (p.kind === 'force') {
     return `${nameOf(p.by, true)} is picking what ${nameOf(p.next)} has to lead`
   }
+  if (p.kind === 'give') {
+    return `${nameOf(p.by, true)} is picking ${p.count} cards to hand ${nameOf(p.to)}`
+  }
   return `${nameOf(p.by, true)} and ${nameOf(p.vs)} are in an ace duel`
 }
 
@@ -49,6 +52,7 @@ export function AbilityLayer({ p, view, send, nameOf, at }: { p: PendingView; vi
       <motion.div className="panel ab" initial={{ y: 40, scale: 0.92, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 26 }}>
         {p.kind === 'dump' ? <DumpPick hand={view.hand} send={send} /> : null}
         {p.kind === 'peek' ? <PeekPick slots={p.slots} of={nameOf(p.of)} send={send} /> : null}
+        {p.kind === 'give' ? <GivePick hand={view.hand} count={p.count} to={p.to === view.you ? 'you' : nameOf(p.to)} send={send} /> : null}
         {p.kind === 'force' ? <ForcePick next={p.next === view.you ? 'you' : nameOf(p.next)} send={send} /> : null}
         <Timer end={end} />
         <div className="ab-foot muted">if the timer runs out it picks for you</div>
@@ -81,6 +85,49 @@ function DumpPick({ hand, send }: { hand: Card[]; send: (m: ClientMsg) => void }
           </button>
         ))}
       </div>
+    </>
+  )
+}
+
+function GivePick({ hand, count, to, send }: { hand: Card[]; count: number; to: string; send: (m: ClientMsg) => void }) {
+  const [picked, setPicked] = useState<Card[]>([])
+  const [sent, setSent] = useState(false)
+  const toggle = (c: Card) => {
+    if (picked.includes(c)) {
+      sfx.deselect()
+      setPicked(picked.filter((x) => x !== c))
+      return
+    }
+    if (picked.length >= count) {
+      return
+    }
+    sfx.select()
+    setPicked([...picked, c])
+  }
+  return (
+    <>
+      <div className="ab-title">odd +{count}</div>
+      <p className="ab-text">your play was real, so {to} {to === 'you' ? 'take' : 'takes'} {count} more. you pick which {count} of your cards they get.</p>
+      <div className="ab-cards">
+        {sortHand(hand).map((c) => (
+          <button key={c} className={`ab-card${picked.includes(c) ? ' on' : ''}`} disabled={sent} onClick={() => toggle(c)}>
+            <div className="card">
+              <CardFace card={c} />
+            </div>
+          </button>
+        ))}
+      </div>
+      <Button
+        color="blue"
+        disabled={sent || picked.length !== count}
+        onClick={() => {
+          setSent(true)
+          sfx.card(0)
+          send({ t: 'give', cards: picked })
+        }}
+      >
+        hand over
+      </Button>
     </>
   )
 }

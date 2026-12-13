@@ -15,7 +15,7 @@ type RuleKey = 'heat' | 'odd' | 'halves' | 'jacks' | 'queens' | 'kings' | 'aces'
 const RULES: ({ key: RuleKey; label: string; hint: string; full: string; wide?: boolean } | { group: string; tone: string })[] = [
   { key: 'heat', label: 'heat', hint: "the bigger the pile, the more extra cards whoever's wrong takes", full: "the longer the pile, the more cards whoever's right dumps on whoever's wrong", wide: true },
   { group: 'brvtal mode', tone: 'brvtal' },
-  { key: 'odd', label: 'odd +2', hint: 'call an honest odd rank and you take 2 more', full: 'call an honest A, 3, 5, 7, 9, J or K and you take 2 more' },
+  { key: 'odd', label: 'odd +2', hint: 'call an honest odd rank and you take 2 more', full: 'call an honest A, 3, 5, 7, 9, J or K and you take 2 more, picked by the player you called' },
   { key: 'halves', label: 'halves', hint: 'a 2 passes as a 4, a 4 as an 8, and so on', full: 'half of an even rank counts as it, so a 2 passes as a 4 and a 4 as an 8' },
   { group: 'face cards', tone: 'faces' },
   { key: 'jacks', label: 'jacks', hint: 'get away with 2+ jacks and dump one more card face up', full: 'get away with 2 or more jacks and you dump one more card face up' },

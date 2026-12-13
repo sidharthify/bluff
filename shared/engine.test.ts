@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, auto, callBluff, Card, countsAs, deal, dump, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, quit, RANKS, replayOf, replaySteps, Rules, skip, wager, duelReady } from './engine'
+import { act, Action, auto, callBluff, Card, countsAs, deal, dump, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, quit, RANKS, replayOf, replaySteps, Rules, skip, wager, duelReady, give } from './engine'
 
 const T = 100000
 
@@ -386,10 +386,33 @@ describe('brvtal', () => {
   it('adds two more for a wrong call on an odd rank', () => {
     const g = rig([['AS', 'AH', '2H', '5C', '6C'], ['3H', '3D'], ['4H']], { ...PLAIN, heat: false, odd: true, halves: false })
     play(g, 'p0', ['AS', 'AH'], 'A', T)
-    const r = callBluff(g, 'p1')
-    expect(r.ok && r.events[0].type === 'call' && r.events[0].odd).toBe(2)
+    const r = callBluff(g, 'p1', undefined, T + 2000)
+    expect(r.ok && r.events[0]).toMatchObject({ type: 'call', odd: 0, given: 0 })
+    expect(g.pending).toMatchObject({ kind: 'give', by: 'p0', to: 'p1', count: 2 })
+    expect(give(g, 'p1', ['3H', '3D'], T + 3000).ok).toBe(false)
+    expect(give(g, 'p0', ['2H'], T + 3000).ok).toBe(false)
+    const out = give(g, 'p0', ['2H', '6C'], T + 3000)
+    expect(out.ok && out.events).toEqual([{ type: 'give', by: 'p0', to: 'p1', count: 2 }])
+    expect(g.players[0].hand).toEqual(['5C'])
     expect(g.players[1].hand.length).toBe(6)
-    expect(g.players[0].hand.length).toBe(1)
+    expect(g.players[1].hand).toEqual(expect.arrayContaining(['2H', '6C']))
+    expect(g.pending).toBe(null)
+  })
+  it('hands over the last cards without asking', () => {
+    const g = rig([['AS', 'AH', '2H', '5C'], ['3H', '3D'], ['4H']], { ...PLAIN, heat: false, odd: true, halves: false })
+    play(g, 'p0', ['AS', 'AH'], 'A', T)
+    const r = callBluff(g, 'p1', undefined, T + 2000)
+    expect(r.ok && r.events[0]).toMatchObject({ type: 'call', odd: 2, given: 2 })
+    expect(g.pending).toBeFalsy()
+    expect(g.finished).toContain('p0')
+  })
+  it('holds the king peek until the odd pick is done', () => {
+    const g = lead([['KH', 'KC', '2H', '5C', '6C'], ['3H', '3D'], ['4H']], { ...FACES, odd: true })
+    play(g, 'p0', ['KH', 'KC'], 'K', T)
+    callBluff(g, 'p1', undefined, T + 2000)
+    expect(g.pending?.kind).toBe('give')
+    give(g, 'p0', ['2H', '5C'], T + 10000)
+    expect(g.pending).toMatchObject({ kind: 'peek', by: 'p0', of: 'p1', until: T + 10000 + PICK_MS })
   })
   it('does not add anything for even ranks or caught bluffs', () => {
     const g = lead([['4H', '4D', '9C'], ['3H', '3D'], ['5H']], { ...PLAIN, heat: false, odd: true, halves: false })
@@ -433,7 +456,10 @@ describe('replay', () => {
       const me = g.players[g.turn]
       const roll = rand()
       let a: Action
-      if (g.callOpen && g.lastPlay && g.lastPlay.by !== me.id && roll < 0.25) {
+      if (g.pending) {
+        now = Math.max(now, g.pending.until)
+        a = { t: 'auto', at: now }
+      } else if (g.callOpen && g.lastPlay && g.lastPlay.by !== me.id && roll < 0.25) {
         a = { t: 'call', id: me.id }
       } else if (g.lastPlay && roll < 0.45) {
         a = { t: 'pass', id: me.id, at: now }
