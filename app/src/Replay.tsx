@@ -160,6 +160,10 @@ export function ReplayViewer({ replay, you, onClose }: { replay: Replay; you: st
         <div className="replay-body">
           <div className="replay-hands">
             {replay.players.map((p, k) => {
+              const hand = step.hands[k]
+              if (!hand) {
+                return null
+              }
               const place = step.finished.indexOf(p.id) + 1
               const turn = replay.players[step.turn]?.id === p.id
               return (
@@ -168,10 +172,10 @@ export function ReplayViewer({ replay, you, onClose }: { replay: Replay; you: st
                     <span className="dot" style={{ background: SEAT_COLORS[k % SEAT_COLORS.length] }} />
                     <span className="seat-name">{p.id === you ? 'you' : p.name}</span>
                     {place ? <span className="chip gold">{placeName(place)}</span> : null}
-                    <span className="muted replay-count">{step.hands[k].length}</span>
+                    <span className="muted replay-count">{hand.length}</span>
                   </div>
                   <div className="mini-row">
-                    {step.hands[k].map((c) => (
+                    {hand.map((c) => (
                       <MiniCard key={c} card={c} />
                     ))}
                   </div>
