@@ -541,7 +541,7 @@ export function useCompact(): boolean {
 
 export function Pips({ n, of = 3 }: { n: number; of?: number }) {
   return (
-    <span className={`pips tier-${n}`} aria-label={`${n} of ${of}`}>
+    <span className={`skill-pips tier-${n}`} aria-label={`${n} of ${of}`}>
       {Array.from({ length: of }, (_, i) => (
         <span key={i} className={i < n ? 'on' : ''} />
       ))}

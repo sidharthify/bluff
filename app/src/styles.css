@@ -4509,35 +4509,35 @@ html[data-font='elite'] :is(input, button, .btn) {
   }
 }
 
-.pips {
+.skill-pips {
   display: inline-flex;
   gap: 2px;
   vertical-align: 1px;
 }
 
-.pips > span {
+.skill-pips > span {
   width: 6px;
   height: 6px;
   border-radius: 1px;
   background: rgba(0, 0, 0, 0.35);
 }
 
-.pips > span.on {
+.skill-pips > span.on {
   background: var(--tone, var(--gold));
   box-shadow: 0 1px 0 var(--tone-dark, var(--gold-dark));
 }
 
-.pips.tier-1 {
+.skill-pips.tier-1 {
   --tone: var(--green);
   --tone-dark: var(--green-dark);
 }
 
-.pips.tier-2 {
+.skill-pips.tier-2 {
   --tone: var(--blue);
   --tone-dark: var(--blue-dark);
 }
 
-.pips.tier-3 {
+.skill-pips.tier-3 {
   --tone: #e0574a;
   --tone-dark: var(--red-dark);
 }
@@ -4552,7 +4552,7 @@ html[data-font='elite'] :is(input, button, .btn) {
   padding: 3px 6px;
 }
 
-.seat-top .pips > span.on {
+.seat-top .skill-pips > span.on {
   background: var(--ink);
   box-shadow: none;
 }
@@ -4728,11 +4728,11 @@ html[data-font='elite'] :is(input, button, .btn) {
   }
 }
 
-.bench-head .pips {
+.bench-head .skill-pips {
   gap: 3px;
 }
 
-.bench-head .pips > span {
+.bench-head .skill-pips > span {
   width: 8px;
   height: 8px;
 }
