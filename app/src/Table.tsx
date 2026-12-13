@@ -12,7 +12,8 @@ import { kickBackground, setHeat } from './Background'
 import { downloadGame } from './download'
 import { ReplayViewer } from './Replay'
 import { PixelFire, StreakBurst } from './Streak'
-import { AudioControls, Button, Help, placeName, SEAT_COLORS, SettingsButton, useCompact } from './ui'
+import { AudioControls, Button, Help, Pips, placeName, SEAT_COLORS, SettingsButton, useCompact } from './ui'
+import { characterOf } from '../../shared/cast'
 
 type Room = ReturnType<typeof useRoom>
 type CallEvent = Extract<GameEvent, { type: 'call' }>
@@ -665,7 +666,11 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                 <div className="seat-top">
                   <span className="seat-name">{s.name}</span>
                   {s.wins ? <span className="chip">{s.wins} {s.wins === 1 ? 'win' : 'wins'}</span> : null}
-                  {s.bot ? <span className="chip">{s.bot}</span> : null}
+                  {s.bot ? (
+                    <span className="chip bot-chip" title={characterOf(s.bot)?.line ?? 'bot'}>
+                      <Pips n={characterOf(s.bot)?.stars ?? 2} />
+                    </span>
+                  ) : null}
                 </div>
                 <div className="seat-cards">
                   <div className="mini-stack">

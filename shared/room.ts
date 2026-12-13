@@ -1,4 +1,5 @@
-import { BOT_LEVELS, botName, BotLevel } from './bot'
+import { botName, BotLevel, Persona } from './bot'
+import { CAST, characterOf, levelOf } from './cast'
 import { Action, act, Card, inPlay, CALL_WINDOW_MS, DEFAULT_RULES, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
 
 export interface Seat {
@@ -7,7 +8,7 @@ export interface Seat {
   name: string
   connected: boolean
   wins: number
-  bot?: BotLevel
+  bot?: string
 }
 
 export interface RoomState {
@@ -43,7 +44,8 @@ export type ClientMsg =
   | { t: 'kick'; id: string }
   | { t: 'skip' }
   | { t: 'rules'; rules: Partial<Rules> }
-  | { t: 'bot'; level: BotLevel }
+  | { t: 'bot'; who: string }
+  | { t: 'fill' }
   | { t: 'dump'; card: Card }
   | { t: 'peek'; slot: number }
   | { t: 'force'; rank: Rank }
@@ -58,7 +60,7 @@ export interface SeatView {
   connected: boolean
   wins: number
   count: number
-  bot?: BotLevel
+  bot?: string
   watching: boolean
   quit: boolean
 }
@@ -203,7 +205,18 @@ export function anyoneHere(room: RoomState): boolean {
   return room.seats.some((s) => s.connected && !s.bot)
 }
 
-export function botTurn(room: RoomState): { id: string; level: BotLevel } | null {
+export interface BotTurn {
+  id: string
+  level: BotLevel
+  persona?: Persona
+}
+
+function turnOf(seat: Seat): BotTurn {
+  const c = characterOf(seat.bot)
+  return { id: seat.id, level: levelOf(seat.bot!), persona: c ? c.persona : undefined }
+}
+
+export function botTurn(room: RoomState): BotTurn | null {
   const g = room.game
   if (!g || room.phase !== 'playing' || g.loser) {
     return null
@@ -215,7 +228,7 @@ export function botTurn(room: RoomState): { id: string; level: BotLevel } | null
   if (!seat || !seat.bot) {
     return null
   }
-  return { id: seat.id, level: seat.bot }
+  return turnOf(seat)
 }
 
 function rulesOf(room: RoomState): Rules {
@@ -224,7 +237,7 @@ function rulesOf(room: RoomState): Rules {
 
 const RULE_KEYS: (keyof Rules)[] = ['heat', 'odd', 'halves', 'jacks', 'queens', 'kings', 'aces']
 
-function botActor(room: RoomState): { id: string; level: BotLevel } | null {
+function botActor(room: RoomState): BotTurn | null {
   const g = room.game
   if (!g || room.phase !== 'playing' || g.loser || !g.pending) {
     return null
@@ -232,7 +245,7 @@ function botActor(room: RoomState): { id: string; level: BotLevel } | null {
   for (const id of pendingActors(g)) {
     const seat = room.seats.find((s) => s.id === id)
     if (seat && seat.bot) {
-      return { id, level: seat.bot }
+      return turnOf(seat)
     }
   }
   return null
@@ -343,30 +356,58 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       room.record = msg.on === true
       return { events: [] }
     }
-    case 'bot': {
+    case 'bot':
+    case 'fill': {
       if (room.host !== id) {
         return { events: [], error: 'only the host can add bots' }
       }
       if (room.phase === 'playing') {
         return { events: [], error: 'wait for this game to end' }
       }
-      if (!BOT_LEVELS.includes(msg.level)) {
-        return { events: [], error: 'unknown bot' }
-      }
       room.seats = room.seats.filter((s) => s.connected)
       if (room.seats.length >= MAX_PLAYERS) {
         return { events: [], error: 'room is full' }
       }
-      const seat: Seat = {
-        id: randomId(),
-        token: `bot-${randomId()}${randomId()}`,
-        name: botName(msg.level, room.seats.map((s) => s.name), Math.random),
-        connected: true,
-        wins: 0,
-        bot: msg.level,
+      const seated = () => room.seats.map((s) => s.bot)
+      const free = () => CAST.filter((c) => !seated().includes(c.id))
+      const notices: Notice[] = []
+      const add = (who: string) => {
+        const c = characterOf(who)
+        const taken = room.seats.map((s) => s.name)
+        const seat: Seat = {
+          id: randomId(),
+          token: `bot-${randomId()}${randomId()}`,
+          name: c && !taken.includes(c.name) ? c.name : botName(levelOf(who), taken, Math.random),
+          connected: true,
+          wins: 0,
+          bot: who,
+        }
+        room.seats.push(seat)
+        notices.push({ type: 'joined', id: seat.id, name: seat.name })
       }
-      room.seats.push(seat)
-      return { events: [], notices: [{ type: 'joined', id: seat.id, name: seat.name }] }
+      const pickFree = () => {
+        const left = free()
+        return left.length ? left[Math.floor(Math.random() * left.length)].id : null
+      }
+      if (msg.t === 'fill') {
+        while (room.seats.length < MAX_PLAYERS) {
+          const who = pickFree()
+          if (!who) {
+            break
+          }
+          add(who)
+        }
+        return { events: [], notices }
+      }
+      const who = msg.who === 'random' ? pickFree() : String(msg.who || '')
+      if (!who || !characterOf(who)) {
+        return { events: [], error: 'unknown bot' }
+      }
+      if (seated().includes(who)) {
+        return { events: [], error: `${characterOf(who)!.name} is already here` }
+      }
+      add(who)
+      return { events: [], notices }
     }
     case 'quit': {
       if (!g || room.phase !== 'playing' || !g.players.some((p) => p.id === id) || !inPlay(g, id)) {

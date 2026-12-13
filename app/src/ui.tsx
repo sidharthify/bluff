@@ -538,3 +538,13 @@ export function useCompact(): boolean {
   }, [])
   return on
 }
+
+export function Pips({ n, of = 3 }: { n: number; of?: number }) {
+  return (
+    <span className={`pips tier-${n}`} aria-label={`${n} of ${of}`}>
+      {Array.from({ length: of }, (_, i) => (
+        <span key={i} className={i < n ? 'on' : ''} />
+      ))}
+    </span>
+  )
+}

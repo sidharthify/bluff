@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ClientMsg, View } from '../../shared/room'
 import { MAX_PLAYERS } from '../../shared/engine'
-import { BOT_LEVELS } from '../../shared/bot'
+import { CAST, characterOf } from '../../shared/cast'
 import type { Status } from './net'
-import { AudioControls, Button, Help, SEAT_COLORS, SettingsButton, Switch } from './ui'
+import { AudioControls, Button, Help, Pips, SEAT_COLORS, SettingsButton, Switch } from './ui'
 import { ReplayViewer } from './Replay'
 import { downloadGame } from './download'
 
 export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: ClientMsg) => void; status: Status; onLeave: () => void }) {
   const [copied, setCopied] = useState(false)
   const [watching, setWatching] = useState(false)
+  const [bench, setBench] = useState(false)
   const isHost = view.host === view.you
   const here = view.seats.filter((s) => s.connected).length
   const host = view.seats.find((s) => s.id === view.host)
@@ -25,8 +26,10 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
     seeded.current = true
     sessionStorage.removeItem(key)
     if (view.seats.length === 1) {
-      send({ t: 'bot', level: 'normal' })
-      send({ t: 'bot', level: 'normal' })
+      for (const stars of [2, 3]) {
+        const pool = CAST.filter((c) => c.stars === stars)
+        send({ t: 'bot', who: pool[Math.floor(Math.random() * pool.length)].id })
+      }
     }
   }, [isHost, view.phase, view.code, view.seats.length, send])
   const copy = () => {
@@ -72,7 +75,12 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
               >
                 <span className="dot" style={{ background: SEAT_COLORS[i % SEAT_COLORS.length] }} />
                 <span className="seat-name">{s.name}</span>
-                {s.bot ? <span className={`chip bot-${s.bot}`}>{s.bot} bot</span> : null}
+                {s.bot ? (
+                  <span className="chip bot-chip" title={characterOf(s.bot)?.line ?? 'bot'}>
+                    <Pips n={characterOf(s.bot)?.stars ?? 2} />
+                    bot
+                  </span>
+                ) : null}
                 {s.id === view.you ? <span className="chip">you</span> : null}
                 {s.id === view.host ? <span className="chip gold">host</span> : null}
                 {!s.connected && !s.bot ? <span className="chip red">left</span> : null}
@@ -87,14 +95,46 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
           </AnimatePresence>
         </ul>
         {isHost ? (
-          <div className="add-bots">
-            <span className="muted">add a bot</span>
-            {BOT_LEVELS.map((l) => (
-              <button key={l} className={`toggle bot-${l}`} disabled={full} onClick={() => send({ t: 'bot', level: l })}>
-                {l}
+          <>
+            <div className="add-bots">
+              <span className="muted">bots</span>
+              <button className={`toggle${bench ? ' on' : ''}`} aria-expanded={bench} onClick={() => setBench((b) => !b)}>
+                pick
               </button>
-            ))}
-          </div>
+              <button className="toggle" disabled={full} onClick={() => send({ t: 'bot', who: 'random' })}>
+                random
+              </button>
+              <button className="toggle" disabled={full} onClick={() => send({ t: 'fill' })}>
+                fill up
+              </button>
+            </div>
+            <AnimatePresence initial={false}>
+              {bench ? (
+                <motion.div
+                  className="bench"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 40, restDelta: 0.5 }}
+                >
+                  <div className="bench-grid">
+                    {CAST.map((c) => {
+                      const seated = view.seats.some((x) => x.bot === c.id)
+                      return (
+                        <button key={c.id} className={`bench-card tier-${c.stars}`} disabled={seated || full} onClick={() => send({ t: 'bot', who: c.id })}>
+                          <span className="bench-head">
+                            <span className="bench-name">{c.name}</span>
+                            <Pips n={c.stars} />
+                          </span>
+                          <span className="bench-line">{seated ? 'already at the table' : c.line}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </>
         ) : null}
         <div className="section-head">
           <span>house rules</span>

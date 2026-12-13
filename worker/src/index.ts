@@ -204,7 +204,7 @@ export class Room extends DurableObject<Env> {
     let think = 900 + Math.random() * 900
     const g0 = room.game
     if (g0 && !g0.pending) {
-      const p = plan(g0, turn.id, turn.level)
+      const p = plan(g0, turn.id, turn.level, Math.random, turn.persona)
       if (p) {
         this.botPlan = { id: turn.id, seen: g0.history.length, move: p.move }
         think *= p.pace
@@ -244,7 +244,7 @@ export class Room extends DurableObject<Env> {
     const tries: BotMove[] = []
     const held = this.botPlan
     this.botPlan = null
-    const pick = held && held.id === turn.id && held.seen === room.game.history.length ? held.move : decide(room.game, turn.id, turn.level)
+    const pick = held && held.id === turn.id && held.seen === room.game.history.length ? held.move : decide(room.game, turn.id, turn.level, Math.random, turn.persona)
     if (pick) {
       tries.push(pick)
     }
