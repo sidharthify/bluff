@@ -1,5 +1,6 @@
 import { botName, BotLevel, Persona } from './bot'
 import { CAST, characterOf, levelOf } from './cast'
+import { finish, MAX_TOURNEY_ROUNDS, MIN_TOURNEY_PLAYERS, MIN_TOURNEY_ROUNDS, newTournament, ranked, recordGame, Tournament } from './tourney'
 import { Action, act, Card, countsAs, inPlay, TURN_MS, rankOf, sortHand, CALL_WINDOW_MS, DEFAULT_RULES, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
 
 export interface Seat {
@@ -24,6 +25,9 @@ export interface RoomState {
   replay: Replay | null
   record?: boolean
   recorded?: boolean
+  tourneyRounds?: number
+  tourney?: Tournament | null
+  tourneyGame?: boolean
   startedAt?: number | null
   turnAt?: number | null
   turnSeen?: number
@@ -54,6 +58,7 @@ export type ClientMsg =
   | { t: 'snap'; taps: number[] }
   | { t: 'quit' }
   | { t: 'record'; on: boolean }
+  | { t: 'tourney'; rounds: number }
   | { t: 'deal'; id: string }
 
 export interface SeatView {
@@ -114,8 +119,23 @@ export interface View {
   seen: SeenView[]
   shield: string | null
   record: boolean
+  tourneyRounds: number
+  tourney: TourneyView | null
+  tourneyGame: boolean
   recorded: boolean
   startedAt: number | null
+}
+
+export interface TourneyView {
+  rounds: number
+  played: number
+  done: boolean
+  standings: { id: string; name: string; points: number; places: (number | null)[]; sizes: number[] }[]
+  verdicts: Record<string, { title: string; line: string }>
+}
+
+function tourneyLive(room: RoomState): boolean {
+  return !!room.tourney && !room.tourney.done
 }
 
 export type ServerMsg =
@@ -282,6 +302,9 @@ function endCheck(room: RoomState, g: Game) {
     if (w) {
       w.wins += 1
     }
+    if (tourneyLive(room)) {
+      recordGame(room.tourney!, g, room.replay)
+    }
   }
 }
 
@@ -371,10 +394,25 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
         return { events: [], error: 'already playing' }
       }
       room.seats = room.seats.filter((s) => s.connected)
-      if (room.seats.length < MIN_PLAYERS) {
+      let players = room.seats
+      if (tourneyLive(room)) {
+        const ids = room.tourney!.standings.map((x) => x.id)
+        players = room.seats.filter((s) => ids.includes(s.id))
+        if (players.length < MIN_PLAYERS) {
+          finish(room.tourney!)
+          return { events: [], error: 'not enough players left, so the tournament ended here' }
+        }
+      } else if ((room.tourneyRounds ?? 0) > 0) {
+        if (room.seats.length < MIN_TOURNEY_PLAYERS) {
+          return { events: [], error: `a tournament needs at least ${MIN_TOURNEY_PLAYERS} people` }
+        }
+        room.tourney = newTournament(room.tourneyRounds!, room.seats.map((s) => ({ id: s.id, name: s.name })))
+      }
+      if (players.length < MIN_PLAYERS) {
         return { events: [], error: 'need at least 2 people' }
       }
-      const made = newGame(room.seats.map((s) => ({ id: s.id, name: s.name })), Math.random, rulesOf(room))
+      room.tourneyGame = tourneyLive(room)
+      const made = newGame(players.map((s) => ({ id: s.id, name: s.name })), Math.random, rulesOf(room))
       room.game = made.game
       room.phase = 'playing'
       room.round += 1
@@ -390,8 +428,22 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       if (room.phase !== 'over') {
         return { events: [], error: 'game is still going' }
       }
+      if (tourneyLive(room)) {
+        finish(room.tourney!)
+      }
       room.phase = 'lobby'
       room.game = null
+      return { events: [] }
+    }
+    case 'tourney': {
+      if (room.host !== id) {
+        return { events: [], error: 'only the host can set up a tournament' }
+      }
+      if (room.phase === 'playing' || tourneyLive(room)) {
+        return { events: [], error: 'wait for this one to end' }
+      }
+      const n = Math.round(Number(msg.rounds) || 0)
+      room.tourneyRounds = n <= 0 ? 0 : Math.max(MIN_TOURNEY_ROUNDS, Math.min(MAX_TOURNEY_ROUNDS, n))
       return { events: [] }
     }
     case 'rules': {
@@ -429,6 +481,9 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       }
       if (room.phase === 'playing') {
         return { events: [], error: 'wait for this game to end' }
+      }
+      if (tourneyLive(room)) {
+        return { events: [], error: 'wait for the tournament to end' }
       }
       room.seats = room.seats.filter((s) => s.connected)
       if (room.seats.length >= MAX_PLAYERS) {
@@ -488,6 +543,9 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
     case 'deal': {
       if (!g || room.phase !== 'playing') {
         return { events: [], error: 'no game running' }
+      }
+      if (tourneyLive(room)) {
+        return { events: [], error: "can't deal people into a tournament game" }
       }
       if (room.host !== id) {
         return { events: [], error: 'only the host can deal people in' }
@@ -642,6 +700,17 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     seen,
     shield: g ? g.shield ?? null : null,
     record: room.record === true,
+    tourneyRounds: room.tourneyRounds ?? 0,
+    tourneyGame: room.tourneyGame === true,
+    tourney: room.tourney
+      ? {
+          rounds: room.tourney.rounds,
+          played: room.tourney.played,
+          done: room.tourney.done,
+          standings: ranked(room.tourney).map((x) => ({ id: x.id, name: x.name, points: x.points, places: x.places, sizes: x.sizes })),
+          verdicts: room.tourney.verdicts,
+        }
+      : null,
     recorded: room.recorded === true,
     startedAt: room.startedAt ?? null,
   }

@@ -106,3 +106,83 @@ describe('turn clock', () => {
     expect(turnDeadline(room)).toBe(30000 + TURN_MS)
   })
 })
+
+describe('tournament', () => {
+  function table(n: number) {
+    const room = emptyRoom('TEST')
+    const ids = Array.from({ length: n }, (_, i) => join(room, `tok-${i}`, `p${i}`).seat!.id)
+    return { room, host: ids[0], ids }
+  }
+
+  function quickGame(room: ReturnType<typeof emptyRoom>, host: string, quitter: number, now: number) {
+    expect(handle(room, host, { t: 'start' }, now).error).toBeUndefined()
+    const g = room.game!
+    for (let k = 0; room.phase === 'playing' && k < g.players.length; k++) {
+      const out = handle(room, g.players[(quitter + k) % g.players.length].id, { t: 'quit' }, now + 1000 + k)
+      expect(out.error).toBeUndefined()
+    }
+    expect(room.phase).toBe('over')
+  }
+
+  it('needs three people', () => {
+    const { room, host } = table(2)
+    handle(room, host, { t: 'tourney', rounds: 5 }, 0)
+    expect(handle(room, host, { t: 'start' }, 0).error).toBe('a tournament needs at least 3 people')
+  })
+
+  it('keeps rounds between 3 and 9', () => {
+    const { room, host } = table(3)
+    handle(room, host, { t: 'tourney', rounds: 1 }, 0)
+    expect(room.tourneyRounds).toBe(3)
+    handle(room, host, { t: 'tourney', rounds: 40 }, 0)
+    expect(room.tourneyRounds).toBe(9)
+    handle(room, host, { t: 'tourney', rounds: 0 }, 0)
+    expect(room.tourneyRounds).toBe(0)
+  })
+
+  it('plays the rounds, scores places and hands everyone their own verdict', () => {
+    const { room, host, ids } = table(4)
+    handle(room, host, { t: 'tourney', rounds: 3 }, 0)
+    for (let r = 0; r < 3; r++) {
+      quickGame(room, host, r % 4, 10000 * (r + 1))
+      expect(room.tourney!.played).toBe(r + 1)
+    }
+    const t = room.tourney!
+    expect(t.done).toBe(true)
+    expect(t.standings.every((s) => s.places.length === 3)).toBe(true)
+    const total = t.standings.reduce((n, s) => n + s.points, 0)
+    expect(total).toBeGreaterThan(0)
+    const titles = ids.map((id) => t.verdicts[id]?.title)
+    expect(titles.every(Boolean)).toBe(true)
+    expect(new Set(titles).size).toBe(ids.length)
+    expect(handle(room, host, { t: 'bot', who: 'pip' }, 50000).error).toBeUndefined()
+  })
+
+  it('gives the walkout nothing for that game', () => {
+    const { room, host } = table(3)
+    handle(room, host, { t: 'tourney', rounds: 3 }, 0)
+    quickGame(room, host, 1, 1000)
+    const quitter = room.game!.players[1].id
+    const s = room.tourney!.standings.find((x) => x.id === quitter)!
+    expect(s.points).toBe(0)
+  })
+
+  it('ends early when the host goes back to the lobby', () => {
+    const { room, host } = table(3)
+    handle(room, host, { t: 'tourney', rounds: 5 }, 0)
+    quickGame(room, host, 0, 1000)
+    handle(room, host, { t: 'lobby' }, 2000)
+    expect(room.tourney!.done).toBe(true)
+    expect(room.tourney!.played).toBe(1)
+    expect(Object.keys(room.tourney!.verdicts).length).toBe(3)
+  })
+
+  it('keeps people who join midway watching', () => {
+    const { room, host } = table(3)
+    handle(room, host, { t: 'tourney', rounds: 3 }, 0)
+    quickGame(room, host, 0, 1000)
+    const late = join(room, 'tok-late', 'late').seat!
+    handle(room, host, { t: 'start' }, 5000)
+    expect(room.game!.players.some((p) => p.id === late.id)).toBe(false)
+  })
+})
