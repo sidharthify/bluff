@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useAnimate, useMotionValue, useSpring, useTransform, useVelocity } from 'motion/react'
-import { Card, countsAs, GameEvent, heatOf, MAX_PLAY, OPENER, Rank, RANKS, rankLabel, rankName, rankOf, rankValue, Rules, Suit, suitOf } from '../../shared/engine'
+import { Card, countsAs, GameEvent, heatOf, MAX_PLAY, OPENER, TURN_MS, Rank, RANKS, rankLabel, rankName, rankOf, rankValue, Rules, Suit, suitOf } from '../../shared/engine'
 import type { SeenView, View } from '../../shared/room'
 import { verdictsOf } from '../../shared/awards'
 import { noticeText, type useRoom } from './net'
@@ -87,6 +87,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     }
   }, [animateEl, scope])
   const [windowEnd, setWindowEnd] = useState(0)
+  const [turnEnd, setTurnEnd] = useState(0)
   const [, rerender] = useState(0)
   const [selected, setSelected] = useState<Card[]>([])
   const [menuOpen, setMenuOpen] = useState(false)
@@ -235,6 +236,13 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             showBanner({ big: plural(e.claim), small: e.by === f.view.you ? 'you picked' : `${nameOf(e.by)} picked`, tone: 'gold' })
           }
           pushLog({ kind: 'play', who: e.by, text: 'played', badge: countWords(e.count, e.claim) })
+        } else if (e.type === 'timeout') {
+          bubble(e.by, 'too slow')
+          pushLog({ kind: 'skip', who: e.by, text: 'ran out of time' })
+          if (e.by === f.view.you) {
+            showBanner({ big: 'too slow', small: f.events.some((x) => x.type === 'pass') ? 'you passed' : 'played a card for you', tone: 'plain' })
+            navigator.vibrate?.([60, 40, 60])
+          }
         } else if (e.type === 'skip') {
           sfx.pass()
           bubble(e.by, 'skipped')
@@ -305,6 +313,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     if (f.view.callOpen && f.view.windowLeft > 0) {
       setWindowEnd(f.at + f.view.windowLeft)
     }
+    setTurnEnd(f.view.turnLeft === null || f.view.turnLeft === undefined ? 0 : f.at + f.view.turnLeft)
     const seen = f.view.seen ?? []
     if (seen.length > seenCount.current) {
       setSeenShow(seen[seen.length - 1])
@@ -343,6 +352,18 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
 
   const pending = view.pending ?? null
   const myTurn = view.turn === view.you && view.phase === 'playing' && !reveal && !pending
+  const clockLeft = useClock(turnEnd)
+  const hurry = myTurn && clockLeft > 0 && clockLeft <= 15
+  const lastTick = useRef(0)
+  useEffect(() => {
+    if (!hurry || clockLeft === lastTick.current) {
+      return
+    }
+    lastTick.current = clockLeft
+    if (clockLeft <= 10) {
+      sfx.tick(clockLeft <= 5)
+    }
+  }, [hurry, clockLeft])
   const hand = view.hand
   const fresh = view.rank === null && !view.openerPending
   const lastPlay = view.pile.length ? view.pile[view.pile.length - 1] : null
@@ -681,6 +702,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                   <Num n={s.count} />
                 </div>
                 {isTurn ? <div className="turn-arrow" /> : null}
+                {isTurn && turnEnd ? <TurnBar key={turnEnd} end={turnEnd} /> : null}
                 <div className="seat-tags">
                   {s.quit ? <span className="chip red">left</span> : !s.connected && !s.bot ? <span className="chip red">offline</span> : null}
                   {place ? <span className="chip gold">{placeName(place)}</span> : null}
@@ -832,6 +854,21 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
         <div className="dock">
           <div className="turn-bar">
             <AnimatePresence mode="popLayout">
+              {hurry ? (
+                <motion.div
+                  key="hurry"
+                  className={`hurry${clockLeft <= 5 ? ' urgent' : ''}`}
+                  initial={{ scale: 1.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.6, opacity: 0, transition: { duration: 0.12 } }}
+                  transition={{ type: 'spring', stiffness: 600, damping: 16 }}
+                  role="timer"
+                  aria-live="polite"
+                >
+                  <span className="hurry-n">{clockLeft}</span>
+                  <span className="hurry-text">{view.pile.length && lastPlay !== null ? 'then you pass' : 'then a card goes down for you'}</span>
+                </motion.div>
+              ) : null}
               {turnWho ? (
                 <motion.div
                   key={turnWho}
@@ -844,6 +881,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                 >
                   {turnWho}
                   <span className="hi" lang="hi">{myTurn ? 'तेरी बारी' : stuck ? 'गायब' : `${turnName} की बारी`}</span>
+                  {myTurn && turnEnd ? <TurnBar key={turnEnd} end={turnEnd} /> : null}
                 </motion.div>
               ) : null}
             </AnimatePresence>
@@ -1639,5 +1677,29 @@ function GameOver({
         )}
       </motion.div>
     </motion.div>
+  )
+}
+
+function useClock(end: number): number {
+  const [, bump] = useState(0)
+  useEffect(() => {
+    if (!end) {
+      return
+    }
+    const id = window.setInterval(() => bump((n) => n + 1), 250)
+    return () => window.clearInterval(id)
+  }, [end])
+  if (!end) {
+    return 0
+  }
+  return Math.max(0, Math.ceil((end - performance.now()) / 1000))
+}
+
+function TurnBar({ end }: { end: number }) {
+  const left = Math.max(0, end - performance.now())
+  return (
+    <span className="turn-bar-clock" aria-hidden="true">
+      <span style={{ animationDuration: `${TURN_MS}ms`, animationDelay: `-${TURN_MS - left}ms` }} />
+    </span>
   )
 }

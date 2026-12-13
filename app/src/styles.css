@@ -4621,3 +4621,104 @@ html[data-font='elite'] :is(input, button, .btn) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.turn-bar-clock {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+
+.turn-bar-clock > span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  opacity: 0.55;
+  transform-origin: left center;
+  animation-name: drain;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+.seat .turn-bar-clock {
+  left: 10px;
+  right: 10px;
+  bottom: 4px;
+  color: var(--seat);
+}
+
+.seat .turn-bar-clock > span {
+  opacity: 0.9;
+}
+
+.turn-pill {
+  position: relative;
+}
+
+@keyframes drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.hurry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px 5px 8px;
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  border: 2px solid var(--orange);
+  box-shadow: 0 4px 0 var(--shadow);
+  white-space: nowrap;
+}
+
+.hurry-n {
+  min-width: 1.4em;
+  font-size: 28px;
+  line-height: 1;
+  text-align: center;
+  color: var(--orange);
+  text-shadow: 0 3px 0 var(--shadow);
+}
+
+.hurry-text {
+  font-size: 17px;
+  color: var(--text);
+}
+
+.hurry.urgent {
+  border-color: var(--red);
+  animation: urgent 0.5s ease-in-out infinite alternate;
+}
+
+.hurry.urgent .hurry-n {
+  color: #ff6b5a;
+}
+
+@keyframes urgent {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+
+@media (max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px) {
+  .hurry-text {
+    display: none;
+  }
+
+  .hurry-n {
+    font-size: 22px;
+  }
+}

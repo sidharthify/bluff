@@ -235,6 +235,12 @@ export const sfx = {
     }
     tone(300, 0.12, 'triangle', 0.07, -120)
   },
+  tick(urgent = false) {
+    if (!sfxOn) {
+      return
+    }
+    tone(urgent ? 1320 : 990, 0.035, 'square', urgent ? 0.04 : 0.025)
+  },
   turn() {
     if (!sfxOn) {
       return
