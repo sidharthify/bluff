@@ -1,6 +1,6 @@
 import { botName, BotLevel, Persona } from './bot'
 import { CAST, characterOf, levelOf } from './cast'
-import { Action, act, Card, inPlay, CALL_WINDOW_MS, DEFAULT_RULES, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
+import { Action, act, Card, countsAs, inPlay, TURN_MS, rankOf, sortHand, CALL_WINDOW_MS, DEFAULT_RULES, Game, GameEvent, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
 
 export interface Seat {
   id: string
@@ -25,6 +25,8 @@ export interface RoomState {
   record?: boolean
   recorded?: boolean
   startedAt?: number | null
+  turnAt?: number | null
+  turnSeen?: number
 }
 
 export type Notice =
@@ -98,6 +100,7 @@ export interface View {
   callOpen: boolean
   passes: string[]
   windowLeft: number
+  turnLeft: number | null
   discarded: number
   winner: string | null
   finished: string[]
@@ -280,6 +283,69 @@ function endCheck(room: RoomState, g: Game) {
       w.wins += 1
     }
   }
+}
+
+function clockRuns(room: RoomState): boolean {
+  const g = room.game
+  return !!g && room.phase === 'playing' && !g.loser && !g.pending
+}
+
+export function stampTurn(room: RoomState, now: number) {
+  const g = room.game
+  if (!clockRuns(room) || !g) {
+    room.turnAt = null
+    room.turnSeen = -1
+    return
+  }
+  const seen = g.history.length
+  if (room.turnSeen !== seen || !room.turnAt) {
+    room.turnSeen = seen
+    room.turnAt = now
+  }
+}
+
+export function turnDeadline(room: RoomState): number | null {
+  if (!clockRuns(room) || !room.turnAt) {
+    return null
+  }
+  return room.turnAt + TURN_MS
+}
+
+function fallback(g: Game, id: string): Action {
+  const now = 0
+  if (g.lastPlay) {
+    return { t: 'pass', id, at: now }
+  }
+  const hand = g.players.find((p) => p.id === id)!.hand
+  if (g.openerPending) {
+    return { t: 'play', id, cards: [OPENER], claim: 'A', at: now }
+  }
+  if (g.rank) {
+    const honest = hand.find((c) => countsAs(c, g.rank!, g.rules))
+    return { t: 'play', id, cards: [honest ?? hand[0]], claim: g.rank, at: now }
+  }
+  const low = sortHand(hand)[0]
+  return { t: 'play', id, cards: [low], claim: rankOf(low), at: now }
+}
+
+export function expire(room: RoomState, now: number): Outcome {
+  const g = room.game
+  const deadline = turnDeadline(room)
+  if (!g || deadline === null || now < deadline || room.turnSeen !== g.history.length) {
+    return { events: [] }
+  }
+  const id = g.players[g.turn].id
+  const base = fallback(g, id)
+  const a = { ...base, at: now } as Action
+  const r = settleAct(room, g, a, now)
+  if (!r.ok) {
+    const skip = settleAct(room, g, { t: 'skip', at: now }, now)
+    if (!skip.ok) {
+      return { events: [] }
+    }
+    return { events: [{ type: 'timeout', by: id }, ...skip.events] }
+  }
+  return { events: [{ type: 'timeout', by: id }, ...r.events] }
 }
 
 export function tick(room: RoomState, now: number): Outcome {
@@ -562,6 +628,7 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     callOpen: g ? g.callOpen : false,
     passes: g ? g.passes : [],
     windowLeft,
+    turnLeft: turnDeadline(room) === null ? null : Math.max(0, turnDeadline(room)! - now),
     discarded: g ? g.discarded : 0,
     winner: g ? g.winner : null,
     finished: g ? g.finished : [],

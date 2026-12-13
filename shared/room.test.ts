@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { emptyRoom, handle, join } from './room'
+import { emptyRoom, expire, handle, join, stampTurn, turnDeadline } from './room'
+import { OPENER, rankOf, TURN_MS } from './engine'
 import { CAST } from './cast'
 
 function lobby() {
@@ -43,3 +44,65 @@ describe('bots in the lobby', () => {
   })
 })
 
+describe('turn clock', () => {
+  function started() {
+    const room = emptyRoom('TEST')
+    const a = join(room, 'tok-a', 'a').seat!
+    join(room, 'tok-b', 'b')
+    handle(room, a.id, { t: 'start' }, 1000)
+    stampTurn(room, 1000)
+    return room
+  }
+
+  it('waits out the full minute', () => {
+    const room = started()
+    expect(expire(room, 1000 + TURN_MS - 1).events).toEqual([])
+    expect(room.game!.history.length).toBe(0)
+  })
+
+  it('plays the ace of spades for a stalled opener', () => {
+    const room = started()
+    const g = room.game!
+    const opener = g.players[g.turn].id
+    const out = expire(room, 1000 + TURN_MS)
+    expect(out.events[0]).toEqual({ type: 'timeout', by: opener })
+    expect(g.pile[0].cards).toEqual([OPENER])
+  })
+
+  it('passes when passing is allowed', () => {
+    const room = started()
+    const g = room.game!
+    handle(room, g.players[g.turn].id, { t: 'play', cards: [OPENER], claim: 'A' }, 2000)
+    stampTurn(room, 2000)
+    const stalled = g.players[g.turn].id
+    const out = expire(room, 2000 + TURN_MS)
+    expect(out.events.map((e) => e.type)).toEqual(['timeout', 'pass'])
+    expect(g.passes).toContain(stalled)
+  })
+
+  it('leads one honest card when it has to play', () => {
+    const room = started()
+    const g = room.game!
+    const first = g.players[g.turn].id
+    handle(room, first, { t: 'play', cards: [OPENER], claim: 'A' }, 2000)
+    handle(room, g.players[g.turn].id, { t: 'pass' }, 4000)
+    handle(room, first, { t: 'pass' }, 6000)
+    expect(g.lastPlay).toBe(null)
+    stampTurn(room, 6000)
+    const before = g.players[g.turn].hand.length
+    const out = expire(room, 6000 + TURN_MS)
+    expect(out.events.map((e) => e.type)).toEqual(['timeout', 'play'])
+    const p = g.pile[0]
+    expect(p.cards.length).toBe(1)
+    expect(rankOf(p.cards[0])).toBe(p.claim)
+    expect(g.players.find((x) => x.id === p.by)!.hand.length).toBe(before - 1)
+  })
+
+  it('restarts after every move', () => {
+    const room = started()
+    const g = room.game!
+    handle(room, g.players[g.turn].id, { t: 'play', cards: [OPENER], claim: 'A' }, 30000)
+    stampTurn(room, 30000)
+    expect(turnDeadline(room)).toBe(30000 + TURN_MS)
+  })
+})

@@ -99,6 +99,8 @@ function describe(e: GameEvent, nameOf: (id: string) => string): string {
       return `${nameOf(e.by)} made ${nameOf(e.next)} lead ${e.rank}`
     case 'duel':
       return `${nameOf(e.by)} started a duel with ${nameOf(e.vs)}`
+    case 'timeout':
+      return `${nameOf(e.by)} ran out of time`
     case 'duelEnd':
       return `duel ${e.scores[0]} to ${e.scores[1]}, ${e.winner ? `${nameOf(e.winner)} won` : 'tied'}`
   }

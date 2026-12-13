@@ -13,6 +13,7 @@ export const PICK_MS = 20000
 export const DUEL_LEAD_MS = 3000
 export const DUEL_MS = 15000
 export const DUEL_GRACE_MS = 5000
+export const TURN_MS = 60000
 
 export interface Rules {
   heat: boolean
@@ -142,6 +143,7 @@ export type GameEvent =
   | { type: 'force'; by: string; next: string; rank: Rank }
   | { type: 'duel'; by: string; vs: string }
   | { type: 'duelEnd'; by: string; vs: string; scores: [number, number]; winner: string | null }
+  | { type: 'timeout'; by: string }
 
 export interface Game {
   players: Player[]

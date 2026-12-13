@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { anyoneHere, botTurn, CallSummary, ClientMsg, emptyRoom, handle, join, leave, Notice, RoomState, RoomSummary, ServerMsg, summaryOf, tick, viewFor } from '../../shared/room'
+import { anyoneHere, botTurn, CallSummary, ClientMsg, emptyRoom, expire, handle, join, leave, Notice, RoomState, RoomSummary, ServerMsg, stampTurn, summaryOf, tick, turnDeadline, viewFor } from '../../shared/room'
 import { CALL_WINDOW_MS, GameEvent } from '../../shared/engine'
 import { BotMove, decide, plan } from '../../shared/bot'
 
@@ -20,6 +20,7 @@ export class Room extends DurableObject<Env> {
   botTimer: ReturnType<typeof setTimeout> | null = null
   botPlan: { id: string; seen: number; move: BotMove } | null = null
   pendTimer: ReturnType<typeof setTimeout> | null = null
+  turnTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -146,6 +147,7 @@ export class Room extends DurableObject<Env> {
         this.lastCall = null
       }
     }
+    stampTurn(this.room, now)
     await this.ctx.storage.put('room', this.room)
     await this.ctx.storage.setAlarm(now + (anyoneHere(this.room) ? IDLE_MS : EMPTY_MS))
     for (const ws of this.ctx.getWebSockets()) {
@@ -164,6 +166,34 @@ export class Room extends DurableObject<Env> {
     }
     this.wakeBot(events, now)
     this.watchPending(now)
+    this.watchTurn(now)
+  }
+
+  watchTurn(now: number) {
+    if (this.turnTimer) {
+      clearTimeout(this.turnTimer)
+      this.turnTimer = null
+    }
+    const room = this.room
+    const deadline = room ? turnDeadline(room) : null
+    if (!room || deadline === null || !anyoneHere(room)) {
+      return
+    }
+    this.turnTimer = setTimeout(() => {
+      this.turnTimer = null
+      this.ctx.blockConcurrencyWhile(async () => {
+        if (!this.room) {
+          return
+        }
+        const t = Date.now()
+        const out = expire(this.room, t)
+        if (out.events.length) {
+          await this.commit(out.events, t)
+        } else {
+          this.watchTurn(t)
+        }
+      })
+    }, Math.max(0, deadline - now) + 50)
   }
 
   watchPending(now: number) {
