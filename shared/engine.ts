@@ -14,7 +14,7 @@ export const TURN_MS = 60000
 export const CLASSES = ['alchemist', 'jammer', 'smuggler', 'spy'] as const
 export type ClassId = (typeof CLASSES)[number]
 export const PARCEL_MAX = 2
-export const SPY_USES = 3
+export const CLASS_USES: Partial<Record<ClassId, number>> = { alchemist: 1, smuggler: 2, spy: 3 }
 export const SPY_FIRST = 3
 export const SPY_EVERY = 2
 export const SPY_SHOW = 2
@@ -210,10 +210,9 @@ export interface Game {
   gone?: string[]
   streaks?: Record<string, number>
   jams?: Record<string, number>
-  used?: string[]
   forges?: number
   spies?: Spy[]
-  spyUses?: Record<string, number>
+  uses?: Record<string, number>
 }
 
 export interface Opening {
@@ -384,7 +383,24 @@ function useClass(game: Game, id: string, cls: ClassId): { player: Player } | { 
   if (game.pending) {
     return { error: waitText(game.pending) }
   }
+  if (usesLeft(game, id) === 0) {
+    return { error: 'none left this game' }
+  }
   return { player }
+}
+
+export function usesLeft(game: Game, id: string): number | null {
+  const cls = classOf(game, id)
+  const limit = cls ? CLASS_USES[cls] : undefined
+  if (limit === undefined) {
+    return null
+  }
+  return Math.max(0, limit - (game.uses?.[id] ?? 0))
+}
+
+function spend(game: Game, player: Player) {
+  game.uses = { ...(game.uses ?? {}), [player.id]: (game.uses?.[player.id] ?? 0) + 1 }
+  player.shown = true
 }
 
 export function transmute(game: Game, id: string, card: Card, rank: Rank): Result {
@@ -393,9 +409,6 @@ export function transmute(game: Game, id: string, card: Card, rank: Rank): Resul
     return { ok: false, error: u.error }
   }
   const player = u.player
-  if ((game.used ?? []).includes(id)) {
-    return { ok: false, error: 'you already used it this game' }
-  }
   if (!player.hand.includes(card)) {
     return { ok: false, error: "that card isn't yours" }
   }
@@ -408,8 +421,7 @@ export function transmute(game: Game, id: string, card: Card, rank: Rank): Resul
   game.forges = (game.forges ?? 0) + 1
   const made = `${rank}${suitOf(card)}*${game.forges}` as Card
   player.hand = sortHand(player.hand.map((c) => (c === card ? made : c)))
-  game.used = [...(game.used ?? []), id]
-  player.shown = true
+  spend(game, player)
   return { ok: true, events: [{ type: 'transmute', by: id }] }
 }
 
@@ -441,7 +453,7 @@ export function jam(game: Game, id: string, target: string): Result {
   }
   game.jams = { ...(game.jams ?? {}), [target]: rules.jamTurns }
   game.streaks = { ...(game.streaks ?? {}), [id]: 0 }
-  u.player.shown = true
+  spend(game, u.player)
   return { ok: true, events: [{ type: 'jam', by: id, target, turns: rules.jamTurns }] }
 }
 
@@ -479,17 +491,10 @@ function jamSkips(game: Game, now: number, events: GameEvent[]) {
   }
 }
 
-export function spyLeft(game: Game, id: string): number {
-  return SPY_USES - (game.spyUses?.[id] ?? 0)
-}
-
 export function plant(game: Game, id: string, card: Card): Result {
   const u = useClass(game, id, 'spy')
   if ('error' in u) {
     return { ok: false, error: u.error }
-  }
-  if (spyLeft(game, id) <= 0) {
-    return { ok: false, error: 'no spies left' }
   }
   if ((game.spies ?? []).some((s) => s.owner === id)) {
     return { ok: false, error: 'your spy is still out there' }
@@ -498,8 +503,7 @@ export function plant(game: Game, id: string, card: Card): Result {
     return { ok: false, error: "that card isn't yours" }
   }
   game.spies = [...(game.spies ?? []), { owner: id, card, holder: id, turns: 0, seen: [] }]
-  game.spyUses = { ...(game.spyUses ?? {}), [id]: (game.spyUses?.[id] ?? 0) + 1 }
-  u.player.shown = true
+  spend(game, u.player)
   return { ok: true, events: [{ type: 'spy', by: id }] }
 }
 
@@ -508,8 +512,7 @@ export interface Kit {
   ready: boolean
   charge: number
   need: number
-  used: boolean
-  left: number
+  left: number | null
   off: boolean
   spy: { card: Card; holder: string | null; turns: number; next: number } | null
 }
@@ -527,23 +530,21 @@ export function kitOf(game: Game, id: string): Kit | null {
   if (!me || !me.cls || !rules.classes) {
     return null
   }
-  const used = (game.used ?? []).includes(id)
   const charge = jamCharge(game, id)
   const off = me.cls === 'jammer' && !jamOn(game)
-  const left = spyLeft(game, id)
+  const left = usesLeft(game, id)
   const sp = (game.spies ?? []).find((s) => s.owner === id)
-  const ready: Record<ClassId, boolean> = {
-    alchemist: !used,
+  const can: Record<ClassId, boolean> = {
+    alchemist: true,
     jammer: !off && charge >= rules.jamCharge,
     smuggler: !game.openerPending,
-    spy: left > 0 && !sp,
+    spy: !sp,
   }
   return {
     cls: me.cls,
-    ready: ready[me.cls],
+    ready: left !== 0 && can[me.cls],
     charge: Math.min(charge, rules.jamCharge),
     need: rules.jamCharge,
-    used,
     left,
     off,
     spy: sp ? { card: sp.card, holder: sp.holder, turns: sp.turns, next: spyNext(sp.turns) } : null,
@@ -837,6 +838,9 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
     if (!(game.rules ?? DEFAULT_RULES).classes || player.cls !== 'smuggler') {
       return { ok: false, error: "you're not the smuggler" }
     }
+    if (usesLeft(game, id) === 0) {
+      return { ok: false, error: 'no parcels left this game' }
+    }
     if (extra.length > PARCEL_MAX) {
       return { ok: false, error: `a parcel is ${PARCEL_MAX} cards at most` }
     }
@@ -876,7 +880,7 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
     events.push({ type: 'duel', by: id, vs, judge: judge.id })
   } else if (extra.length > 0 && parcelClaim) {
     game.pending = { kind: 'customs', by: vs, from: id, cards: [...extra], claim: parcelClaim, until: now + PICK_MS }
-    player.shown = true
+    spend(game, player)
     events.push({ type: 'parcel', by: id, to: vs, count: extra.length, claim: parcelClaim })
   }
   return { ok: true, events }

@@ -1090,7 +1090,8 @@ function classMove(game: Game, me: string, level: BotLevel, rand: () => number):
 
 function withParcel(game: Game, me: string, move: BotMove, level: BotLevel, rand: () => number): BotMove {
   const p = game.players.find((x) => x.id === me)
-  if (move.t !== 'play' || !p || p.cls !== 'smuggler' || !game.rules.classes || game.openerPending || (move.claim === 'A' && realAces(move.cards))) {
+  const kit = kitOf(game, me)
+  if (move.t !== 'play' || !p || kit?.cls !== 'smuggler' || !kit.ready || (move.claim === 'A' && realAces(move.cards))) {
     return move
   }
   if (rand() > (level === 'hard' ? 0.45 : 0.35)) {

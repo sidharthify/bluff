@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Card, ClassId, DEFAULT_RULES, forged, Game, newGame, OPENER, pendingActors, Rules } from './engine'
+import { act, Card, ClassId, DEFAULT_RULES, forged, Game, kitOf, newGame, OPENER, pendingActors, Rules } from './engine'
 import { actionOf, BotLevel, decide } from './bot'
 import { handle, emptyRoom, join, viewFor } from './room'
 
@@ -118,6 +118,17 @@ describe('smuggler', () => {
     act(g, { t: 'customs', id: 'p1', inspect: false, at: T + 1000 })
     expect([...g.players[0].hand].sort()).toEqual(['2C', '7H'])
     expect(g.discarded).toBe(1)
+  })
+  it('allows 2 parcels a game', () => {
+    const g = rig([['7H', '7D', '9S', '9D'], ['3H', '4H'], ['5H', '6H']], ['smuggler', null, null])
+    act(g, { t: 'play', id: 'p0', cards: ['9S'], claim: '9', at: T, parcel: ['7H'], parcelClaim: '7' })
+    expect(g.uses?.p0).toBe(1)
+    g.uses = { p0: 2 }
+    g.pending = null
+    g.turn = 0
+    g.callOpen = false
+    expect(kitOf(g, 'p0')?.ready).toBe(false)
+    expect(act(g, { t: 'play', id: 'p0', cards: ['9D'], claim: '9', at: T + 5000, parcel: ['7D'], parcelClaim: '7' }).ok).toBe(false)
   })
   it('caps parcels at 2 cards and only for smugglers', () => {
     const g = rig([['7H', '7D', '7C', '9S'], ['3H', '4H'], ['5H', '6H']], ['smuggler', null, null])

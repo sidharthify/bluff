@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { CLASSES, ClassId, PARCEL_MAX, Rank, rankName, RANKS, rankLabel, Rules, SPY_EVERY, SPY_FIRST, SPY_SHOW, SPY_USES } from '../../shared/engine'
+import { CLASS_USES, CLASSES, ClassId, PARCEL_MAX, Rank, rankName, RANKS, rankLabel, Rules, SPY_EVERY, SPY_FIRST, SPY_SHOW } from '../../shared/engine'
 import type { ClientMsg, KitView, PendingView } from '../../shared/room'
 import { CardBack } from './Card'
 import { sfx } from './audio'
@@ -73,7 +73,7 @@ export const CLASS_INFO: Record<ClassId, ClassInfo> = {
       '..kiiiiiiiiwik..', '..kddiiiiiiddk..', '...kkkkkkkkkk...', '................',
     ],
     how: () => [
-      `when you play, tap your class card and pick up to ${PARCEL_MAX} more cards as a parcel, then the rank it claims. the claim can be anything, it doesn't have to match your main play`,
+      `when you play, tap your class card and pick up to ${PARCEL_MAX} more cards as a parcel, then the rank it claims. the claim can be anything, it doesn't have to match your main play. ${CLASS_USES.smuggler} parcels a game`,
       'the parcel goes to the next player, who has to judge it before their turn. they let it through if they think it\'s true, or inspect it if they think it\'s a lie',
       'if they judge it right, the parcel comes back to you. if they get it wrong, those cards are gone for good',
       'the parcel never touches the pile, and how it turns out has nothing to do with your main play',
@@ -97,7 +97,7 @@ export const CLASS_INFO: Record<ClassId, ClassInfo> = {
       'get it into someone else\'s hand by playing it. whoever picks up that pile takes your spy with them',
       `once it's been in their hand for ${SPY_FIRST} of their turns you see ${SPY_SHOW} of their cards, then ${SPY_SHOW} more every ${SPY_EVERY} of their turns, never the same card twice`,
       'they never find out',
-      `your spy stops working when someone who isn't a spy plays it, or when it leaves the game. ${SPY_USES} spies a game, one out at a time`,
+      `your spy stops working when someone who isn't a spy plays it, or when it leaves the game. ${CLASS_USES.spy} spies a game, one out at a time`,
     ],
   },
 }
@@ -207,9 +207,9 @@ export function ClassPicker({ value, rules, onPick }: { value: ClassId | null; r
 export type Mode = 'transmute' | 'spy' | 'jam' | 'parcel' | null
 
 const BADGES: Record<ClassId, (k: KitView) => string> = {
-  alchemist: (k) => (k.used ? 'used' : '1 use'),
+  alchemist: (k) => (k.left ? '1 use' : 'used'),
   jammer: (k) => (k.off ? 'off' : `${k.charge}/${k.need}`),
-  smuggler: () => `max ${PARCEL_MAX}`,
+  smuggler: (k) => `${k.left} left`,
   spy: (k) => (k.spy ? `${k.spy.next} to go` : `${k.left} left`),
 }
 
@@ -236,7 +236,7 @@ export function ClassSlot({ kit, rules, mode, myTurn, onMode }: { kit: KitView; 
   const info = CLASS_INFO[kit.cls]
   const own = MODES[kit.cls]
   const usable = myTurn && kit.ready
-  const spent = (kit.cls === 'alchemist' && kit.used) || (kit.cls === 'spy' && kit.left === 0 && !kit.spy) || kit.off
+  const spent = (kit.left === 0 && !kit.spy) || kit.off
   let state: 'ready' | 'spent' | 'armed' | undefined
   if (mode === own) {
     state = 'armed'
