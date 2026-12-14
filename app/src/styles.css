@@ -6366,3 +6366,278 @@ button.role:focus-visible {
   background: var(--tone);
   box-shadow: 0 2px 0 color-mix(in srgb, var(--tone) 50%, #000);
 }
+
+/* tutorial */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.coach {
+  position: fixed;
+  left: calc(max(16px, env(safe-area-inset-left, 0px)) + 260px + 28px);
+  top: 20px;
+  z-index: 900;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: min(350px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.coach > * {
+  pointer-events: auto;
+}
+
+.coach-face {
+  flex: none;
+  width: 78px;
+  padding: 4px;
+  background: var(--card);
+  border: 3px solid var(--card-line);
+  border-radius: 10px;
+  box-shadow: 0 5px 0 var(--shadow);
+}
+
+.coach-face .pixels {
+  width: 100%;
+}
+
+.coach-bubble {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  cursor: pointer;
+  border-color: var(--gold);
+}
+
+.coach-bubble::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 22px;
+  border: 8px solid transparent;
+  border-right-color: var(--gold);
+}
+
+.coach-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 19px;
+  color: var(--gold);
+}
+
+.coach-name .hi {
+  font-family: var(--font-hi);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.coach-text {
+  margin: 0;
+  min-height: 3.6em;
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.coach-bubble .btn {
+  align-self: flex-end;
+}
+
+.coach-ring {
+  position: fixed;
+  z-index: 890;
+  pointer-events: none;
+  border-radius: 14px;
+  box-shadow: 0 0 0 3px var(--gold), 0 0 24px 4px rgba(212, 174, 85, 0.6);
+  animation: coach-ring 1.2s ease-in-out infinite;
+  transition: left 0.2s, top 0.2s, width 0.2s, height 0.2s;
+}
+
+@keyframes coach-ring {
+  0%, 100% { opacity: 1; scale: 1; }
+  50% { opacity: 0.55; scale: 1.03; }
+}
+
+.learn {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  padding: 40px max(16px, env(safe-area-inset-left, 0px)) 60px;
+}
+
+.learn-panel {
+  width: min(720px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 24px 24px;
+  align-self: flex-start;
+}
+
+.learn-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.learn-head h1 {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 46px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.learn-head h1 .hi {
+  font-family: var(--font-hi);
+  font-size: 22px;
+  color: var(--gold);
+}
+
+.learn-head p {
+  margin: 6px 0 0;
+  max-width: 48ch;
+}
+
+.learn-face {
+  flex: none;
+  width: 96px;
+  padding: 5px;
+  background: var(--card);
+  border: 3px solid var(--card-line);
+  border-radius: 12px;
+  box-shadow: 0 6px 0 var(--shadow);
+}
+
+.learn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px 18px;
+  background: var(--panel-dark);
+  border: 2px solid var(--panel-edge);
+  border-radius: var(--r);
+}
+
+.learn-card p {
+  margin: 0;
+  max-width: 62ch;
+  line-height: 1.3;
+}
+
+.learn-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.learn-card-head h2 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 400;
+}
+
+.learn-card > .btn {
+  align-self: flex-start;
+}
+
+.learn-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+}
+
+.learn-group {
+  margin: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.15s, translate 0.15s;
+}
+
+.learn-group.on {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--tone);
+}
+
+.learn-group:hover {
+  translate: 0 -2px;
+}
+
+.learn-group .rule-set-line {
+  margin: 0;
+}
+
+.learn-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.learn-row .btn {
+  margin-left: auto;
+}
+
+.learn-note {
+  font-size: 15px;
+}
+
+@media (max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px) {
+  .coach {
+    left: 50%;
+    translate: -50% 0;
+    width: min(420px, calc(100vw - 24px));
+    gap: 8px;
+  }
+  .coach-face {
+    width: 46px;
+    padding: 3px;
+  }
+  .coach-bubble {
+    padding: 8px 10px 10px;
+    gap: 4px;
+  }
+  .coach-bubble::before {
+    top: 14px;
+  }
+  .coach-name {
+    font-size: 16px;
+  }
+  .coach-text {
+    min-height: 0;
+    font-size: 15px;
+    line-height: 1.25;
+  }
+  .learn-head h1 {
+    font-size: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-ring {
+    animation: none;
+  }
+}
+
+.learn-row .toggle {
+  width: auto;
+  flex: none;
+  min-width: 40px;
+}

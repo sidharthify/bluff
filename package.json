@@ -5,7 +5,7 @@
     "dev": "vite",
     "dev:server": "vite build && cd worker && wrangler dev --port 8787",
     "build": "vite build",
-    "test": "vitest run --root . shared",
+    "test": "vitest run --root . shared app/src/tutorial",
     "typecheck": "tsc -p . && tsc -p worker",
     "deploy": "vite build && cd worker && wrangler deploy"
   },

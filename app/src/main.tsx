@@ -14,6 +14,7 @@ import { Lobby } from './Lobby'
 import { Table } from './Table'
 import { About, Button, Help, SettingsButton, Toasts } from './ui'
 import { Intro } from './Intro'
+import { Tutorial } from './tutorial/Tutorial'
 import { getSettings } from './settings'
 import { CardBack, CardFace } from './Card'
 import type { Card } from '../../shared/engine'
@@ -149,7 +150,7 @@ function Title() {
   )
 }
 
-function Home({ code, onGo, handoff = false }: { code: string; onGo: (code: string, seat: SavedSeat) => void; handoff?: boolean }) {
+function Home({ code, onGo, onLearn, handoff = false }: { code: string; onGo: (code: string, seat: SavedSeat) => void; onLearn: () => void; handoff?: boolean }) {
   const saved = code ? savedSeat(code) : null
   const { blocked } = useAudio()
   useEffect(() => {
@@ -231,6 +232,9 @@ function Home({ code, onGo, handoff = false }: { code: string; onGo: (code: stri
                   }}
                 >
                   play with bots
+                </Button>
+                <Button color="orange" big onClick={onLearn}>
+                  learn to play
                 </Button>
                 <div className="or">or join one</div>
                 <div className="join-row">
@@ -406,6 +410,7 @@ function App() {
   const [admin, setAdmin] = useState(isAdmin())
   const [code, setCode] = useState(readHash())
   const [seat, setSeat] = useState<SavedSeat | null>(() => (readHash() ? tabSeat(readHash()) : null))
+  const [learn, setLearn] = useState(false)
   useEffect(() => {
     const on = () => {
       const c = readHash()
@@ -446,6 +451,8 @@ function App() {
       {intro ? <Intro gated={gated} onReveal={() => setRevealed(true)} onDone={() => setIntro(false)} /> : null}
       {!revealed ? null : admin ? (
         <Admin onLeave={leave} />
+      ) : learn ? (
+        <Tutorial onLeave={() => setLearn(false)} />
       ) : code && seat ? (
         <Room key={`${code}-${seat.token}`} code={code} seat={seat} onLeave={leave} />
       ) : (
@@ -453,6 +460,7 @@ function App() {
           key={code}
           code={code}
           handoff={intro}
+          onLearn={() => setLearn(true)}
           onGo={(c, s) => {
             history.replaceState(null, '', `#${c}`)
             setCode(c)

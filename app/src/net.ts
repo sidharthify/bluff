@@ -97,21 +97,35 @@ export function noticeText(n: Notice, you: string): string {
   }
 }
 
-export function useRoom(code: string, seat: SavedSeat) {
-  const frames = useRef<Frame[]>([])
-  const [tick, setTick] = useState(0)
-  const [status, setStatus] = useState<Status>('connecting')
+export function useToasts() {
   const [toasts, setToasts] = useState<Toast[]>([])
-  const [denied, setDenied] = useState<string | null>(null)
-  const wsRef = useRef<WebSocket | null>(null)
   const counter = useRef(0)
-
   const toast = useCallback((text: string, tone: Toast['tone']) => {
     counter.current += 1
     const id = counter.current
     setToasts((t) => [...t.slice(-3), { id, text, tone }])
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === 'red' ? 2200 : 2800)
   }, [])
+  return { toasts, toast }
+}
+
+export interface RoomConn {
+  frames: React.RefObject<Frame[]>
+  tick: number
+  status: Status
+  toasts: Toast[]
+  denied: string | null
+  send: (msg: ClientMsg) => void
+}
+
+export function useRoom(code: string, seat: SavedSeat): RoomConn {
+  const frames = useRef<Frame[]>([])
+  const [tick, setTick] = useState(0)
+  const [status, setStatus] = useState<Status>('connecting')
+  const { toasts, toast } = useToasts()
+  const [denied, setDenied] = useState<string | null>(null)
+  const wsRef = useRef<WebSocket | null>(null)
+  const counter = useRef(0)
 
   useEffect(() => {
     let alive = true

@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useAnimate, useMotionValue, useSpring, useTran
 import { Card, Charm, countsAs, GameEvent, heatOf, MAX_PLAY, OPENER, PARCEL_MAX, TURN_MS, Rank, RANKS, rankLabel, rankName, rankOf, rankValue, Rules, Suit, suitOf } from '../../shared/engine'
 import type { SeenView, View } from '../../shared/room'
 import { verdictsOf } from '../../shared/awards'
-import { noticeText, type useRoom } from './net'
+import { noticeText, type RoomConn } from './net'
 import { getSettings } from './settings'
 import { CardBack, CardFace, CardVariant } from './Card'
 import { AbilityLayer, SeenCards } from './Abilities'
@@ -18,7 +18,7 @@ import { characterOf } from '../../shared/cast'
 import { CLASS_INFO, ClassSlot, Mode, modeHint, RankRow, Sigil } from './Classes'
 import { CHARM_INFO, CHARM_MODES, CharmDock, OMEN_INFO, OmenTag } from './twists'
 
-type Room = ReturnType<typeof useRoom>
+type Room = RoomConn
 type CallEvent = Extract<GameEvent, { type: 'call' }>
 type EventHandlers = { [K in GameEvent['type']]?: (e: Extract<GameEvent, { type: K }>) => void }
 type Point = { x: number; y: number }
