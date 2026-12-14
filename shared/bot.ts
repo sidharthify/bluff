@@ -1,4 +1,4 @@
-import { act, Action, Card, ClassId, countsAs, Game, GameEvent, heatOf, inPlay, kitOf, MAX_PLAY, OPENER, PARCEL_MAX, pendingActors, Player, Rank, RANKS, rankOf, rankValue, realAces, Rules, shuffle } from './engine'
+import { act, Action, Card, Charm, ClassId, countsAs, Game, GameEvent, heatOf, inPlay, kitOf, MAX_PLAY, OPENER, PARCEL_MAX, pendingActors, Player, Rank, RANKS, rankOf, rankValue, realAces, Rules, shuffle } from './engine'
 
 export type BotLevel = 'easy' | 'normal' | 'hard'
 export const BOT_LEVELS: BotLevel[] = ['easy', 'normal', 'hard']
@@ -12,6 +12,7 @@ export type BotMove =
   | { t: 'jam'; target: string }
   | { t: 'spy'; card: Card }
   | { t: 'customs'; inspect: boolean }
+  | { t: 'charm'; charm: Charm; target?: string; card?: Card }
   | { t: 'peek'; slot: number }
   | { t: 'force'; rank: Rank }
   | { t: 'wager'; rank: Rank }
@@ -668,8 +669,12 @@ function stakes(game: Game) {
 
 function shouldCall(game: Game, me: string, level: BotLevel, mind: Mind, persona: Persona, rand: () => number): boolean {
   const last = game.lastPlay
-  if (!last || !game.callOpen || last.by === me) {
+  if (!last || !game.callOpen || last.by === me || last.hushed) {
     return false
+  }
+  const lit = (game.peeks ?? []).filter((p) => p.by === me && p.from === 'lantern' && p.of === last.by && last.cards.includes(p.cards[0])).pop()
+  if (lit) {
+    return !countsAs(lit.cards[0], last.claim, game.rules)
   }
   if (level === 'easy') {
     const n = last.cards.length - (last.opener ? 1 : 0)
@@ -1143,7 +1148,73 @@ function paceOf(move: BotMove, lie: boolean, rand: () => number, persona: Person
 
 const TEMP: Record<BotLevel, number> = { easy: 1.6, normal: 0.7, hard: 0.3 }
 
+type CharmBrain = (game: Game, me: Player, rand: () => number) => BotMove | null
+
+const CHARM_MOVES: Record<Charm, CharmBrain> = {
+  lantern: (game, me) => {
+    const last = game.lastPlay
+    if (!last || !game.callOpen || last.by === me.id || last.hushed) {
+      return null
+    }
+    return { t: 'charm', charm: 'lantern' }
+  },
+  swap: (game, me) => {
+    const target = game.players.filter((x) => x.id !== me.id && inPlay(game, x.id) && x.hand.length).sort((a, b) => a.hand.length - b.hand.length)[0]
+    return target ? { t: 'charm', charm: 'swap', target: target.id } : null
+  },
+  hush: (game, me) => (game.hushed === me.id ? null : { t: 'charm', charm: 'hush' }),
+  toss: (_game, me, rand) => {
+    if (me.hand.length < 2) {
+      return null
+    }
+    const card = junk(me.hand.filter((c) => c !== OPENER), [], rand, true)
+    return card ? { t: 'charm', charm: 'toss', card } : null
+  },
+}
+
+function charmMove(game: Game, me: string, rand: () => number): BotMove | null {
+  const p = game.players.find((x) => x.id === me)
+  if (!game.rules.charms || game.pending || game.loser || game.players[game.turn]?.id !== me || !p) {
+    return null
+  }
+  for (const c of game.charms?.[me] ?? []) {
+    const move = CHARM_MOVES[c](game, p, rand)
+    if (move) {
+      return move
+    }
+  }
+  return null
+}
+
+function fitOmen(game: Game, me: string, move: BotMove, rand: () => number): BotMove {
+  const hand = game.players.find((p) => p.id === me)?.hand ?? []
+  const last = game.lastPlay
+  if (game.omen === 'drought' && move.t === 'pass') {
+    if (last && last.by !== me && game.callOpen && !last.hushed) {
+      return { t: 'call' }
+    }
+    const card = junk(hand, [], rand, true) ?? hand[0]
+    return { t: 'play', cards: [card], claim: game.rank ?? rankOf(card) }
+  }
+  if (move.t !== 'play') {
+    return move
+  }
+  if (game.omen === 'whisper' && move.cards.length > 1) {
+    return { ...move, cards: move.cards.slice(0, 1) }
+  }
+  if (game.omen === 'flood' && move.cards.length < 2 && hand.length > 1) {
+    const extra = junk(hand, move.cards, rand, true)
+    return extra ? { ...move, cards: [...move.cards, extra] } : move
+  }
+  return move
+}
+
 export function plan(game: Game, me: string, level: BotLevel, rand: () => number = Math.random, style?: Persona): BotPlan | null {
+  const p = think(game, me, level, rand, style)
+  return p ? { ...p, move: fitOmen(game, me, p.move, rand) } : null
+}
+
+function think(game: Game, me: string, level: BotLevel, rand: () => number, style?: Persona): BotPlan | null {
   if (game.loser) {
     return null
   }
@@ -1155,7 +1226,7 @@ export function plan(game: Game, me: string, level: BotLevel, rand: () => number
     return null
   }
   const persona = style ?? personaOf(me, level)
-  const free = classMove(game, me, level, rand)
+  const free = charmMove(game, me, rand) ?? classMove(game, me, level, rand)
   if (free) {
     return { move: free, pace: 0.8 }
   }

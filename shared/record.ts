@@ -120,6 +120,8 @@ function describe(e: GameEvent, nameOf: (id: string) => string): string {
       return `${nameOf(e.by)} ${e.inspect ? 'inspected' : 'let through'} ${nameOf(e.from)}'s parcel (${e.truth ? 'true' : 'bluff'}), ${e.right ? 'sent back' : 'gone for good'}`
     case 'spy':
       return `${nameOf(e.by)} marked a spy`
+    case 'charm':
+      return `${nameOf(e.by)} used ${e.charm}${e.target ? ` on ${nameOf(e.target)}` : ''}`
   }
 }
 

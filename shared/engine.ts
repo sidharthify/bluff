@@ -20,6 +20,11 @@ export const SPY_EVERY = 2
 export const SPY_SHOW = 2
 export const JAM_CHARGE = [1, 4] as const
 export const JAM_TURNS = [1, 3] as const
+export const OMENS = ['drought', 'whisper', 'flood', 'eclipse', 'mercy', 'fog'] as const
+export type Omen = (typeof OMENS)[number]
+export const CHARMS = ['lantern', 'swap', 'hush', 'toss'] as const
+export type Charm = (typeof CHARMS)[number]
+export const CHARM_HOLD = [1, 3] as const
 
 export interface Rules {
   heat: boolean
@@ -30,11 +35,16 @@ export interface Rules {
   kings: boolean
   aces: boolean
   classes: boolean
+  omens: boolean
+  charms: boolean
+  omenPool: Omen[]
+  charmPool: Charm[]
+  charmMax: number
   jamCharge: number
   jamTurns: number
 }
 
-export const DEFAULT_RULES: Rules = { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 }
+export const DEFAULT_RULES: Rules = { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, omens: false, charms: false, omenPool: [...OMENS], charmPool: [...CHARMS], charmMax: 2, jamCharge: 2, jamTurns: 2 }
 
 export function rankValue(rank: Rank): number {
   return RANKS.indexOf(rank) + 1
@@ -57,7 +67,7 @@ export function heatOf(plays: number, rules: Rules): number {
 }
 
 export function forged(card: Card): boolean {
-  return card.length > 2
+  return card.includes('*')
 }
 
 export function isClass(v: unknown): v is ClassId {
@@ -130,6 +140,7 @@ export interface Play {
   opener: boolean
   at: number
   shown?: Card[]
+  hushed?: boolean
 }
 
 export type Pending =
@@ -151,7 +162,7 @@ export interface Spy {
 export interface Peek {
   by: string
   of: string
-  from: 'hand' | 'spy'
+  from: 'hand' | 'spy' | 'lantern'
   cards: Card[]
   at: number
 }
@@ -161,7 +172,7 @@ export type GameEvent =
   | { type: 'play'; by: string; count: number; claim: Rank; opener: boolean; fresh: boolean }
   | { type: 'pass'; by: string }
   | { type: 'clear'; by: string; count: number; next: string }
-  | { type: 'call'; caller: string; target: string; cards: Card[]; claim: Rank; bluff: boolean; loser: string; taken: number; heat: number; odd: number; given: number; next: string }
+  | { type: 'call'; caller: string; target: string; cards: Card[]; claim: Rank; bluff: boolean; loser: string; taken: number; heat: number; odd: number; given: number; next: string; charmed: boolean }
   | { type: 'out'; by: string; place: number }
   | { type: 'over'; loser: string }
   | { type: 'skip'; by: string }
@@ -182,6 +193,7 @@ export type GameEvent =
   | { type: 'parcel'; by: string; to: string; count: number; claim: Rank }
   | { type: 'customs'; by: string; from: string; inspect: boolean; right: boolean; truth: boolean; cards: Card[]; claim: Rank; count: number }
   | { type: 'spy'; by: string }
+  | { type: 'charm'; by: string; charm: Charm; target?: string }
 
 export interface Game {
   players: Player[]
@@ -213,6 +225,9 @@ export interface Game {
   forges?: number
   spies?: Spy[]
   uses?: Record<string, number>
+  omen?: Omen | null
+  charms?: Record<string, Charm[]>
+  hushed?: string | null
 }
 
 export interface Opening {
@@ -239,6 +254,7 @@ export type Action =
   | { t: 'jam'; id: string; target: string; at?: number }
   | { t: 'spy'; id: string; card: Card; at?: number }
   | { t: 'customs'; id: string; inspect: boolean; at?: number }
+  | { t: 'charm'; id: string; charm: Charm; target?: string; card?: Card; at?: number }
 
 export interface Replay {
   players: { id: string; name: string }[]
@@ -326,6 +342,69 @@ function nextRand(game: Game): number {
   return mulberry(game.seed)
 }
 
+type CharmUse = (game: Game, player: Player, a: Extract<Action, { t: 'charm' }>) => string | null
+
+const CHARM_USES: Record<Charm, CharmUse> = {
+  lantern: (game, player) => {
+    const last = game.lastPlay
+    if (!last || !game.callOpen || last.by === player.id) {
+      return 'nothing to look at'
+    }
+    const pool = last.cards.filter((c) => !(last.opener && c === OPENER))
+    const card = pool[Math.floor(nextRand(game) * pool.length)]
+    game.peeks = [...(game.peeks ?? []), { by: player.id, of: last.by, from: 'lantern', cards: [card], at: 0 }]
+    return null
+  },
+  swap: (game, player, a) => {
+    const other = game.players.find((p) => p.id === a.target)
+    if (!other || other.id === player.id || !inPlay(game, other.id) || !other.hand.length) {
+      return 'pick someone still playing'
+    }
+    const mine = player.hand[Math.floor(nextRand(game) * player.hand.length)]
+    const theirs = other.hand[Math.floor(nextRand(game) * other.hand.length)]
+    player.hand = sortHand([...player.hand.filter((c) => c !== mine), theirs])
+    other.hand = sortHand([...other.hand.filter((c) => c !== theirs), mine])
+    return null
+  },
+  hush: (game, player) => {
+    game.hushed = player.id
+    return null
+  },
+  toss: (game, player, a) => {
+    if (!a.card || !player.hand.includes(a.card) || a.card === OPENER) {
+      return 'pick one of your cards'
+    }
+    if (player.hand.length < 2) {
+      return 'keep at least one card'
+    }
+    player.hand = player.hand.filter((c) => c !== a.card)
+    game.discarded += 1
+    return null
+  },
+}
+
+function useCharm(game: Game, a: Extract<Action, { t: 'charm' }>): Result {
+  const seat = seatOf(game, a.id)
+  const player = game.players[seat]
+  const held = game.charms?.[a.id] ?? []
+  if (game.loser || !(game.rules ?? DEFAULT_RULES).charms || !player) {
+    return { ok: false, error: 'charms are off' }
+  }
+  if (seat !== game.turn || game.pending) {
+    return { ok: false, error: 'only on your turn' }
+  }
+  if (!held.includes(a.charm)) {
+    return { ok: false, error: "you don't have that charm" }
+  }
+  const error = CHARM_USES[a.charm](game, player, a)
+  if (error) {
+    return { ok: false, error }
+  }
+  const i = held.indexOf(a.charm)
+  game.charms = { ...game.charms, [a.id]: [...held.slice(0, i), ...held.slice(i + 1)] }
+  return { ok: true, events: [{ type: 'charm', by: a.id, charm: a.charm, target: a.charm === 'swap' ? a.target : undefined }] }
+}
+
 type Handlers = { [K in Action['t']]: (game: Game, a: Extract<Action, { t: K }>) => Result }
 
 const HANDLERS: Handlers = {
@@ -345,6 +424,7 @@ const HANDLERS: Handlers = {
   jam: (g, a) => jam(g, a.id, a.target),
   spy: (g, a) => plant(g, a.id, a.card),
   customs: (g, a) => customs(g, a.id, a.inspect, a.at ?? 0),
+  charm: useCharm,
 }
 
 export function act(game: Game, a: Action): Result {
@@ -770,6 +850,9 @@ function endRound(game: Game) {
   game.passes = []
   game.dueled = false
   game.openingRound = false
+  const rules = game.rules ?? DEFAULT_RULES
+  const pool = rules.omens ? rules.omenPool ?? OMENS : []
+  game.omen = pool.length ? pool[Math.floor(nextRand(game) * pool.length)] : null
 }
 
 export function realAces(cards: Card[]): boolean {
@@ -821,6 +904,12 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
   if (!RANKS.includes(claim)) {
     return { ok: false, error: 'bad rank' }
   }
+  if (game.omen === 'whisper' && cards.length !== 1) {
+    return { ok: false, error: "it's a whisper round, 1 card at a time" }
+  }
+  if (game.omen === 'flood' && cards.length < 2 && player.hand.length > 1) {
+    return { ok: false, error: "it's a flood round, play 2 or more" }
+  }
   let opener = false
   if (game.openerPending) {
     if (!cards.includes(OPENER)) {
@@ -864,6 +953,10 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
   const fresh = game.rank === null
   player.hand = player.hand.filter((c) => !cards.includes(c) && !extra.includes(c))
   const p: Play = { by: id, cards: [...cards], claim, opener, at: now }
+  if (game.hushed === id) {
+    game.hushed = null
+    p.hushed = player.hand.length > 0
+  }
   game.pile.push(p)
   game.lastPlay = p
   game.callOpen = true
@@ -902,6 +995,9 @@ export function pass(game: Game, id: string, now: number, force = false): Result
   }
   if (!force && game.callOpen && now - game.lastPlay.at < CALL_WINDOW_MS) {
     return { ok: false, error: 'hold on a sec' }
+  }
+  if (!force && game.omen === 'drought') {
+    return { ok: false, error: "it's a drought, nobody can pass" }
   }
   const events: GameEvent[] = []
   game.passes.push(id)
@@ -947,6 +1043,9 @@ export function callBluff(game: Game, id: string, rand?: () => number, now = 0):
   if (last.by === id) {
     return { ok: false, error: "you can't call your own play" }
   }
+  if (last.hushed) {
+    return { ok: false, error: 'that play was hushed' }
+  }
   const callerSeat = seatOf(game, id)
   if (callerSeat < 0) {
     return { ok: false, error: "you're not in this game" }
@@ -954,24 +1053,36 @@ export function callBluff(game: Game, id: string, rand?: () => number, now = 0):
   if (callerSeat !== game.turn) {
     return { ok: false, error: "only the next player can call" }
   }
+  const roll = rand ?? (() => nextRand(game))
   const checked = last.cards.filter((c) => !(last.opener && c === OPENER))
   const rules = game.rules ?? DEFAULT_RULES
   const bluff = checked.some((c) => !countsAs(c, last.claim, rules))
   const targetSeat = seatOf(game, last.by)
   const loserSeat = bluff ? targetSeat : callerSeat
   const winnerSeat = bluff ? callerSeat : targetSeat
-  const taken = pileCards(game)
+  let taken = pileCards(game)
+  if (game.omen === 'mercy') {
+    const keep = Math.ceil(taken.length / 2)
+    game.discarded += taken.length - keep
+    taken = shuffle(taken, roll).slice(0, keep)
+  }
   const callerHand = [...game.players[callerSeat].hand]
   const loser = game.players[loserSeat]
   loser.hand = sortHand([...loser.hand, ...taken])
   game.streaks = { ...(game.streaks ?? {}), [id]: bluff ? (game.streaks?.[id] ?? 0) + 1 : 0 }
-  const heat = heatOf(game.pile.length, rules)
+  const heat = heatOf(game.pile.length, rules) * (game.omen === 'eclipse' ? 2 : 1)
+  const charmPool = rules.charmPool ?? CHARMS
+  const charmed = rules.charms && bluff && charmPool.length > 0 && (game.charms?.[id] ?? []).length < (rules.charmMax ?? 2)
+  if (charmed) {
+    const won = charmPool[Math.floor(roll() * charmPool.length)]
+    game.charms = { ...(game.charms ?? {}), [id]: [...(game.charms?.[id] ?? []), won] }
+  }
   let odd = 0
   if (rules.odd && !bluff && rankValue(last.claim) % 2 === 1) {
     odd = 2
   }
   const winnerPlayer = game.players[winnerSeat]
-  let given = shuffle(winnerPlayer.hand, rand ?? (() => nextRand(game))).slice(0, heat)
+  let given = shuffle(winnerPlayer.hand, roll).slice(0, heat)
   winnerPlayer.hand = winnerPlayer.hand.filter((c) => !given.includes(c))
   let pick = 0
   if (odd > 0 && winnerPlayer.hand.length > odd) {
@@ -1003,6 +1114,7 @@ export function callBluff(game: Game, id: string, rand?: () => number, now = 0):
     odd,
     given: given.length,
     next: game.players[next].id,
+    charmed,
   })
   if (winnerPlayer.hand.length === 0) {
     finish(game, winnerPlayer.id, events)

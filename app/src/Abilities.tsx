@@ -263,6 +263,12 @@ function Duel({ p, view, send, nameOf, at }: { p: DuelView; view: View; send: (m
   )
 }
 
+const SEEN_TITLES: Record<SeenView['from'], (of: string) => string> = {
+  hand: () => 'only you can see this',
+  spy: (of) => `your spy in ${of}'s hand`,
+  lantern: (of) => `your lantern, one of ${of}'s cards`,
+}
+
 function withArticle(word: string): string {
   return `${/^[aeiou]/.test(word) ? 'an' : 'a'} ${word}`
 }
@@ -276,7 +282,7 @@ export function SeenCards({ seen, nameOf, onDone }: { seen: SeenView; nameOf: Na
   return (
     <motion.div className="modal-wrap ab-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onDone}>
       <motion.div className="panel ab seen" initial={{ y: 40, scale: 0.92, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 26 }}>
-        <div className="ab-title">{seen.from === 'spy' ? `your spy in ${of}'s hand` : 'only you can see this'}</div>
+        <div className="ab-title">{SEEN_TITLES[seen.from](of)}</div>
         <div className="ab-cards seen-cards">
           {seen.cards.map((c, i) => (
             <motion.div key={c} className="flip" initial={{ rotateY: 180, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }} transition={{ delay: 0.15 + i * 0.2, duration: 0.4 }}>
