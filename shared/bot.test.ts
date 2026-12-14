@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, Card, Game, newGame, OPENER, pendingActors, rankOf, replayOf, replaySteps, Rules } from './engine'
+import { DEFAULT_RULES, act, Action, Card, Game, newGame, OPENER, pendingActors, rankOf, replayOf, replaySteps, Rules } from './engine'
 import { actionOf, BotLevel, decide, seenBy } from './bot'
 
 function seeded(seed: number) {
@@ -38,11 +38,11 @@ function where(game: Game, c: Card): string {
 }
 
 const RULES: Rules[] = [
-  { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 },
-  { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 },
-  { heat: true, odd: true, halves: true, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 },
-  { heat: true, odd: false, halves: false, jacks: true, queens: true, kings: true, aces: true, classes: false, jamCharge: 2, jamTurns: 2 },
-  { heat: true, odd: true, halves: true, jacks: true, queens: true, kings: true, aces: true, classes: false, jamCharge: 2, jamTurns: 2 },
+  { ...DEFAULT_RULES, heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false },
+  { ...DEFAULT_RULES, heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false },
+  { ...DEFAULT_RULES, heat: true, odd: true, halves: true, jacks: false, queens: false, kings: false, aces: false },
+  { ...DEFAULT_RULES, heat: true, odd: false, halves: false, jacks: true, queens: true, kings: true, aces: true },
+  { ...DEFAULT_RULES, heat: true, odd: true, halves: true, jacks: true, queens: true, kings: true, aces: true },
 ]
 
 describe('bots', () => {
@@ -129,7 +129,7 @@ describe('bots with face card rules', () => {
 
 describe('hard bots calling', () => {
   it('trust a lead of four, since the leader picked the rank', () => {
-    const rules: Rules = { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 }
+    const rules: Rules = { ...DEFAULT_RULES, heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
     let calls = 0
     for (let g = 0; g < 40; g++) {
       const rand = seeded(7 + g)
@@ -159,7 +159,7 @@ describe('hard bots calling', () => {
 
 describe('hard bots bluffing', () => {
   it('lie on a fair share of plays in small basic games', () => {
-    const rules: Rules = { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 }
+    const rules: Rules = { ...DEFAULT_RULES, heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
     let plays = 0
     let lies = 0
     for (let g = 0; g < 40; g++) {
@@ -187,7 +187,7 @@ describe('hard bots bluffing', () => {
 
 describe('the four sevens trap', () => {
   function trapped(): Game {
-    const rules: Rules = { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 }
+    const rules: Rules = { ...DEFAULT_RULES, heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
     const { game } = newGame(['p0', 'p1', 'p2'].map((id) => ({ id, name: id })), seeded(3), rules)
     const hands: Card[][] = [
       ['AS', '7S', '7H', '7D', '7C', '2S', '3S', '4S', '5S', '9S'],

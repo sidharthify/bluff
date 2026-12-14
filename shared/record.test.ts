@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, newGame, OPENER, RANKS, replayOf, replaySteps } from './engine'
+import { DEFAULT_RULES, act, Action, newGame, OPENER, RANKS, replayOf, replaySteps } from './engine'
 import { recordOf, recordText } from './record'
 
 function seeded(seed: number) {
@@ -13,7 +13,7 @@ function seeded(seed: number) {
 function played(seed: number) {
   const rand = seeded(seed)
   const seats = Array.from({ length: 3 }, (_, i) => ({ id: `p${i}`, name: `P${i}` }))
-  const g = newGame(seats, rand, { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 }).game
+  const g = newGame(seats, rand, { ...DEFAULT_RULES, heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }).game
   let now = 1000
   for (let i = 0; i < 2000 && !g.loser; i++) {
     now += 1500 + Math.floor(rand() * 3000)

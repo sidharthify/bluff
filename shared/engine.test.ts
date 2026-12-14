@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, auto, callBluff, Card, countsAs, deal, dump, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, quit, Rank, RANKS, replayOf, replaySteps, Rules, skip, wager, duelReady, give } from './engine'
+import { DEFAULT_RULES, act, Action, auto, callBluff, Card, countsAs, deal, dump, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, quit, Rank, RANKS, replayOf, replaySteps, Rules, skip, wager, duelReady, give } from './engine'
 
 const T = 100000
 
@@ -16,7 +16,7 @@ function setup(n = 3) {
   return newGame(seats, seeded(7)).game
 }
 
-const PLAIN: Rules = { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 }
+const PLAIN: Rules = { ...DEFAULT_RULES, heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
 
 function rig(hands: Card[][], rules: Rules = PLAIN): Game {
   const g = setup(hands.length)
