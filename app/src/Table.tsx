@@ -1662,8 +1662,8 @@ function Reveal({
               key={c}
               className={`flip${i >= flipped ? ' flip-wait' : ok ? ' shown ok' : ' shown bad'}`}
               style={{ '--i': i } as React.CSSProperties}
-              initial={{ y: 80, opacity: 0, rotate: (i - 1) * 4 }}
-              animate={{ y: 0, opacity: 1 }}
+              initial={{ y: 80, opacity: 0, rotate: (i - (ev.cards.length - 1) / 2) * 7 }}
+              animate={{ y: 0, opacity: 1, rotate: (i - (ev.cards.length - 1) / 2) * 2.5 }}
               transition={{ delay: 0.1 + i * 0.06, type: 'spring', stiffness: 400, damping: 22 }}
             >
               <motion.div
