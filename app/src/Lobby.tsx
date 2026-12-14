@@ -158,7 +158,7 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
         ) : null}
         <div className="lobby-actions">
           {isHost ? (
-            <Button color="blue" big disabled={here < need} onClick={() => send({ t: 'start' })}>
+            <Button color="blue" big disabled={here < need} onClick={() => send({ t: 'start' })} className={here >= need ? 'ready' : undefined}>
               {here < need ? (need - here === 1 ? 'need one more person' : `need ${need - here} more people`) : tourney ? `start the tournament, ${view.tourneyRounds} games` : 'deal'}
             </Button>
           ) : (

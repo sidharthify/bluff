@@ -731,11 +731,11 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                   ) : null}
                 </div>
                 <div className="seat-cards">
-                  <div className="mini-stack">
+                  <motion.div key={s.count} className="mini-stack" initial={{ scale: 1.2, rotate: -6 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 520, damping: 14 }}>
                     {Array.from({ length: Math.min(5, s.count) }).map((_, k) => (
-                      <div key={k} className="mini" style={{ transform: `translateX(${k * 5}px) rotate(${(k - 2) * 4}deg)` }} />
+                      <div key={k} className="mini" style={{ '--k': k } as React.CSSProperties} />
                     ))}
-                  </div>
+                  </motion.div>
                   <Num n={s.count} />
                 </div>
                 {isTurn ? <div className="turn-arrow" /> : null}
@@ -960,7 +960,8 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                     initial={{ y: 20, opacity: 0 }}
                     animate={{ y: claim === r ? -6 : 0, opacity: 1 }}
                     transition={{ delay: claim ? 0 : i * 0.02, type: 'spring', stiffness: 600, damping: 20 }}
-                    whileHover={{ y: -4 }}
+                    whileHover={{ y: claim === r ? -8 : -4 }}
+                    whileTap={{ scale: 0.88 }}
                   >
                     {rankLabel(r)}
                   </motion.button>
@@ -1028,7 +1029,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
               </button>
             </div>
           </div>
-          <div className={`me-plate${myStreak >= 2 ? ' hot' : ''}`} style={{ '--seat': colorOf(view.you) } as React.CSSProperties}>
+          <div className={`me-plate${myStreak >= 2 ? ' hot' : ''}${myTurn ? ' turn' : ''}`} style={{ '--seat': colorOf(view.you) } as React.CSSProperties}>
             {myStreak >= 2 ? <PixelFire className="plate-fire" cell={3} cool={2.6} /> : null}
             <div className="seat-top">
               <span className="seat-name">{view.seats[meIdx]?.name ?? 'you'}</span>

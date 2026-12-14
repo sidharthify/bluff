@@ -20,8 +20,8 @@ export function useEscape(on: boolean, close: () => void) {
   }, [on, close])
 }
 
-export const MODAL_IN = { y: 0, opacity: 1 }
-export const MODAL_OUT = { y: 40, opacity: 0 }
+export const MODAL_IN = { y: 0, opacity: 1, scale: 1 }
+export const MODAL_OUT = { y: 40, opacity: 0, scale: 0.96 }
 export const MODAL_SPRING = { type: 'spring', stiffness: 520, damping: 32 } as const
 
 export const SEAT_COLORS = ['#55a7e6', '#e8707c', '#6cc48a', '#b79ae6', '#e88f5c', '#4cc3c9']
@@ -521,9 +521,10 @@ export function Toasts({ items }: { items: Toast[] }) {
           <motion.div
             key={t.id}
             className={`toast ${t.tone}`}
-            initial={{ y: 24, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -8, opacity: 0, transition: { duration: 0.15 } }}
+            layout
+            initial={{ y: 24, opacity: 0, scale: 0.92 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: -8, opacity: 0, scale: 0.96, transition: { duration: 0.15 } }}
             transition={{ type: 'spring', stiffness: 600, damping: 30 }}
           >
             {t.text}

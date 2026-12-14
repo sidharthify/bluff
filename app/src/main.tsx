@@ -130,6 +130,8 @@ function Title() {
             initial={{ y: -60, opacity: 0, rotate: -20, filter: 'blur(6px)' }}
             animate={{ y: 0, opacity: 1, rotate: 0, filter: 'blur(0px)' }}
             transition={{ type: 'spring', stiffness: 400, damping: 14, delay: 0.08 * i }}
+            whileHover={{ y: -16, rotate: i % 2 ? 7 : -7, transition: { type: 'spring', stiffness: 600, damping: 10 } }}
+            whileTap={{ scale: 0.86 }}
           >
             <span className="wobble" style={{ animationDelay: `${i * -0.35}s` }}>{ch}</span>
           </motion.span>
@@ -175,7 +177,9 @@ function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSe
     <div className="home">
       <Fan />
       <Title />
-      <p className="tag">the bluffing card game, for 2 to 6 players</p>
+      <motion.p className="tag" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.5 }}>
+        the bluffing card game, for 2 to 6 players
+      </motion.p>
       <motion.div className="panel home-panel" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.4, type: 'spring', stiffness: 260, damping: 22 }}>
         {saved && !fresh ? (
           <>
