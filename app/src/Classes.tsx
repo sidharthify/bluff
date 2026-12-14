@@ -108,23 +108,36 @@ export function Sigil({ cls }: { cls: ClassId }) {
   return <Pixels art={SIGILS[cls]} className="sigil" />
 }
 
-export function RoleCard({ cls, badge, state, small, onClick }: { cls: ClassId; badge?: string; state?: 'ready' | 'spent' | 'armed'; small?: boolean; onClick?: () => void }) {
-  const info = CLASS_INFO[cls]
+type CardState = 'ready' | 'spent' | 'armed'
+
+interface ArtCardProps {
+  badge?: string
+  state?: CardState
+  small?: boolean
+  onClick?: () => void
+}
+
+export function ArtCard({ art, ink, name, hi, badge, state, small, onClick }: ArtCardProps & { art: Art; ink: string; name: string; hi: string }) {
   const Tag = onClick ? 'button' : 'div'
   return (
-    <Tag className={`role${small ? ' small' : ''}${state ? ` ${state}` : ''}`} style={{ '--ink': info.ink } as React.CSSProperties} onClick={onClick}>
+    <Tag className={`role${small ? ' small' : ''}${state ? ` ${state}` : ''}`} style={{ '--ink': ink } as React.CSSProperties} onClick={onClick}>
       {badge ? <span className="role-badge">{badge}</span> : null}
       <span className="role-art">
-        <Sigil cls={cls} />
+        <Pixels art={art} className="sigil" />
       </span>
-      <span className="role-name">{info.name}</span>
+      <span className="role-name">{name}</span>
       {small ? null : (
         <span className="role-hi" lang="hi">
-          {info.hi}
+          {hi}
         </span>
       )}
     </Tag>
   )
+}
+
+export function RoleCard({ cls, ...rest }: ArtCardProps & { cls: ClassId }) {
+  const info = CLASS_INFO[cls]
+  return <ArtCard art={SIGILS[cls]} ink={info.ink} name={info.name} hi={info.hi} {...rest} />
 }
 
 export function ClassRules({ cls, rules }: { cls: ClassId; rules: Rules }) {
@@ -204,7 +217,7 @@ export function ClassPicker({ value, rules, onPick }: { value: ClassId | null; r
   )
 }
 
-export type Mode = 'transmute' | 'spy' | 'jam' | 'parcel' | null
+export type Mode = 'transmute' | 'spy' | 'jam' | 'parcel' | 'swap' | 'toss' | null
 
 const BADGES: Record<ClassId, (k: KitView) => string> = {
   alchemist: (k) => (k.left ? '1 use' : 'used'),
@@ -225,14 +238,33 @@ const HINTS: Record<Exclude<Mode, null>, string> = {
   spy: 'pick the card to make your spy',
   jam: 'pick a player to jam',
   parcel: 'pick up to 2 cards for the parcel, then what it claims',
+  swap: 'pick a player to swap a card with',
+  toss: 'pick the card to throw out',
 }
 
 export function modeHint(mode: Mode): string {
   return mode ? HINTS[mode] : ''
 }
 
-export function ClassSlot({ kit, rules, mode, myTurn, onMode }: { kit: KitView; rules: Rules; mode: Mode; myTurn: boolean; onMode: (m: Mode) => void }) {
+export function Tipped({ name, ink, status, body, children }: { name: string; ink: string; status: string; body: React.ReactNode; children: (toggle: () => void) => React.ReactNode }) {
   const [tip, setTip] = useState(false)
+  return (
+    <div className="class-slot" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
+      {children(() => setTip((t) => !t))}
+      {tip ? (
+        <motion.div className="class-tip panel" initial={{ y: 6, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+          <span className="class-tip-chip" style={{ background: ink }}>
+            {name}
+          </span>
+          {body}
+          <span className="muted">{status}</span>
+        </motion.div>
+      ) : null}
+    </div>
+  )
+}
+
+export function ClassSlot({ kit, rules, mode, myTurn, onMode }: { kit: KitView; rules: Rules; mode: Mode; myTurn: boolean; onMode: (m: Mode) => void }) {
   const info = CLASS_INFO[kit.cls]
   const own = MODES[kit.cls]
   const usable = myTurn && kit.ready
@@ -246,31 +278,24 @@ export function ClassSlot({ kit, rules, mode, myTurn, onMode }: { kit: KitView; 
     state = 'ready'
   }
   return (
-    <div className="class-slot" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
-      <RoleCard
-        cls={kit.cls}
-        small
-        badge={BADGES[kit.cls](kit)}
-        state={state}
-        onClick={() => {
-          if (!usable) {
-            setTip((t) => !t)
-            return
-          }
-          sfx.select()
-          onMode(mode === own ? null : own)
-        }}
-      />
-      {tip ? (
-        <motion.div className="class-tip panel" initial={{ y: 6, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
-          <span className="class-tip-chip" style={{ background: info.ink }}>
-            {info.name}
-          </span>
-          <ClassRules cls={kit.cls} rules={rules} />
-          <span className="muted">{usable ? 'tap to use' : kit.ready ? 'ready on your turn' : 'not ready'}</span>
-        </motion.div>
-      ) : null}
-    </div>
+    <Tipped name={info.name} ink={info.ink} status={usable ? 'tap to use' : kit.ready ? 'ready on your turn' : 'not ready'} body={<ClassRules cls={kit.cls} rules={rules} />}>
+      {(toggle) => (
+        <RoleCard
+          cls={kit.cls}
+          small
+          badge={BADGES[kit.cls](kit)}
+          state={state}
+          onClick={() => {
+            if (!usable) {
+              toggle()
+              return
+            }
+            sfx.select()
+            onMode(mode === own ? null : own)
+          }}
+        />
+      )}
+    </Tipped>
   )
 }
 

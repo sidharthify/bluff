@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useAnimate, useMotionValue, useSpring, useTransform, useVelocity } from 'motion/react'
-import { Card, ClassId, countsAs, GameEvent, heatOf, MAX_PLAY, OPENER, PARCEL_MAX, TURN_MS, Rank, RANKS, rankLabel, rankName, rankOf, rankValue, Rules, Suit, suitOf } from '../../shared/engine'
+import { Card, Charm, countsAs, GameEvent, heatOf, MAX_PLAY, OPENER, PARCEL_MAX, TURN_MS, Rank, RANKS, rankLabel, rankName, rankOf, rankValue, Rules, Suit, suitOf } from '../../shared/engine'
 import type { SeenView, View } from '../../shared/room'
 import { verdictsOf } from '../../shared/awards'
 import { noticeText, type useRoom } from './net'
@@ -16,6 +16,7 @@ import { PixelFire, StreakBurst } from './Streak'
 import { AudioControls, Button, Help, Pips, placeName, SEAT_COLORS, SettingsButton, useCompact } from './ui'
 import { characterOf } from '../../shared/cast'
 import { CLASS_INFO, ClassSlot, Mode, modeHint, RankRow, Sigil } from './Classes'
+import { CHARM_INFO, CHARM_MODES, CharmDock, OMEN_INFO, OmenTag } from './twists'
 
 type Room = ReturnType<typeof useRoom>
 type CallEvent = Extract<GameEvent, { type: 'call' }>
@@ -146,11 +147,11 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   }
 
   const [fired, setFired] = useState<Record<string, number>>({})
-  const fire = (id: string, cls: ClassId) => {
+  const fire = (id: string, word: string) => {
     keyN.current += 1
     const key = keyN.current
     setFired((m) => ({ ...m, [id]: key }))
-    bubble(id, CLASS_INFO[cls].word)
+    bubble(id, word)
   }
 
   const bubble = (id: string, text: string) => {
@@ -188,13 +189,13 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     const classOn: EventHandlers = {
       transmute: (e) => {
         sfx.flip()
-        fire(e.by, 'alchemist')
+        fire(e.by, CLASS_INFO.alchemist.word)
         pushLog({ kind: 'note', who: e.by, text: 'turned a card into something else', badge: 'alchemist' })
       },
       jam: (e) => {
         sfx.caught()
         kickBackground(1.2)
-        fire(e.by, 'jammer')
+        fire(e.by, CLASS_INFO.jammer.word)
         streaks.current.set(e.by, 0)
         if (e.by === you) {
           setMyStreak(0)
@@ -209,7 +210,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       },
       parcel: (e) => {
         sfx.card(0)
-        fire(e.by, 'smuggler')
+        fire(e.by, CLASS_INFO.smuggler.word)
         pushLog({ kind: 'play', who: e.by, text: `slipped ${who(e.to)} a parcel`, badge: countWords(e.count, e.claim) })
       },
       customs: (e) => {
@@ -224,8 +225,13 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       },
       spy: (e) => {
         sfx.select()
-        fire(e.by, 'spy')
+        fire(e.by, CLASS_INFO.spy.word)
         pushLog({ kind: 'note', who: e.by, text: 'marked a spy', badge: 'spy' })
+      },
+      charm: (e) => {
+        sfx.card(0)
+        fire(e.by, CHARM_INFO[e.charm].hi)
+        pushLog({ kind: 'note', who: e.by, text: e.target ? `used ${e.charm} on ${who(e.target)}` : `used ${e.charm}`, badge: 'charm' })
       },
     }
     if (call) {
@@ -254,6 +260,9 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
         pushLog({ kind: 'caught', who: call.caller, text: `caught ${nameOf(call.target)} bluffing`, badge: `${nameOf(call.target)} +${call.taken}` })
       } else {
         pushLog({ kind: 'wrong', who: call.caller, text: 'called bluff wrong', badge: `+${call.taken}` })
+      }
+      if (call.charmed) {
+        pushLog({ kind: 'note', who: call.caller, text: call.caller === you ? 'earn a charm' : 'earns a charm', badge: 'charm' })
       }
       if (call.caller === f.view.you) {
         setMyStreak(after)
@@ -411,6 +420,9 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       setSeenShow(seen[seen.length - 1])
     }
     seenCount.current = seen.length
+    if (f.view.omen && f.view.omen !== prev.omen) {
+      pushLog({ kind: 'note', text: `omen, ${OMEN_INFO[f.view.omen].name}. ${OMEN_INFO[f.view.omen].rule}`, badge: 'omen' })
+    }
     if (f.view.turn === f.view.you && prev.turn !== f.view.you && f.view.phase === 'playing') {
       setTimeout(() => sfx.turn(), 250)
       navigator.vibrate?.(35)
@@ -553,7 +565,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       setParcel([...parcel, c])
     }
   }
-  const picks: Record<Exclude<Mode, null>, (c: Card) => void> = {
+  const picks: Partial<Record<Exclude<Mode, null>, (c: Card) => void>> = {
     spy: (c) => {
       sfx.card(0)
       send({ t: 'spy', card: c })
@@ -564,14 +576,28 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       setTarget(c === target || c === OPENER ? null : c)
     },
     parcel: toggleParcel,
-    jam: () => {},
+    toss: (c) => {
+      sfx.card(0)
+      send({ t: 'charm', charm: 'toss', card: c })
+      pickMode(null)
+    },
   }
   const onCard = (c: Card) => {
-    if (mode) {
-      picks[mode](c)
-    } else {
-      toggle(c)
+    const pick = mode ? picks[mode] : toggle
+    pick?.(c)
+  }
+  const seatPicks: Partial<Record<Exclude<Mode, null>, (id: string) => void>> = {
+    jam: (id) => send({ t: 'jam', target: id }),
+    swap: (id) => send({ t: 'charm', charm: 'swap', target: id }),
+  }
+  const onSeat = mode ? seatPicks[mode] : undefined
+  const useCharm = (c: Charm) => {
+    const m = CHARM_MODES[c]
+    if (m) {
+      pickMode(mode === m ? null : m)
+      return
     }
+    send({ t: 'charm', charm: c })
   }
   const marks: Record<string, CardVariant> = {}
   for (const c of parcel) {
@@ -861,15 +887,15 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             const passed = view.passes.includes(s.id)
             const place = view.finished.indexOf(s.id) + 1
             const next = upNext === s.id && !isTurn && view.phase === 'playing'
-            const jammable = mode === 'jam' && !s.quit && !s.jammed && !view.finished.includes(s.id)
+            const pickable = onSeat !== undefined && !s.quit && !(mode === 'jam' && s.jammed) && !view.finished.includes(s.id)
             return (
               <motion.div
                 key={s.id}
-                className={`seat${isTurn ? ' turn' : ''}${!s.connected || s.quit ? ' offline' : ''}${jammable ? ' jammable' : ''}${s.jammed ? ' jammed' : ''}`}
+                className={`seat${isTurn ? ' turn' : ''}${!s.connected || s.quit ? ' offline' : ''}${pickable ? ' pickable' : ''}${s.jammed ? ' jammed' : ''}`}
                 onClick={
-                  jammable
+                  pickable
                     ? () => {
-                        send({ t: 'jam', target: s.id })
+                        onSeat(s.id)
                         pickMode(null)
                       }
                     : undefined
@@ -895,11 +921,11 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                 </div>
                 <div className="seat-cards">
                   <motion.div key={s.count} className="mini-stack" initial={{ scale: 1.2, rotate: -6 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 520, damping: 14 }}>
-                    {Array.from({ length: Math.min(5, s.count) }).map((_, k) => (
+                    {Array.from({ length: s.fogged ? 3 : Math.min(5, s.count) }).map((_, k) => (
                       <div key={k} className="mini" style={{ '--k': k } as React.CSSProperties} />
                     ))}
                   </motion.div>
-                  <Num n={s.count} />
+                  {s.fogged ? <span className="fog-n">?</span> : <Num n={s.count} />}
                 </div>
                 {s.picked ? (
                   <span key={fired[s.id] ?? 0} className={`tuck${s.cls ? ' face' : ''}${fired[s.id] ? ' fired' : ''}`}>
@@ -923,6 +949,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                   {place ? <span className="chip gold">{placeName(place)}</span> : null}
                   {next ? <span className="chip">up next</span> : null}
                   {passed && !isTurn ? <span className="chip">passed</span> : null}
+                  {s.charms ? <span className="chip charm-chip">{s.charms} {s.charms === 1 ? 'charm' : 'charms'}</span> : null}
                 </div>
                 <AnimatePresence>
                   {bubbles
@@ -1011,6 +1038,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             </AnimatePresence>
           </div>
           <div className={`claim-box${canCall ? ' callable' : ''}${lastPlay ? '' : ' empty'}`}>
+            {view.omen ? <OmenTag key={view.omen} omen={view.omen} /> : null}
             {lastPlay ? (
               <>
                 <div className="claim-who">
@@ -1219,9 +1247,10 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
               </button>
             </div>
           </div>
-          {kit ? (
-            <div key={fired[view.you] ?? 0} className={`class-dock${fired[view.you] ? ' fired' : ''}`}>
-              <ClassSlot kit={kit} rules={view.rules} mode={mode} myTurn={myTurn} onMode={pickMode} />
+          {kit || view.charms.length ? (
+            <div key={fired[view.you] ?? 0} className={`side-dock${fired[view.you] ? ' fired' : ''}`}>
+              {kit ? <ClassSlot kit={kit} rules={view.rules} mode={mode} myTurn={myTurn} onMode={pickMode} /> : null}
+              <CharmDock charms={view.charms} myTurn={myTurn} mode={mode} onUse={useCharm} />
             </div>
           ) : null}
           <div className={`me-plate${myStreak >= 2 ? ' hot' : ''}${myTurn ? ' turn' : ''}`} style={{ '--seat': colorOf(view.you) } as React.CSSProperties}>

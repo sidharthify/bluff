@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ClientMsg, View } from '../../shared/room'
-import { JAM_CHARGE, JAM_TURNS, MAX_PLAYERS, Rules } from '../../shared/engine'
+import { CHARM_HOLD, JAM_CHARGE, JAM_TURNS, MAX_PLAYERS, Rules } from '../../shared/engine'
 import { CAST, characterOf } from '../../shared/cast'
 import type { Status } from './net'
 import { AudioControls, Button, Help, Pips, SEAT_COLORS, SettingsButton, Switch } from './ui'
@@ -10,13 +10,15 @@ import { downloadGame } from './download'
 import { TourneyResults, TourneySetup } from './Tourney'
 import { MIN_TOURNEY_PLAYERS } from '../../shared/tourney'
 import { CLASS_INFO, ClassPicker } from './Classes'
+import { CharmPool, OmenPool } from './twists'
 
 type RuleKey = { [K in keyof Rules]: Rules[K] extends boolean ? K : never }[keyof Rules]
-type CountKey = 'jamCharge' | 'jamTurns'
+type CountKey = 'jamCharge' | 'jamTurns' | 'charmMax'
 
-const COUNTS: { key: CountKey; label: string; range: readonly [number, number] }[] = [
-  { key: 'jamCharge', label: 'jammer, calls to charge', range: JAM_CHARGE },
-  { key: 'jamTurns', label: 'jammer, turns locked out', range: JAM_TURNS },
+const COUNTS: { key: CountKey; when: RuleKey; label: string; range: readonly [number, number] }[] = [
+  { key: 'charmMax', when: 'charms', label: 'charms you can hold', range: CHARM_HOLD },
+  { key: 'jamCharge', when: 'classes', label: 'jammer, calls to charge', range: JAM_CHARGE },
+  { key: 'jamTurns', when: 'classes', label: 'jammer, turns locked out', range: JAM_TURNS },
 ]
 
 function Stepper({ label, value, range, disabled, onChange }: { label: string; value: number; range: readonly [number, number]; disabled: boolean; onChange: (n: number) => void }) {
@@ -44,6 +46,9 @@ const RULES: ({ key: RuleKey; label: string; hint: string; full: string; wide?: 
   { key: 'queens', label: 'queens', hint: "caught lying on 2+ queens with a real one in, you pick the next lead's rank", full: 'get caught lying on 2 or more queens with at least one real queen in there and you pick the rank whoever leads next has to play' },
   { key: 'kings', label: 'kings', hint: "called on 2+ real kings, you peek at a caller's card", full: "get called on 2 or more real kings and you peek at one of the caller's cards" },
   { key: 'aces', label: 'aces', hint: 'play all 4 real aces any round and duel the next player', full: 'play all 4 real aces in any round after the first and you duel the next player instead of being called, judged by the hand after theirs. the loser takes the pile and one ace burns for good' },
+  { group: 'twists', tone: 'twists' },
+  { key: 'omens', label: 'omens', hint: 'every round after the first opens with a random rule twist', full: 'every round after the first opens with a random omen, like no passing, 1 card plays only or half pickups' },
+  { key: 'charms', label: 'charms', hint: 'catch a bluff, earn a one shot power', full: 'every bluff you catch earns a random charm you can use on your turn, 2 at most' },
   { group: 'classes', tone: 'classes' },
   { key: 'classes', label: 'play with classes', hint: 'everyone picks a class before the deal, hidden until they use it', full: 'everyone picks one of four classes before the deal. nobody sees which until it gets used', wide: true },
 ]
@@ -237,13 +242,29 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
             ),
           )}
         </div>
-        {view.rules.classes ? (
-          <div className="steppers">
-            {COUNTS.map((c) => (
-              <Stepper key={c.key} label={c.label} value={view.rules[c.key]} range={c.range} disabled={!isHost} onChange={(n) => send({ t: 'rules', rules: { [c.key]: n } })} />
-            ))}
-          </div>
+        {view.rules.omens ? (
+          <>
+            <div className="section-head">
+              <span>omens in play</span>
+              <span>{view.rules.omenPool.length} of 6</span>
+            </div>
+            <OmenPool value={view.rules.omenPool} disabled={!isHost} onChange={(omenPool) => send({ t: 'rules', rules: { omenPool } })} />
+          </>
         ) : null}
+        {view.rules.charms ? (
+          <>
+            <div className="section-head">
+              <span>charms you can earn</span>
+              <span>{view.rules.charmPool.length} of 4</span>
+            </div>
+            <CharmPool value={view.rules.charmPool} disabled={!isHost} onChange={(charmPool) => send({ t: 'rules', rules: { charmPool } })} />
+          </>
+        ) : null}
+        <div className="steppers">
+          {COUNTS.filter((c) => view.rules[c.when]).map((c) => (
+            <Stepper key={c.key} label={c.label} value={view.rules[c.key]} range={c.range} disabled={!isHost} onChange={(n) => send({ t: 'rules', rules: { [c.key]: n } })} />
+          ))}
+        </div>
         <div className="rule-grid">
           <Switch
             className="tile wide"

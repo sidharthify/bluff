@@ -5699,6 +5699,10 @@ input[type='range']:hover::-moz-range-thumb {
 
 /* classes */
 
+.rule-group.twists {
+  color: #e8a23a;
+}
+
 .rule-group.classes {
   color: #8f8de0;
 }
@@ -5928,14 +5932,18 @@ button.role:focus-visible {
   font-size: 14px;
 }
 
-.class-dock {
+.side-dock {
   position: absolute;
   left: 0;
-  top: 104px;
+  bottom: 100%;
+  margin-bottom: 12px;
   z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
 }
 
-.class-dock.fired .role,
+.side-dock.fired .role,
 .tuck.fired {
   animation: class-fire 0.7s var(--spring);
 }
@@ -5993,7 +6001,7 @@ button.role:focus-visible {
   background: var(--card);
 }
 
-.seat.jammable {
+.seat.pickable {
   cursor: pointer;
   box-shadow: 0 0 0 3px var(--red), 0 0 22px rgba(184, 57, 46, 0.55), 0 6px 0 var(--shadow);
 }
@@ -6212,11 +6220,6 @@ button.role:focus-visible {
   .class-sheet h2 {
     font-size: 36px;
   }
-  .class-dock {
-    top: auto;
-    bottom: 100%;
-    margin-bottom: 10px;
-  }
   .role.small {
     width: 58px;
   }
@@ -6227,7 +6230,7 @@ button.role:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .class-dock.fired .role,
+  .side-dock.fired .role,
   .tuck.fired,
   :root .face.v-spied,
   :root .face.v-target,
@@ -6235,3 +6238,82 @@ button.role:focus-visible {
     animation: none;
   }
 }
+
+/* twists */
+
+.omen-tag {
+  --ink: var(--gold);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 6px 10px 6px 6px;
+  text-align: left;
+  background: var(--card);
+  color: var(--card-line);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-sm);
+  box-shadow: 0 4px 0 var(--shadow);
+}
+
+.omen-sigil {
+  width: 34px;
+  flex: none;
+}
+
+.omen-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.omen-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.omen-name .hi {
+  font-family: var(--font-hi);
+  font-size: 13px;
+  color: var(--card-line);
+  opacity: 0.7;
+}
+
+.omen-rule {
+  font-size: 14px;
+  line-height: 1.15;
+}
+
+.fog-n {
+  font-size: 26px;
+  color: var(--muted);
+}
+
+.chip.charm-chip {
+  background: #2e8a8a;
+  color: #fff;
+}
+
+.pool {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 12px;
+  margin: 6px 0 14px;
+}
+
+.pool-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.pool-opt .role.small {
+  width: 100%;
+  max-width: 84px;
+}
+
