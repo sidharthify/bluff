@@ -169,7 +169,9 @@ export function recordOf(r: Replay, meta: { code: string; round: number; bots: R
       t.slot = a.slot
     } else if (a.t === 'dump') {
       t.cards = a.card
-    } else if (a.t === 'wager' || a.t === 'give') {
+    } else if (a.t === 'wager') {
+      t.rankPicked = a.rank
+    } else if (a.t === 'give') {
       t.cards = cardsText(a.cards)
     }
     if (at !== null) {

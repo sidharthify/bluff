@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { act, Action, auto, callBluff, Card, countsAs, deal, dump, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, quit, RANKS, replayOf, replaySteps, Rules, skip, wager, duelReady, give } from './engine'
+import { act, Action, auto, callBluff, Card, countsAs, deal, dump, force, fullDeck, Game, heatOf, newGame, OPENER, pass, peek, PICK_MS, play, quit, Rank, RANKS, replayOf, replaySteps, Rules, skip, wager, duelReady, give } from './engine'
 
 const T = 100000
 
@@ -644,21 +644,19 @@ describe('aces', () => {
     expect(g.pending).toMatchObject({ kind: 'duel', by: 'p0', vs: 'p1', judge: 'p2', until: T + PICK_MS })
     expect(callBluff(g, 'p1', undefined, T + 2000).ok).toBe(false)
   })
-  it('only takes 1 of your own cards', () => {
+  it('takes any one rank, even one you are not holding', () => {
     const g = duel()
-    expect(wager(g, 'p0', []).ok).toBe(false)
-    expect(wager(g, 'p0', ['9D', '2C']).ok).toBe(false)
-    expect(wager(g, 'p0', ['3H']).ok).toBe(false)
-    expect(wager(g, 'p2', ['9H']).ok).toBe(false)
-    expect(wager(g, 'p0', ['9D']).ok).toBe(true)
-    expect(wager(g, 'p0', ['7C']).ok).toBe(false)
+    expect(wager(g, 'p0', 'Z' as Rank).ok).toBe(false)
+    expect(wager(g, 'p2', '9').ok).toBe(false)
+    expect(wager(g, 'p0', 'Q').ok).toBe(true)
+    expect(wager(g, 'p0', '7').ok).toBe(false)
   })
   it('burns one ace and hands the pile to the next player if the ace player wins', () => {
     const g = duel()
     const before = total(g)
-    wager(g, 'p0', ['9D'])
+    wager(g, 'p0', '9')
     expect(g.pending).toBeTruthy()
-    const r = wager(g, 'p1', ['3H'])
+    const r = wager(g, 'p1', '3')
     expect(r.ok && r.events).toEqual([
       { type: 'duelEnd', by: 'p0', vs: 'p1', winner: 'p0' },
       { type: 'burn', winner: 'p0', loser: 'p1', taken: 3, given: 1 },
@@ -675,8 +673,8 @@ describe('aces', () => {
   it('burns one ace and hands the pile back to the ace player if they lose', () => {
     const g = duel()
     const before = total(g)
-    wager(g, 'p0', ['2C'])
-    const r = wager(g, 'p1', ['KD'])
+    wager(g, 'p0', '2')
+    const r = wager(g, 'p1', 'K')
     expect(r.ok && r.events[1]).toEqual({ type: 'burn', winner: 'p1', loser: 'p0', taken: 3, given: 1 })
     expect(g.players[0].hand.length).toBe(7)
     expect(g.players[0].hand.filter((c) => ['AH', 'AC', 'AD', 'AS'].includes(c)).length).toBe(3)
@@ -697,8 +695,8 @@ describe('aces', () => {
     expect(play(sevens, 'p0', ['AH', 'AC', 'AD', 'AS'], 'A', T + 2000).ok).toBe(true)
     expect(sevens.pending).toMatchObject({ kind: 'duel', by: 'p0', vs: 'p1' })
     expect(callBluff(sevens, 'p1', undefined, T + 5000).ok).toBe(false)
-    wager(sevens, 'p0', ['2C'])
-    wager(sevens, 'p1', ['2D'])
+    wager(sevens, 'p0', '2')
+    wager(sevens, 'p1', '2')
     expect(sevens.rank).toBe('7')
     expect(sevens.lastPlay?.by).toBe('p3')
     expect(play(sevens, 'p1', sevens.players[1].hand.slice(0, 4), 'A', T + 9000).ok).toBe(false)
@@ -707,8 +705,8 @@ describe('aces', () => {
   it('splits the 4 cards 2 each on a tie', () => {
     const g = duel()
     const before = total(g)
-    wager(g, 'p0', ['2C'])
-    const r = wager(g, 'p1', ['2D'])
+    wager(g, 'p0', '2')
+    const r = wager(g, 'p1', '2')
     expect(r.ok && r.events.map((e) => e.type)).toEqual(['duelEnd', 'split'])
     expect(g.acesBurned).toBeFalsy()
     expect(duelReady(g, 'p0', 0)).toBe(true)
@@ -728,7 +726,7 @@ describe('aces', () => {
   })
   it('picks for whoever runs out of time', () => {
     const g = duel()
-    wager(g, 'p0', ['9D'])
+    wager(g, 'p0', '9')
     expect(auto(g, T + PICK_MS - 1).ok).toBe(false)
     const r = auto(g, T + PICK_MS)
     expect(r.ok && r.events[0].type).toBe('duelEnd')

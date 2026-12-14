@@ -426,9 +426,9 @@ export function Help({ className }: { className?: string }) {
           card left in both your hands.
         </li>
         <li>
-          You both secretly pick 1 card from your hand. Then the game looks at the hand of the player after the two of you, and whoever
-          picked the rank that player is holding more of wins. If you picked a 2 and they hold three 2s, you score 3. Your card stays in
-          your hand, and nobody sees what anyone picked, only who won.
+          You both secretly pick any rank, A to K, it doesn't have to be in your hand. Then the game looks at the hand of the player after
+          the two of you, and whoever picked the rank that player is holding more of wins. If you picked 2s and they hold three 2s, you
+          score 3. Nobody sees what anyone picked, only who won.
         </li>
         <li>
           Whoever wins, one of the 4 cards (picked at random) is thrown out for good. The loser picks up the pile with the other 3 in it, plus

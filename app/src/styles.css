@@ -4069,9 +4069,7 @@ html[data-font='elite'] :is(input, button, .btn) {
   background: var(--red);
 }
 
-.duel-hand {
-  --cw: 64px;
-  --ch: 89px;
+.duel-ranks {
   max-width: min(640px, 94vw);
 }
 
@@ -4086,10 +4084,6 @@ html[data-font='elite'] :is(input, button, .btn) {
   }
   .duel-title {
     font-size: 40px;
-  }
-  .duel-hand {
-    --cw: 48px;
-    --ch: 67px;
   }
 }
 

@@ -45,7 +45,7 @@ function botGame(seed: number, levels: BotLevel[], rules: Rules) {
     } else if (m.t === 'give') {
       a = { t: 'give', id, cards: m.cards, at: now }
     } else {
-      a = { t: 'wager', id, cards: m.cards }
+      a = { t: 'wager', id, rank: m.rank }
     }
     act(game, a)
     moves += 1

@@ -10,7 +10,7 @@ export type BotMove =
   | { t: 'dump'; card: Card }
   | { t: 'peek'; slot: number }
   | { t: 'force'; rank: Rank }
-  | { t: 'wager'; cards: Card[] }
+  | { t: 'wager'; rank: Rank }
   | { t: 'give'; cards: Card[] }
 
 export interface BotPlan {
@@ -1012,12 +1012,12 @@ function onPending(game: Game, me: string, level: BotLevel, rand: () => number):
     const ranks = [...RANKS].sort((a, b) => score(b) - score(a) || rand() - 0.5)
     return { t: 'force', rank: ranks[0] }
   }
-  return { t: 'wager', cards: wagerOf(game, me, hand, level, rand) }
+  return { t: 'wager', rank: wagerOf(game, me, hand, level, rand) }
 }
 
-function wagerOf(game: Game, me: string, hand: Card[], level: BotLevel, rand: () => number): Card[] {
+function wagerOf(game: Game, me: string, hand: Card[], level: BotLevel, rand: () => number): Rank {
   if (level === 'easy') {
-    return shuffle(hand, rand).slice(0, 1)
+    return RANKS[Math.floor(rand() * RANKS.length)]
   }
   const p = game.pending
   const held = groupsOf(hand)
@@ -1026,8 +1026,7 @@ function wagerOf(game: Game, me: string, hand: Card[], level: BotLevel, rand: ()
     const mind = mindOf(game, me)
     score = (r: Rank) => holdOf(mind, game, p.judge, r, 0).dist.reduce((s, x, k) => s + x * k, 0)
   }
-  const ranks = [...held.keys()].sort((a, b) => score(b) - score(a) || rand() - 0.5)
-  return [held.get(ranks[0])![0]]
+  return [...RANKS].sort((a, b) => score(b) - score(a) || rand() - 0.5)[0]
 }
 
 function paceOf(move: BotMove, lie: boolean, rand: () => number, persona: Persona): number {

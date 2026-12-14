@@ -115,7 +115,7 @@ export type Pending =
   | { kind: 'peek'; by: string; of: string; hand: Card[]; until: number }
   | { kind: 'force'; by: string; next: string; until: number }
   | { kind: 'give'; by: string; to: string; count: number; until: number }
-  | { kind: 'duel'; by: string; vs: string; judge: string; until: number; picks: Record<string, Card[]> }
+  | { kind: 'duel'; by: string; vs: string; judge: string; until: number; picks: Record<string, Rank> }
 
 export interface Peek {
   by: string
@@ -188,7 +188,7 @@ export type Action =
   | { t: 'peek'; id: string; slot: number; at?: number }
   | { t: 'force'; id: string; rank: Rank; at?: number }
   | { t: 'give'; id: string; cards: Card[]; at: number }
-  | { t: 'wager'; id: string; cards: Card[]; at?: number }
+  | { t: 'wager'; id: string; rank: Rank; at?: number }
   | { t: 'auto'; at: number }
   | { t: 'quit'; id: string; at: number }
   | { t: 'deal'; id: string; name: string; at: number }
@@ -296,7 +296,7 @@ export function act(game: Game, a: Action): Result {
   } else if (a.t === 'give') {
     r = give(game, a.id, a.cards, a.at)
   } else if (a.t === 'wager') {
-    r = wager(game, a.id, a.cards, a.at ?? 0)
+    r = wager(game, a.id, a.rank, a.at ?? 0)
   } else if (a.t === 'auto') {
     r = auto(game, a.at)
   } else if (a.t === 'quit') {
@@ -765,9 +765,11 @@ export function force(game: Game, id: string, rank: Rank, now = 0): Result {
   return { ok: true, events: [{ type: 'force', by: id, next: p.next, rank }] }
 }
 
-function duelScore(judge: Card[], picked: Card[]): number {
-  const ranks = new Set(picked.map(rankOf))
-  return judge.filter((c) => ranks.has(rankOf(c))).length
+function duelScore(judge: Card[], rank: Rank | undefined): number {
+  if (!rank) {
+    return 0
+  }
+  return judge.filter((c) => rankOf(c) === rank).length
 }
 
 function endDuel(game: Game, p: Extract<Pending, { kind: 'duel' }>, now: number): GameEvent[] {
@@ -835,7 +837,7 @@ function split(game: Game, p: Extract<Pending, { kind: 'duel' }>, last: Play): G
   return { type: 'split', by: p.by, vs: p.vs }
 }
 
-export function wager(game: Game, id: string, cards: Card[], now = 0): Result {
+export function wager(game: Game, id: string, rank: Rank, now = 0): Result {
   const p = game.pending
   if (!p || p.kind !== 'duel' || (p.by !== id && p.vs !== id)) {
     return { ok: false, error: "you're not in a duel" }
@@ -843,14 +845,10 @@ export function wager(game: Game, id: string, cards: Card[], now = 0): Result {
   if (p.picks[id]) {
     return { ok: false, error: 'already sent' }
   }
-  const hand = game.players[seatOf(game, id)].hand
-  if (!Array.isArray(cards) || cards.length !== 1) {
-    return { ok: false, error: 'pick 1 card' }
+  if (!RANKS.includes(rank)) {
+    return { ok: false, error: 'pick a rank' }
   }
-  if (!cards.every((c) => hand.includes(c))) {
-    return { ok: false, error: "that card isn't yours" }
-  }
-  p.picks = { ...p.picks, [id]: [...cards] }
+  p.picks = { ...p.picks, [id]: rank }
   if (!p.picks[p.by] || !p.picks[p.vs]) {
     return { ok: true, events: [] }
   }
@@ -881,8 +879,7 @@ export function auto(game: Game, now: number): Result {
   }
   for (const id of [p.by, p.vs]) {
     if (!p.picks[id]) {
-      const hand = game.players[seatOf(game, id)].hand
-      p.picks = { ...p.picks, [id]: shuffle(hand, () => nextRand(game)).slice(0, 1) }
+      p.picks = { ...p.picks, [id]: RANKS[Math.floor(nextRand(game) * RANKS.length)] }
     }
   }
   return { ok: true, events: endDuel(game, p, now) }

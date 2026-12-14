@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
-import { Card, RANKS, rankLabel, rankName, rankOf, sortHand } from '../../shared/engine'
+import { Card, Rank, RANKS, rankLabel, rankName, rankOf, sortHand } from '../../shared/engine'
 import type { ClientMsg, PendingView, SeenView, View } from '../../shared/room'
 import { CardBack, CardFace } from './Card'
 import { sfx } from './audio'
@@ -190,7 +190,7 @@ function Duel({ p, view, send, nameOf, at }: { p: DuelView; view: View; send: (m
   const [end] = useState(() => at + p.left)
   const you = view.you
   const mine = p.by === you || p.vs === you
-  const [picked, setPicked] = useState<Card[]>([])
+  const [picked, setPicked] = useState<Rank | null>(null)
   const [sent, setSent] = useState(p.done.includes(you))
   const other = p.by === you ? p.vs : p.by
   const judge = p.judge === you ? 'your' : `${nameOf(p.judge)}'s`
@@ -202,14 +202,14 @@ function Duel({ p, view, send, nameOf, at }: { p: DuelView; view: View; send: (m
   } else {
     stakes = 'the loser picks up the pile and one ace burns for good'
   }
-  const toggle = (c: Card) => {
-    if (picked.includes(c)) {
+  const toggle = (r: Rank) => {
+    if (picked === r) {
       sfx.deselect()
-      setPicked(picked.filter((x) => x !== c))
+      setPicked(null)
       return
     }
     sfx.select()
-    setPicked([c])
+    setPicked(r)
   }
 
   return (
@@ -224,28 +224,29 @@ function Duel({ p, view, send, nameOf, at }: { p: DuelView; view: View; send: (m
       <div className="duel-stakes muted">{stakes}</div>
       {mine && !sent ? (
         <>
-          <div className="ab-cards duel-hand">
-            {sortHand(view.hand).map((c) => (
-              <button key={c} className={`ab-card${picked.includes(c) ? ' on' : ''}`} onClick={() => toggle(c)}>
-                <div className="card">
-                  <CardFace card={c} />
-                </div>
-              </button>
+          <div className="ranks ab-ranks duel-ranks">
+            {RANKS.map((r) => (
+              <motion.button key={r} className={`rank${picked === r ? ' on' : ''}`} onClick={() => toggle(r)} animate={{ y: picked === r ? -6 : 0 }} whileHover={{ y: picked === r ? -8 : -4 }} whileTap={{ scale: 0.88 }}>
+                {rankLabel(r)}
+              </motion.button>
             ))}
           </div>
           <Button
             color="red"
             big
-            disabled={picked.length !== 1}
+            disabled={!picked}
             onClick={() => {
+              if (!picked) {
+                return
+              }
               setSent(true)
               sfx.card(0)
-              send({ t: 'wager', cards: picked })
+              send({ t: 'wager', rank: picked })
             }}
           >
-            put down
+            lock it in
           </Button>
-          <div className="duel-how muted">pick 1 card. whoever's rank {judge} hand has more of wins. nobody sees what you picked.</div>
+          <div className="duel-how muted">pick any rank. whoever picked the rank {judge} hand has more of wins. nobody sees what you picked.</div>
         </>
       ) : (
         <div className="duel-wait">

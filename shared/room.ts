@@ -55,7 +55,7 @@ export type ClientMsg =
   | { t: 'dump'; card: Card }
   | { t: 'peek'; slot: number }
   | { t: 'force'; rank: Rank }
-  | { t: 'wager'; cards: Card[] }
+  | { t: 'wager'; rank: Rank }
   | { t: 'give'; cards: Card[] }
   | { t: 'quit' }
   | { t: 'record'; on: boolean }
@@ -624,7 +624,7 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
       } else if (msg.t === 'force') {
         a = { t: 'force', id, rank: msg.rank, at: now }
       } else if (msg.t === 'wager') {
-        a = { t: 'wager', id, cards: Array.isArray(msg.cards) ? msg.cards.slice(0, 1) : [], at: now }
+        a = { t: 'wager', id, rank: msg.rank, at: now }
       } else if (msg.t === 'give') {
         a = { t: 'give', id, cards: Array.isArray(msg.cards) ? msg.cards.slice(0, MAX_PLAY) : [], at: now }
       } else {

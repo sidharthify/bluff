@@ -94,7 +94,7 @@ You pick from the hand they had *before* picking up the pile, otherwise you'd ke
 
 On your turn you can play all 4 real aces in any round, even when the round is 7s or whatever else. Nobody can call it. Instead a duel starts between you and the player after you, who's the person who'd be calling you. It never happens in the first round of the game, since that's always aces anyway, and it needs at least 3 players still in (someone has to judge it) and at least a card left in both your hands.
 
-You both secretly pick 1 card from your hand. Then the game looks at the hand of the player after the two of you, and whoever picked the rank that player is holding more of wins. Say you pick a 2 and they've got three 2s, that's 3 for you. Your card stays in your hand, and nobody sees what anyone picked, just who won. If you take longer than 20 seconds it picks one at random for you.
+You both secretly pick any rank, A to K, and it doesn't have to be one you're holding. Then the game looks at the hand of the player after the two of you, and whoever picked the rank that player is holding more of wins. Say you pick 2s and they've got three 2s, that's 3 for you. Nobody sees what anyone picked, just who won. If you take longer than 20 seconds it picks a random rank for you.
 
 - Whoever wins, one of the 4 cards (picked at random) gets thrown out of the game for good. The loser picks up the whole pile with the other 3 in it, plus 1 random card from the winner's hand (unless that's the winner's last card). The round ends there and the winner leads the next one.
 - Once an ace has been burned like that, 4 aces never starts a duel again for the rest of the game, and aces go back to being a normal rank.
