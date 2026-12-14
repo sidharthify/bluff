@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { CardBack, CardFace } from './Card'
 import { kickBackground } from './Background'
-import { sfx } from './audio'
+import { duckMusic, sfx, startMusic } from './audio'
 
 const N = 16
 const HERO = 3
@@ -12,11 +12,13 @@ const BASE_FLIP = 2.95
 const TOTAL = BASE_TOTAL * PACE
 const FLIP_AT = BASE_FLIP * PACE
 const CAUGHT_AT = FLIP_AT + 0.95
-const BREAK_AT = CAUGHT_AT + 1.15
-const BREAK_FOR = 0.95
+const LAND_AT = CAUGHT_AT + 1.15
+const LAND_FOR = 0.85
+const RISE_FOR = 0.42
 const SKIP_FADE = 400
+const MOVE_FOR = 0.46
 
-export const INTRO_LENGTH = BREAK_AT
+export const INTRO_LENGTH = LAND_AT + LAND_FOR
 
 interface Key {
   t: number
@@ -86,31 +88,54 @@ function landing(i: number) {
   return left ? j * 2 : j * 2 + 1
 }
 
-function IntroCard({ i, w, h, fromGate, caught }: { i: number; w: number; h: number; fromGate: boolean; caught: boolean }) {
+interface Land {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+const LAND_EASE = [0.65, 0, 0.25, 1] as const
+
+function IntroCard({ i, w, h, gated, started, caught, land }: { i: number; w: number; h: number; gated: boolean; started: boolean; caught: boolean; land: Land | null }) {
   const keys = useMemo(() => track(i, w, h), [i, w, h])
   const hero = landing(i) === HERO
   const times = keys.map((k) => k.t / TOTAL)
-  const startScale = fromGate ? 1 : 0.6
-  const startOpacity = fromGate ? 1 : 0
+  const startScale = gated ? 1 : 0.6
+  const startOpacity = gated ? 1 : 0
+  const rest = { x: keys[0].x, y: keys[0].y, rotate: 0, scale: startScale, opacity: startOpacity }
   return (
     <motion.div
-      className={`card intro-card${hero ? ' hero' : ''}${hero && caught ? ' caught' : ''}`}
+      className={`card intro-card${hero ? ' hero' : ''}${hero && caught && !land ? ' caught' : ''}`}
       style={{ zIndex: landing(i) }}
-      initial={{ x: keys[0].x, y: keys[0].y, rotate: 0, scale: startScale, opacity: startOpacity }}
-      animate={{
-        x: keys.map((k) => k.x),
-        y: keys.map((k) => k.y),
-        rotate: keys.map((k) => k.r),
-        scale: keys.map((k, n) => (n === 0 ? startScale : k.s ?? 1)),
-        opacity: keys.map((_, n) => (n === 0 ? startOpacity : 1)),
-      }}
-      transition={{ duration: TOTAL, times, ease: 'easeInOut' }}
+      initial={rest}
+      animate={
+        land
+          ? hero
+            ? { x: land.x, y: land.y, width: land.w, height: land.h, scale: 1, rotate: 0, opacity: 1 }
+            : { opacity: 0 }
+          : !started
+            ? rest
+            : {
+              x: keys.map((k) => k.x),
+              y: keys.map((k) => k.y),
+              rotate: keys.map((k) => k.r),
+              scale: keys.map((k, n) => (n === 0 ? startScale : k.s ?? 1)),
+              opacity: keys.map((_, n) => (n === 0 ? startOpacity : 1)),
+            }
+      }
+      transition={land ? { duration: LAND_FOR, ease: LAND_EASE } : { duration: TOTAL, times, ease: 'easeInOut' }}
     >
-      {hero ? (
+      {hero && land ? (
+        <>
+          <CardFace card="AS" />
+          <motion.div className="mark bad" initial={{ scale: 1, opacity: 1 }} animate={{ scale: 0.6, opacity: 0 }} transition={{ duration: 0.2 }} />
+        </>
+      ) : hero ? (
         <motion.div
           className="intro-flip"
           initial={{ rotateY: 0 }}
-          animate={{ rotateY: [0, 0, 180] }}
+          animate={started ? { rotateY: [0, 0, 180] } : { rotateY: 0 }}
           transition={{ duration: TOTAL, times: [0, FLIP_AT / TOTAL, (FLIP_AT + 0.35 * PACE) / TOTAL], ease: 'easeOut' }}
         >
           <div className="intro-side">
@@ -118,7 +143,14 @@ function IntroCard({ i, w, h, fromGate, caught }: { i: number; w: number; h: num
           </div>
           <div className="intro-side front">
             <CardFace card="AS" />
-            {caught ? <motion.div className="mark bad" initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.12, type: 'spring', stiffness: 700, damping: 14 }} /> : null}
+            {caught ? (
+              <motion.div
+                className="mark bad"
+                initial={{ scale: 0, opacity: 0 }}
+                animate={land ? { scale: 0.6, opacity: 0 } : { scale: 1, opacity: 1 }}
+                transition={land ? { duration: 0.2 } : { delay: 0.12, type: 'spring', stiffness: 700, damping: 14 }}
+              />
+            ) : null}
           </div>
         </motion.div>
       ) : (
@@ -134,9 +166,9 @@ const INK = Array.from({ length: 16 }, (_, i) => {
   return { x: Math.cos(a) * d, y: Math.sin(a) * d * 0.6, s: 9 + (i % 4) * 3 }
 })
 
-function Caught() {
+function Caught({ leaving }: { leaving: boolean }) {
   return (
-    <div className="intro-caught">
+    <motion.div className="intro-caught" animate={leaving ? { y: 50, opacity: 0, rotate: -10 } : { y: 0, opacity: 1, rotate: 0 }} transition={{ duration: 0.4, ease: [0.5, 0, 0.9, 0.5] }}>
       <div className="ink red" aria-hidden="true">
         {INK.map((p, i) => (
           <motion.span
@@ -154,79 +186,35 @@ function Caught() {
           झूठ!
         </span>
       </motion.div>
-    </div>
+    </motion.div>
   )
 }
 
-function edge(a: number): [number, number] {
-  const c = Math.cos(a)
-  const s = Math.sin(a)
-  const t = 50 / Math.max(Math.abs(c), Math.abs(s))
-  return [50 + c * t, 50 + s * t]
-}
+type Phase = 'gate' | 'moving' | 'run' | 'caught' | 'land' | 'skip'
 
-const CORNERS: [number, number, number][] = [
-  [Math.PI / 4, 100, 100],
-  [(3 * Math.PI) / 4, 0, 100],
-  [(5 * Math.PI) / 4, 0, 0],
-  [(7 * Math.PI) / 4, 100, 0],
-]
-
-const SHARD_COUNT = 9
-
-function angleOf(n: number) {
-  return (n / SHARD_COUNT) * Math.PI * 2 + (n % 2 ? 0.17 : -0.09)
-}
-
-const SHARDS = Array.from({ length: SHARD_COUNT }, (_, i) => {
-  const a = angleOf(i)
-  const b = i === SHARD_COUNT - 1 ? angleOf(0) + Math.PI * 2 : angleOf(i + 1)
-  const pts: [number, number][] = [[52, 47], edge(a)]
-  const between: [number, number, number][] = []
-  for (const [ca, cx, cy] of CORNERS) {
-    for (const turn of [-Math.PI * 2, 0, Math.PI * 2]) {
-      if (ca + turn > a && ca + turn < b) {
-        between.push([ca + turn, cx, cy])
-      }
-    }
+function heroTarget(): Land | null {
+  const slot = document.querySelector('.fan-slot.handoff')
+  const hero = document.querySelector<HTMLElement>('.intro-card.hero')
+  if (!slot || !hero || !hero.offsetWidth) {
+    return null
   }
-  between.sort((p, q) => p[0] - q[0])
-  for (const [, cx, cy] of between) {
-    pts.push([cx, cy])
+  const r = slot.getBoundingClientRect()
+  if (!r.width) {
+    return null
   }
-  pts.push(edge(b))
-  const mid = (a + b) / 2
   return {
-    clip: `polygon(${pts.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join(', ')})`,
-    dx: Math.cos(mid),
-    dy: Math.sin(mid),
-    spin: (i % 2 ? 1 : -1) * (10 + (i % 3) * 7),
+    x: r.left - innerWidth / 2 + hero.offsetWidth / 2,
+    y: r.top - innerHeight / 2 + hero.offsetHeight / 2,
+    w: r.width,
+    h: r.height,
   }
-})
-
-function Shards({ w, h }: { w: number; h: number }) {
-  const far = Math.max(w, h) * 0.45
-  return (
-    <>
-      {SHARDS.map((s, i) => (
-        <motion.div
-          key={i}
-          className="intro-shard"
-          style={{ clipPath: s.clip }}
-          initial={{ x: 0, y: 0, rotate: 0, opacity: 1 }}
-          animate={{ x: s.dx * far, y: s.dy * far + h * 0.25, rotate: s.spin, opacity: 0 }}
-          transition={{ duration: BREAK_FOR, delay: i * 0.015, ease: [0.55, 0, 0.85, 0.35] }}
-        />
-      ))}
-    </>
-  )
 }
 
-type Phase = 'run' | 'caught' | 'break' | 'skip'
-
-export function Intro({ onReveal, onDone, fromGate = false }: { onReveal: () => void; onDone: () => void; fromGate?: boolean }) {
-  const [phase, setPhase] = useState<Phase>('run')
-  const stage = useRef<Phase>('run')
+export function Intro({ onReveal, onDone, gated = false }: { onReveal: () => void; onDone: () => void; gated?: boolean }) {
+  const [phase, setPhase] = useState<Phase>(gated ? 'gate' : 'run')
+  const [land, setLand] = useState<Land | null>(null)
+  const stage = useRef<Phase>(gated ? 'gate' : 'run')
+  const begun = useRef(false)
   const revealed = useRef(false)
   const done = useRef(false)
   const timers = useRef<number[]>([])
@@ -255,8 +243,17 @@ export function Intro({ onReveal, onDone, fromGate = false }: { onReveal: () => 
   const at = (seconds: number, fn: () => void) => {
     timers.current.push(window.setTimeout(fn, seconds * 1000))
   }
-
-  useEffect(() => {
+  const fade = () => {
+    go('skip')
+    reveal()
+    end(SKIP_FADE + 60)
+  }
+  const begin = () => {
+    if (begun.current) {
+      return
+    }
+    begun.current = true
+    go('run')
     for (let k = 0; k < N; k++) {
       at((0.75 + k * 0.045) * PACE, () => sfx.card(0))
     }
@@ -266,64 +263,138 @@ export function Intro({ onReveal, onDone, fromGate = false }: { onReveal: () => 
     at(0.75 * PACE, () => kickBackground(0.6))
     at(FLIP_AT, () => sfx.flip())
     at(FLIP_AT + 0.2 * PACE, () => kickBackground(1.4))
+    at(CAUGHT_AT - RISE_FOR, () => {
+      if (stage.current === 'run') {
+        sfx.riser(RISE_FOR)
+      }
+    })
     at(CAUGHT_AT, () => {
       if (stage.current !== 'run') {
         return
       }
       go('caught')
-      sfx.caught()
-      kickBackground(1.8)
-      navigator.vibrate?.([60, 40, 60])
+      sfx.slam()
+      duckMusic(0.2, 1.05)
+      kickBackground(2)
+      navigator.vibrate?.([80, 30, 40])
     })
-    at(BREAK_AT, () => {
+    at(LAND_AT, () => {
       if (stage.current !== 'caught') {
         return
       }
-      go('break')
       reveal()
-      sfx.sweep()
-      kickBackground(2)
-      end(BREAK_FOR * 1000 + 120)
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (stage.current !== 'caught') {
+            return
+          }
+          const target = heroTarget()
+          if (!target) {
+            fade()
+            return
+          }
+          setLand(target)
+          go('land')
+          sfx.sweep()
+          timers.current.push(window.setTimeout(() => sfx.card(0), LAND_FOR * 1000 - 60))
+          end(LAND_FOR * 1000 + 40)
+        }),
+      )
     })
-    const skip = (e: Event) => {
+  }
+  const play = () => {
+    if (stage.current !== 'gate') {
+      return
+    }
+    go('moving')
+    startMusic()
+    timers.current.push(window.setTimeout(begin, MOVE_FOR * 1000))
+  }
+
+  useEffect(() => {
+    if (!gated) {
+      begin()
+    }
+    const onInput = (e: Event) => {
+      if (stage.current === 'gate') {
+        if (e instanceof KeyboardEvent && !e.repeat && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault()
+          play()
+        }
+        return
+      }
       if (e instanceof PointerEvent && e.button !== 0) {
         return
       }
       if (e instanceof KeyboardEvent && e.repeat) {
         return
       }
-      if (stage.current === 'break' || stage.current === 'skip') {
+      if (stage.current !== 'run' && stage.current !== 'caught') {
         return
       }
-      go('skip')
-      reveal()
-      end(SKIP_FADE + 60)
+      fade()
     }
-    addEventListener('pointerdown', skip)
-    addEventListener('keydown', skip)
+    addEventListener('pointerdown', onInput)
+    addEventListener('keydown', onInput)
     return () => {
       timers.current.forEach(clearTimeout)
       timers.current = []
-      removeEventListener('pointerdown', skip)
-      removeEventListener('keydown', skip)
+      begun.current = false
+      removeEventListener('pointerdown', onInput)
+      removeEventListener('keydown', onInput)
     }
   }, [])
 
-  const caught = phase === 'caught' || phase === 'break'
+  const waiting = phase === 'gate' || phase === 'moving'
+  const settling = phase === 'land'
+  const caught = phase === 'caught' || settling
   return (
-    <div className={`intro${phase === 'skip' ? ' fading' : ''}${phase === 'break' ? ' breaking' : ''}`} style={{ '--fade': `${SKIP_FADE}ms` } as React.CSSProperties} aria-hidden="true">
-      {phase === 'break' ? <Shards w={size.w} h={size.h} /> : <div className="intro-dark" />}
-      <motion.div
-        className={`intro-table${phase === 'caught' ? ' shake' : ''}`}
-        animate={phase === 'break' ? { scale: 1.3, opacity: 0, filter: 'blur(6px)' } : { scale: 1, opacity: 1, filter: 'blur(0px)' }}
-        transition={{ duration: 0.45, ease: [0.4, 0, 1, 1] }}
-      >
-        <div className="intro-glow" />
-        {Array.from({ length: N }, (_, i) => (
-          <IntroCard key={i} i={i} w={size.w} h={size.h} fromGate={fromGate} caught={caught} />
-        ))}
-        {caught ? <Caught /> : null}
-      </motion.div>
+    <div
+      className={`intro${waiting ? ' gating' : ''}${phase === 'skip' ? ' fading' : ''}${settling ? ' landing' : ''}`}
+      style={{ '--fade': `${SKIP_FADE}ms` } as React.CSSProperties}
+      aria-hidden={phase !== 'gate'}
+    >
+      <motion.div className="intro-dark" animate={{ opacity: settling ? 0 : 1 }} transition={{ duration: LAND_FOR * 0.9, ease: 'easeInOut' }} />
+      <div className={`intro-table${phase === 'caught' ? ' shake' : ''}`}>
+        <motion.div animate={{ opacity: settling ? 0 : 1 }} transition={{ duration: 0.35 }}>
+          {waiting ? null : <div className="intro-glow" />}
+        </motion.div>
+        <motion.div
+          className="intro-deck"
+          initial={gated ? { y: -150, rotate: -8, opacity: 0 } : false}
+          animate={phase === 'gate' ? { y: [-112, -120, -112], rotate: -4, opacity: 1 } : { y: 0, rotate: 0, opacity: 1 }}
+          transition={
+            phase === 'gate'
+              ? { y: { duration: 3.2, repeat: Infinity, ease: 'easeInOut' }, rotate: { type: 'spring', stiffness: 220, damping: 18 }, opacity: { duration: 0.4 } }
+              : { type: 'spring', stiffness: 260, damping: 24 }
+          }
+        >
+          {Array.from({ length: N }, (_, i) => (
+            <IntroCard key={i} i={i} w={size.w} h={size.h} gated={gated} started={!waiting} caught={caught} land={settling ? land : null} />
+          ))}
+        </motion.div>
+        {caught ? <Caught leaving={settling} /> : null}
+      </div>
+      <AnimatePresence>
+        {phase === 'gate' ? (
+          <motion.div key="play" className="gate-ui" exit={{ opacity: 0, y: 24, scale: 0.9, transition: { duration: 0.22, ease: 'easeIn' } }}>
+            <motion.button
+              className="gate-play"
+              onClick={play}
+              initial={{ scale: 0.7, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ delay: 0.25, type: 'spring', stiffness: 420, damping: 16 }}
+              whileHover={{ scale: 1.07 }}
+              whileTap={{ scale: 0.93 }}
+            >
+              <span>play</span>
+              <span className="hi" lang="hi">
+                खेलो
+              </span>
+            </motion.button>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
       {phase === 'caught' ? <motion.div className="verdict-flash red" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 1, ease: 'easeOut' }} /> : null}
     </div>
   )

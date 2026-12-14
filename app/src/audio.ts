@@ -218,6 +218,43 @@ function whoosh(dur: number, gain: number, from: number, to: number, delay = 0, 
   src.start(t)
 }
 
+function rise(dur: number, gain: number, from: number, to: number) {
+  const c = ac()
+  const t = c.currentTime
+  const len = Math.floor(c.sampleRate * dur)
+  const buf = c.createBuffer(1, len, c.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < len; i++) {
+    d[i] = Math.random() * 2 - 1
+  }
+  const src = c.createBufferSource()
+  src.buffer = buf
+  const f = c.createBiquadFilter()
+  f.type = 'bandpass'
+  f.Q.value = 0.9
+  f.frequency.setValueAtTime(from, t)
+  f.frequency.exponentialRampToValueAtTime(to, t + dur)
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.exponentialRampToValueAtTime(gain, t + dur * 0.97)
+  g.gain.linearRampToValueAtTime(0, t + dur)
+  src.connect(f).connect(g).connect(c.destination)
+  src.start(t)
+}
+
+export function duckMusic(depth = 0.25, back = 1.1) {
+  if (!musicGain) {
+    return
+  }
+  const c = ac()
+  const now = c.currentTime
+  const cur = musicGain.gain.value
+  musicGain.gain.cancelScheduledValues(now)
+  musicGain.gain.setValueAtTime(cur, now)
+  musicGain.gain.linearRampToValueAtTime(cur * depth, now + 0.03)
+  musicGain.gain.linearRampToValueAtTime(volume, now + 0.03 + back)
+}
+
 export const sfx = {
   card(i = 0) {
     if (!sfxOn) {
@@ -291,6 +328,32 @@ export const sfx = {
       return
     }
     noise(0.35, 0.35, 900)
+  },
+  riser(dur = 0.4) {
+    if (!sfxOn) {
+      return
+    }
+    rise(dur, 0.3, 500, 5200)
+  },
+  slam() {
+    if (!sfxOn) {
+      return
+    }
+    tone(120, 0.9, 'sine', 0.5, -88)
+    tone(72, 0.4, 'triangle', 0.32, -36)
+    tone(155, 0.55, 'sawtooth', 0.045, -70)
+    noise(0.05, 0.9, 5200)
+    noise(0.2, 0.7, 1500)
+    noise(0.7, 0.4, 160)
+  },
+  shatter() {
+    if (!sfxOn) {
+      return
+    }
+    noise(0.04, 0.8, 7000)
+    noise(0.12, 0.45, 3800, 0.02)
+    noise(0.3, 0.2, 5200, 0.06)
+    whoosh(0.5, 0.12, 3000, 400, 0.05)
   },
   streak(level: number) {
     if (!sfxOn) {

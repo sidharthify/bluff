@@ -13,7 +13,7 @@ import { Admin } from './Admin'
 import { Lobby } from './Lobby'
 import { Table } from './Table'
 import { About, Button, Help, SettingsButton, Toasts } from './ui'
-import { DECK_TOP, Intro } from './Intro'
+import { Intro } from './Intro'
 import { getSettings } from './settings'
 import { CardBack, CardFace } from './Card'
 import type { Card } from '../../shared/engine'
@@ -46,7 +46,8 @@ const FAN: { card: Card | null; x: number; r: number; y: number }[] = [
 
 type FanSpot = (typeof FAN)[number]
 
-function FanCard({ f, i }: { f: FanSpot; i: number }) {
+function FanCard({ f, i, handoff }: { f: FanSpot; i: number; handoff: boolean }) {
+  const [settle] = useState(handoff)
   const [picked, setPicked] = useState(false)
   const [held, setHeld] = useState(false)
   const moved = useRef(false)
@@ -56,9 +57,9 @@ function FanCard({ f, i }: { f: FanSpot; i: number }) {
   const depth = 5 - Math.abs(i - 2)
   return (
     <motion.div
-      className={`fan-slot${picked ? ' selected' : ''}${held ? ' dragging' : ''}`}
+      className={`fan-slot${picked ? ' selected' : ''}${held ? ' dragging' : ''}${handoff ? ' handoff' : settle ? ' settle' : ''}`}
       style={{ zIndex: held ? 30 : picked ? 10 + depth : depth }}
-      initial={{ x: 0, y: 40, opacity: 0, scale: 0.6 }}
+      initial={handoff ? false : { x: 0, y: 40, opacity: 0, scale: 0.6 }}
       animate={{ x: f.x, y: f.y, opacity: 1, scale: 1 }}
       transition={{ type: 'spring', stiffness: 300, damping: 20, delay: 0.2 + Math.abs(i - 2) * 0.07 }}
     >
@@ -96,7 +97,7 @@ function FanCard({ f, i }: { f: FanSpot; i: number }) {
         >
           <motion.div
             style={{ width: '100%', height: '100%' }}
-            initial={{ rotate: 0 }}
+            initial={handoff ? false : { rotate: 0 }}
             animate={{ rotate: f.r }}
             transition={{ type: 'spring', stiffness: 300, damping: 20, delay: 0.2 + Math.abs(i - 2) * 0.07 }}
           >
@@ -110,11 +111,11 @@ function FanCard({ f, i }: { f: FanSpot; i: number }) {
   )
 }
 
-function Fan() {
+function Fan({ handoff }: { handoff: boolean }) {
   return (
     <div className="fan" aria-hidden="true">
       {FAN.map((f, i) => (
-        <FanCard key={i} f={f} i={i} />
+        <FanCard key={i} f={f} i={i} handoff={handoff && f.card === 'AS'} />
       ))}
     </div>
   )
@@ -148,12 +149,14 @@ function Title() {
   )
 }
 
-function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSeat) => void }) {
+function Home({ code, onGo, handoff = false }: { code: string; onGo: (code: string, seat: SavedSeat) => void; handoff?: boolean }) {
   const saved = code ? savedSeat(code) : null
   const { blocked } = useAudio()
   useEffect(() => {
     setMood('menu')
-    kickBackground(1.8)
+    if (!handoff) {
+      kickBackground(1.8)
+    }
   }, [])
   const [fresh, setFresh] = useState(!saved)
   const [name, setName] = useState(localStorage.getItem('bluff.name') || '')
@@ -175,7 +178,7 @@ function Home({ code, onGo }: { code: string; onGo: (code: string, seat: SavedSe
   }
   return (
     <div className="home">
-      <Fan />
+      <Fan handoff={handoff} />
       <Title />
       <motion.p className="tag" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.5 }}>
         the bluffing card game, for 2 to 6 players
@@ -352,17 +355,15 @@ function wantIntro(): boolean {
   return !(c && tabSeat(c))
 }
 
-function Gate({ seamless, onGo }: { seamless: boolean; onGo: () => void }) {
-  const [going, setGoing] = useState(false)
+function Gate({ onGo }: { onGo: () => void }) {
   const gone = useRef(false)
   const go = () => {
     if (gone.current) {
       return
     }
     gone.current = true
-    setGoing(true)
     startMusic()
-    window.setTimeout(onGo, seamless ? 460 : 0)
+    onGo()
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -376,31 +377,16 @@ function Gate({ seamless, onGo }: { seamless: boolean; onGo: () => void }) {
     return () => removeEventListener('keydown', key)
   }, [])
   return (
-    <motion.div className="gate" exit={seamless ? { opacity: 1, transition: { duration: 0 } } : { opacity: 0, transition: { duration: 0.45 } }}>
-      <div className="gate-deck">
-        <motion.div
-          className="card gate-card"
-          initial={{ y: -150, opacity: 0, rotate: -8 }}
-          animate={going ? { y: DECK_TOP, rotate: 0, opacity: 1 } : { y: [-112, -120, -112], rotate: -4, opacity: 1 }}
-          transition={
-            going
-              ? { type: 'spring', stiffness: 260, damping: 24 }
-              : { y: { duration: 3.2, repeat: Infinity, ease: 'easeInOut' }, rotate: { type: 'spring', stiffness: 220, damping: 18 }, opacity: { duration: 0.4 } }
-          }
-        >
-          <CardBack />
-        </motion.div>
-      </div>
+    <motion.div className="gate" exit={{ opacity: 0, transition: { duration: 0.45 } }}>
       <div className="gate-ui">
         <motion.button
           className="gate-play"
           onClick={go}
-          disabled={going}
           initial={{ scale: 0.7, opacity: 0 }}
-          animate={going ? { scale: 0.85, opacity: 0, y: 24 } : { scale: 1, opacity: 1, y: 0 }}
-          transition={going ? { duration: 0.22, ease: 'easeIn' } : { delay: 0.25, type: 'spring', stiffness: 420, damping: 16 }}
-          whileHover={going ? undefined : { scale: 1.07 }}
-          whileTap={going ? undefined : { scale: 0.93 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ delay: 0.15, type: 'spring', stiffness: 420, damping: 16 }}
+          whileHover={{ scale: 1.07 }}
+          whileTap={{ scale: 0.93 }}
         >
           <span>play</span>
           <span className="hi" lang="hi">
@@ -413,9 +399,9 @@ function Gate({ seamless, onGo }: { seamless: boolean; onGo: () => void }) {
 }
 
 function App() {
-  const [gate, setGate] = useState(() => !isAdmin() && !(navigator.userActivation?.hasBeenActive ?? false))
-  const [fromGate] = useState(gate)
+  const [gated] = useState(() => !isAdmin() && !(navigator.userActivation?.hasBeenActive ?? false))
   const [intro, setIntro] = useState(wantIntro)
+  const [gate, setGate] = useState(gated && !intro)
   const [revealed, setRevealed] = useState(!intro)
   const [admin, setAdmin] = useState(isAdmin())
   const [code, setCode] = useState(readHash())
@@ -456,8 +442,8 @@ function App() {
     <>
       <Background />
       <Effects />
-      <AnimatePresence>{gate ? <Gate key="gate" seamless={intro} onGo={() => setGate(false)} /> : null}</AnimatePresence>
-      {intro && !gate ? <Intro fromGate={fromGate} onReveal={() => setRevealed(true)} onDone={() => setIntro(false)} /> : null}
+      <AnimatePresence>{gate ? <Gate key="gate" onGo={() => setGate(false)} /> : null}</AnimatePresence>
+      {intro ? <Intro gated={gated} onReveal={() => setRevealed(true)} onDone={() => setIntro(false)} /> : null}
       {!revealed ? null : admin ? (
         <Admin onLeave={leave} />
       ) : code && seat ? (
@@ -466,6 +452,7 @@ function App() {
         <Home
           key={code}
           code={code}
+          handoff={intro}
           onGo={(c, s) => {
             history.replaceState(null, '', `#${c}`)
             setCode(c)
