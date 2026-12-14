@@ -141,17 +141,26 @@ export function RoleCard({ cls, ...rest }: ArtCardProps & { cls: ClassId }) {
 }
 
 export function ClassRules({ cls, rules }: { cls: ClassId; rules: Rules }) {
+  return <RuleList lines={CLASS_INFO[cls].how(rules)} />
+}
+
+export function RuleList({ lines }: { lines: string[] }) {
   return (
     <ul className="class-rules">
-      {CLASS_INFO[cls].how(rules).map((line) => (
+      {lines.map((line) => (
         <li key={line}>{line}</li>
       ))}
     </ul>
   )
 }
 
-function ClassSheet({ cls, rules, picked, onPick, onClose }: { cls: ClassId; rules: Rules; picked: boolean; onPick: (c: ClassId | null) => void; onClose: () => void }) {
-  const info = CLASS_INFO[cls]
+interface SheetAction {
+  label: string
+  primary: boolean
+  run: () => void
+}
+
+export function InfoSheet({ art, ink, name, hi, lines, on, action, onClose }: { art: Art; ink: string; name: string; hi: string; lines: string[]; on: boolean; action?: SheetAction; onClose: () => void }) {
   return (
     <motion.div className="modal-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
       <motion.div
@@ -163,27 +172,28 @@ function ClassSheet({ cls, rules, picked, onPick, onClose }: { cls: ClassId; rul
         onClick={(e) => e.stopPropagation()}
       >
         <div className="class-sheet-card">
-          <RoleCard cls={cls} state={picked ? 'ready' : undefined} />
+          <ArtCard art={art} ink={ink} name={name} hi={hi} state={on ? 'ready' : undefined} />
         </div>
         <div className="class-sheet-body">
           <h2>
-            {info.name}
+            {name}
             <span className="hi" lang="hi">
-              {info.hi}
+              {hi}
             </span>
           </h2>
-          <ClassRules cls={cls} rules={rules} />
+          <RuleList lines={lines} />
           <div className="class-sheet-actions">
-            <Button
-              color={picked ? 'gray' : 'blue'}
-              onClick={() => {
-                sfx.select()
-                onPick(picked ? null : cls)
-                onClose()
-              }}
-            >
-              {picked ? 'drop it' : `play as ${info.name}`}
-            </Button>
+            {action ? (
+              <Button
+                color={action.primary ? 'blue' : 'gray'}
+                onClick={() => {
+                  action.run()
+                  onClose()
+                }}
+              >
+                {action.label}
+              </Button>
+            ) : null}
             <Button color="gray" onClick={onClose}>
               close
             </Button>
@@ -191,6 +201,29 @@ function ClassSheet({ cls, rules, picked, onPick, onClose }: { cls: ClassId; rul
         </div>
       </motion.div>
     </motion.div>
+  )
+}
+
+function ClassSheet({ cls, rules, picked, onPick, onClose }: { cls: ClassId; rules: Rules; picked: boolean; onPick: (c: ClassId | null) => void; onClose: () => void }) {
+  const info = CLASS_INFO[cls]
+  return (
+    <InfoSheet
+      art={SIGILS[cls]}
+      ink={info.ink}
+      name={info.name}
+      hi={info.hi}
+      lines={info.how(rules)}
+      on={picked}
+      action={{
+        label: picked ? 'drop it' : `play as ${info.name}`,
+        primary: !picked,
+        run: () => {
+          sfx.select()
+          onPick(picked ? null : cls)
+        },
+      }}
+      onClose={onClose}
+    />
   )
 }
 
