@@ -4926,22 +4926,6 @@ html[data-font='elite'] :is(input, button, .btn) {
   gap: 6px;
 }
 
-.rule-grid .rule-group {
-  grid-column: 1 / -1;
-  margin: 4px 2px -1px;
-  padding: 0;
-  border: 0;
-  font-size: 16px;
-}
-
-.rule-group.brvtal {
-  color: var(--red);
-}
-
-.rule-group.faces {
-  color: var(--gold);
-}
-
 .switch.tile {
   align-items: flex-start;
   gap: 8px;
@@ -5699,14 +5683,6 @@ input[type='range']:hover::-moz-range-thumb {
 
 /* classes */
 
-.rule-group.twists {
-  color: #e8a23a;
-}
-
-.rule-group.classes {
-  color: #8f8de0;
-}
-
 .chip.class-chip {
   color: #fff;
 }
@@ -6317,3 +6293,76 @@ button.role:focus-visible {
   max-width: 84px;
 }
 
+
+/* rule groups */
+
+.rule-set {
+  --tone: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px 12px;
+  background: color-mix(in srgb, var(--tone) 7%, var(--panel-dark));
+  border: 2px solid color-mix(in srgb, var(--tone) 38%, var(--panel-edge));
+  border-radius: var(--r);
+}
+
+.rule-set.basics { --tone: #93a598; }
+.rule-set.tweaks { --tone: #6cc48a; }
+.rule-set.faces { --tone: #d4ae55; }
+.rule-set.classes { --tone: #b79ae6; }
+.rule-set.twists { --tone: #e8705c; }
+
+.rule-set-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rule-set-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--tone);
+}
+
+.rule-set-name .hi {
+  font-family: var(--font-hi);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.rule-set-line {
+  margin: -4px 0 2px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.rule-set-sub {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.wildness {
+  display: flex;
+  gap: 3px;
+}
+
+.wildness span {
+  width: 10px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--panel-edge);
+}
+
+.wildness span.on {
+  background: var(--tone);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--tone) 50%, #000);
+}

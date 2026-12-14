@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ClientMsg, View } from '../../shared/room'
 import { CHARM_HOLD, JAM_CHARGE, JAM_TURNS, MAX_PLAYERS, Rules } from '../../shared/engine'
@@ -36,22 +36,88 @@ function Stepper({ label, value, range, disabled, onChange }: { label: string; v
   )
 }
 
-const RULES: ({ key: RuleKey; label: string; hint: string; full: string; wide?: boolean } | { group: string; tone: string })[] = [
-  { key: 'heat', label: 'heat', hint: "the bigger the pile, the more extra cards whoever's wrong takes", full: "the longer the pile, the more cards whoever's right dumps on whoever's wrong", wide: true },
-  { group: 'brvtal mode', tone: 'brvtal' },
-  { key: 'odd', label: 'odd +2', hint: 'call an honest odd rank and you take 2 more', full: 'call an honest A, 3, 5, 7, 9, J or K and you take 2 more, picked by the player you called' },
-  { key: 'halves', label: 'halves', hint: 'a 2 passes as a 4, a 4 as an 8, and so on', full: 'half of an even rank counts as it, so a 2 passes as a 4 and a 4 as an 8' },
-  { group: 'face cards', tone: 'faces' },
-  { key: 'jacks', label: 'jacks', hint: 'get away with lying on 2+ jacks and throw a card out when the round ends', full: 'get away with lying on 2 or more jacks and you throw one card out of the game once the round is over' },
-  { key: 'queens', label: 'queens', hint: "caught lying on 2+ queens with a real one in, you pick the next lead's rank", full: 'get caught lying on 2 or more queens with at least one real queen in there and you pick the rank whoever leads next has to play' },
-  { key: 'kings', label: 'kings', hint: "called on 2+ real kings, you peek at a caller's card", full: "get called on 2 or more real kings and you peek at one of the caller's cards" },
-  { key: 'aces', label: 'aces', hint: 'play all 4 real aces any round and duel the next player', full: 'play all 4 real aces in any round after the first and you duel the next player instead of being called, judged by the hand after theirs. the loser takes the pile and one ace burns for good' },
-  { group: 'twists', tone: 'twists' },
-  { key: 'omens', label: 'omens', hint: 'every round after the first opens with a random rule twist', full: 'every round after the first opens with a random omen, like no passing, 1 card plays only or half pickups' },
-  { key: 'charms', label: 'charms', hint: 'catch a bluff, earn a one shot power', full: 'every bluff you catch earns a random charm you can use on your turn, 2 at most' },
-  { group: 'classes', tone: 'classes' },
-  { key: 'classes', label: 'play with classes', hint: 'everyone picks a class before the deal, hidden until they use it', full: 'everyone picks one of four classes before the deal. nobody sees which until it gets used', wide: true },
+interface RuleSpec {
+  key: RuleKey
+  label: string
+  hint: string
+  full: string
+  wide?: boolean
+}
+
+interface RuleGroup {
+  id: string
+  name: string
+  hi: string
+  wild: number
+  line: string
+  rules: RuleSpec[]
+}
+
+const GROUPS: RuleGroup[] = [
+  {
+    id: 'basics',
+    name: 'basics',
+    hi: 'बुनियाद',
+    wild: 0,
+    line: 'how most tables play',
+    rules: [{ key: 'heat', label: 'heat', hint: "the bigger the pile, the more extra cards whoever's wrong takes", full: "the longer the pile, the more cards whoever's right dumps on whoever's wrong", wide: true }],
+  },
+  {
+    id: 'tweaks',
+    name: 'tweaks',
+    hi: 'छेड़छाड़',
+    wild: 1,
+    line: 'small changes to how calls land',
+    rules: [
+      { key: 'odd', label: 'odd +2', hint: 'call an honest odd rank and you take 2 more', full: 'call an honest A, 3, 5, 7, 9, J or K and you take 2 more, picked by the player you called' },
+      { key: 'halves', label: 'halves', hint: 'a 2 passes as a 4, a 4 as an 8, and so on', full: 'half of an even rank counts as it, so a 2 passes as a 4 and a 4 as an 8' },
+    ],
+  },
+  {
+    id: 'faces',
+    name: 'face cards',
+    hi: 'तस्वीरें',
+    wild: 2,
+    line: 'jacks, queens, kings and aces get powers',
+    rules: [
+      { key: 'jacks', label: 'jacks', hint: 'get away with lying on 2+ jacks and throw a card out when the round ends', full: 'get away with lying on 2 or more jacks and you throw one card out of the game once the round is over' },
+      { key: 'queens', label: 'queens', hint: "caught lying on 2+ queens with a real one in, you pick the next lead's rank", full: 'get caught lying on 2 or more queens with at least one real queen in there and you pick the rank whoever leads next has to play' },
+      { key: 'kings', label: 'kings', hint: "called on 2+ real kings, you peek at a caller's card", full: "get called on 2 or more real kings and you peek at one of the caller's cards" },
+      { key: 'aces', label: 'aces', hint: 'play all 4 real aces any round and duel the next player', full: 'play all 4 real aces in any round after the first and you duel the next player instead of being called, judged by the hand after theirs. the loser takes the pile and one ace burns for good' },
+    ],
+  },
+  {
+    id: 'classes',
+    name: 'classes',
+    hi: 'किरदार',
+    wild: 3,
+    line: 'everyone gets a secret role',
+    rules: [{ key: 'classes', label: 'play with classes', hint: 'everyone picks a class before the deal, hidden until they use it', full: 'everyone picks one of four classes before the deal. nobody sees which until it gets used', wide: true }],
+  },
+  {
+    id: 'twists',
+    name: 'twists',
+    hi: 'पेंच',
+    wild: 4,
+    line: 'the table itself changes as you play',
+    rules: [
+      { key: 'omens', label: 'omens', hint: 'every round after the first opens with a random rule twist', full: 'every round after the first opens with a random omen, like no passing, 1 card plays only or half pickups' },
+      { key: 'charms', label: 'charms', hint: 'catch a bluff, earn a one shot power', full: 'every bluff you catch earns a random charm you can use on your turn' },
+    ],
+  },
 ]
+
+const WILD_MAX = 4
+
+function Wildness({ n }: { n: number }) {
+  return (
+    <span className="wildness" aria-label={`${n} of ${WILD_MAX} wild`}>
+      {Array.from({ length: WILD_MAX }, (_, i) => (
+        <span key={i} className={i < n ? 'on' : ''} />
+      ))}
+    </span>
+  )
+}
 
 export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: ClientMsg) => void; status: Status; onLeave: () => void }) {
   const [copied, setCopied] = useState(false)
@@ -81,6 +147,26 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
       }
     }
   }, [isHost, view.phase, view.code, view.seats.length, send])
+  const pools: Partial<Record<RuleKey, React.ReactNode>> = {
+    omens: (
+      <>
+        <div className="rule-set-sub">
+          <span>omens in play</span>
+          <span>{view.rules.omenPool.length} of 6</span>
+        </div>
+        <OmenPool value={view.rules.omenPool} disabled={!isHost} onChange={(omenPool) => send({ t: 'rules', rules: { omenPool } })} />
+      </>
+    ),
+    charms: (
+      <>
+        <div className="rule-set-sub">
+          <span>charms you can earn</span>
+          <span>{view.rules.charmPool.length} of 4</span>
+        </div>
+        <CharmPool value={view.rules.charmPool} disabled={!isHost} onChange={(charmPool) => send({ t: 'rules', rules: { charmPool } })} />
+      </>
+    ),
+  }
   const copy = () => {
     navigator.clipboard.writeText(link)
     setCopied(true)
@@ -222,49 +308,38 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
         <div className="section-head">
           <span>house rules</span>
         </div>
-        <div className="rule-grid">
-          {RULES.map((r) =>
-            'group' in r ? (
-              <div key={`group-${r.group}`} className={`rule-group ${r.tone}`}>
-                {r.group}
-              </div>
-            ) : (
-              <Switch
-                key={r.key}
-                className={`tile${r.wide ? ' wide' : ''}`}
-                on={view.rules[r.key]}
-                disabled={!isHost}
-                onClick={() => send({ t: 'rules', rules: { [r.key]: !view.rules[r.key] } })}
-                label={r.label}
-                hint={r.hint}
-                title={r.full}
-              />
-            ),
-          )}
-        </div>
-        {view.rules.omens ? (
-          <>
-            <div className="section-head">
-              <span>omens in play</span>
-              <span>{view.rules.omenPool.length} of 6</span>
+        {GROUPS.map((g) => (
+          <section key={g.id} className={`rule-set ${g.id}`}>
+            <header className="rule-set-head">
+              <span className="rule-set-name">
+                {g.name}
+                <span className="hi" lang="hi">
+                  {g.hi}
+                </span>
+              </span>
+              <Wildness n={g.wild} />
+            </header>
+            <p className="rule-set-line">{g.line}</p>
+            <div className="rule-grid">
+              {g.rules.map((r) => (
+                <Switch
+                  key={r.key}
+                  className={`tile${r.wide ? ' wide' : ''}`}
+                  on={view.rules[r.key]}
+                  disabled={!isHost}
+                  onClick={() => send({ t: 'rules', rules: { [r.key]: !view.rules[r.key] } })}
+                  label={r.label}
+                  hint={r.hint}
+                  title={r.full}
+                />
+              ))}
             </div>
-            <OmenPool value={view.rules.omenPool} disabled={!isHost} onChange={(omenPool) => send({ t: 'rules', rules: { omenPool } })} />
-          </>
-        ) : null}
-        {view.rules.charms ? (
-          <>
-            <div className="section-head">
-              <span>charms you can earn</span>
-              <span>{view.rules.charmPool.length} of 4</span>
-            </div>
-            <CharmPool value={view.rules.charmPool} disabled={!isHost} onChange={(charmPool) => send({ t: 'rules', rules: { charmPool } })} />
-          </>
-        ) : null}
-        <div className="steppers">
-          {COUNTS.filter((c) => view.rules[c.when]).map((c) => (
-            <Stepper key={c.key} label={c.label} value={view.rules[c.key]} range={c.range} disabled={!isHost} onChange={(n) => send({ t: 'rules', rules: { [c.key]: n } })} />
-          ))}
-        </div>
+            {g.rules.map((r) => (view.rules[r.key] ? <Fragment key={r.key}>{pools[r.key]}</Fragment> : null))}
+            {COUNTS.filter((c) => view.rules[c.when] && g.rules.some((r) => r.key === c.when)).map((c) => (
+              <Stepper key={c.key} label={c.label} value={view.rules[c.key]} range={c.range} disabled={!isHost} onChange={(n) => send({ t: 'rules', rules: { [c.key]: n } })} />
+            ))}
+          </section>
+        ))}
         <div className="rule-grid">
           <Switch
             className="tile wide"
