@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
-import { anyoneHere, botTurn, CallSummary, ClientMsg, emptyRoom, expire, handle, join, leave, Notice, RoomState, RoomSummary, ServerMsg, stampTurn, summaryOf, tick, turnDeadline, viewFor } from '../../shared/room'
-import { CALL_WINDOW_MS, GameEvent } from '../../shared/engine'
+import { anyoneHere, botTurn, botWait, CallSummary, ClientMsg, emptyRoom, expire, handle, join, leave, Notice, RoomState, RoomSummary, ServerMsg, stampTurn, summaryOf, tick, turnDeadline, viewFor } from '../../shared/room'
+import { GameEvent } from '../../shared/engine'
 import { BotMove, decide, plan } from '../../shared/bot'
 
 interface Env {
@@ -240,22 +240,7 @@ export class Room extends DurableObject<Env> {
         think *= p.pace
       }
     }
-    let wait = think
-    for (const e of events) {
-      if (e.type === 'call') {
-        wait += 3200 + e.cards.length * 420
-      } else if (e.type === 'start') {
-        wait += 1800
-      } else if (e.type === 'clear' || e.type === 'out') {
-        wait += 900
-      }
-    }
-    const g = room.game
-    if (g && g.pending) {
-      wait += 600
-    } else if (g && g.callOpen && g.lastPlay) {
-      wait = Math.max(wait, CALL_WINDOW_MS - (now - g.lastPlay.at) + 300 + Math.max(0, think - 1350))
-    }
+    const wait = botWait(room, events, now, think)
     this.botTimer = setTimeout(() => {
       this.botTimer = null
       this.ctx.blockConcurrencyWhile(async () => {

@@ -274,6 +274,28 @@ export function botTurn(room: RoomState): BotTurn | null {
   return turnOf(seat)
 }
 
+const EVENT_PAUSE: Partial<Record<GameEvent['type'], (e: GameEvent) => number>> = {
+  call: (e) => (e.type === 'call' ? 3200 + e.cards.length * 420 : 0),
+  start: () => 1800,
+  clear: () => 900,
+  out: () => 900,
+}
+
+export function botWait(room: RoomState, events: GameEvent[], now: number, think: number): number {
+  let wait = think
+  for (const e of events) {
+    wait += EVENT_PAUSE[e.type]?.(e) ?? 0
+  }
+  const g = room.game
+  if (g && g.pending) {
+    return wait + 600
+  }
+  if (g && g.callOpen && g.lastPlay) {
+    return Math.max(wait, CALL_WINDOW_MS - (now - g.lastPlay.at) + 300 + Math.max(0, think - 1350))
+  }
+  return wait
+}
+
 function rulesOf(room: RoomState): Rules {
   return { ...DEFAULT_RULES, ...room.rules }
 }
