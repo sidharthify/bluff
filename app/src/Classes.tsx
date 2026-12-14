@@ -37,7 +37,7 @@ export const CLASS_INFO: Record<ClassId, ClassInfo> = {
       'the suit stays the same. the old card is gone from the game and the new one stays that rank for good, wherever it ends up',
       'you can make a card that already exists, so two king of clubs is fine. a forged card has a brass seal, so if it gets flipped in a call everyone sees it was forged',
       'everyone sees that you used it, but not which card',
-      'once a game. you can\'t change the ace of spades, and forged aces don\'t count toward a 4 ace duel',
+      'once a game. you can\'t change the ace of spades, but a forged ace counts toward a 4 ace duel',
     ],
   },
   jammer: {

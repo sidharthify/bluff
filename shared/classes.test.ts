@@ -54,13 +54,14 @@ describe('alchemist', () => {
     g.turn = 1
     expect(act(g, { t: 'transmute', id: 'p1', card: '3H', rank: 'K' }).ok).toBe(false)
   })
-  it("doesn't count forged aces toward a duel", () => {
+  it('lets a forged ace complete a duel', () => {
     const g = rig([['AH', 'AD', 'AC', '2C', '9S'], ['3H'], ['5H']], ['alchemist', null, null], { ...RULES, aces: true })
+    g.rank = '9'
     act(g, { t: 'transmute', id: 'p0', card: '2C', rank: 'A' })
     const aces = g.players[0].hand.filter((c) => c[0] === 'A')
-    act(g, { t: 'play', id: 'p0', cards: ['9S'], claim: '9', at: T })
-    expect(g.pending).toBeNull()
     expect(aces).toHaveLength(4)
+    expect(act(g, { t: 'play', id: 'p0', cards: aces, claim: 'A', at: T }).ok).toBe(true)
+    expect(g.pending?.kind).toBe('duel')
   })
 })
 

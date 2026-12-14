@@ -772,7 +772,7 @@ function endRound(game: Game) {
 }
 
 export function realAces(cards: Card[]): boolean {
-  return cards.length === MAX_PLAY && cards.every((c) => rankOf(c) === 'A' && !forged(c))
+  return cards.length === MAX_PLAY && cards.every((c) => rankOf(c) === 'A')
 }
 
 export function duelReady(game: Game, id: string, spend = MAX_PLAY): boolean {

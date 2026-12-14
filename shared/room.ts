@@ -1,7 +1,7 @@
 import { botName, BotLevel, Persona } from './bot'
 import { CAST, characterOf, levelOf } from './cast'
 import { finish, MAX_TOURNEY_ROUNDS, MIN_TOURNEY_PLAYERS, MIN_TOURNEY_ROUNDS, newTournament, ranked, recordGame, Tournament } from './tourney'
-import { Action, act, Card, ClassId, countsAs, forged, inPlay, isClass, JAM_CHARGE, JAM_TURNS, Kit, kitOf, TURN_MS, rankOf, sortHand, CALL_WINDOW_MS, DEFAULT_RULES, duelReady, Game, GameEvent, MAX_PLAY, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
+import { Action, act, Card, ClassId, countsAs, inPlay, isClass, JAM_CHARGE, JAM_TURNS, Kit, kitOf, TURN_MS, rankOf, sortHand, CALL_WINDOW_MS, DEFAULT_RULES, duelReady, Game, GameEvent, MAX_PLAY, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
 
 export interface Seat {
   id: string
@@ -767,7 +767,7 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     pending,
     seen,
     kit: g && room.phase === 'playing' ? kitOf(g, id) : null,
-    duelReady: g && me ? me.hand.filter((c) => rankOf(c) === 'A' && !forged(c)).length === MAX_PLAY && duelReady(g, id) : false,
+    duelReady: g && me ? me.hand.filter((c) => rankOf(c) === 'A').length === MAX_PLAY && duelReady(g, id) : false,
     record: room.record === true,
     tourneyRounds: room.tourneyRounds ?? 0,
     tourneyGame: room.tourneyGame === true,
