@@ -1049,7 +1049,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
         </div>
       </main>
 
-      <AnimatePresence>{reveal ? <Reveal key={reveal.key} ev={reveal.ev} rules={view.rules} nameOf={nameOf} onStamp={(bluff) => {
+      <AnimatePresence>{reveal ? <Reveal key={reveal.key} ev={reveal.ev} rules={view.rules} nameOf={nameOf} colorOf={colorOf} onStamp={(bluff) => {
         if (bluff) {
           shakeIt()
           navigator.vibrate?.([60, 40, 60])
@@ -1547,13 +1547,55 @@ function HandCard({
   )
 }
 
-function Reveal({ ev, rules, nameOf, onStamp }: { ev: CallEvent; rules: Rules; nameOf: (id: string, cap?: boolean) => string; onStamp: (bluff: boolean) => void }) {
+function CountUp({ to, delay }: { to: number; delay: number }) {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    let raf = 0
+    const start = performance.now() + delay
+    const tick = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / 600))
+      setN(Math.round(to * (1 - Math.pow(1 - t, 3))))
+      if (t < 1) {
+        raf = requestAnimationFrame(tick)
+      }
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [to, delay])
+  return <>{n}</>
+}
+
+const INK = Array.from({ length: 14 }, (_, i) => {
+  const a = (i / 14) * Math.PI * 2 + (i % 2 ? 0.18 : -0.1)
+  const d = 120 + (i % 3) * 34
+  return { x: Math.cos(a) * d, y: Math.sin(a) * d * 0.55, s: 8 + (i % 4) * 3 }
+})
+
+function Reveal({
+  ev,
+  rules,
+  nameOf,
+  colorOf,
+  onStamp,
+}: {
+  ev: CallEvent
+  rules: Rules
+  nameOf: (id: string, cap?: boolean) => string
+  colorOf: (id: string) => string
+  onStamp: (bluff: boolean) => void
+}) {
   const first = 900
   const step = 420
   const stampAt = first + ev.cards.length * step + 250
   const [stamped, setStamped] = useState(false)
+  const [flipped, setFlipped] = useState(0)
   useEffect(() => {
-    const ts = ev.cards.map((_, i) => setTimeout(() => sfx.flip(), first + i * step))
+    const ts = ev.cards.map((_, i) =>
+      setTimeout(() => {
+        sfx.flip()
+        setFlipped(i + 1)
+      }, first + i * step),
+    )
     ts.push(
       setTimeout(() => {
         setStamped(true)
@@ -1569,13 +1611,47 @@ function Reveal({ ev, rules, nameOf, onStamp }: { ev: CallEvent; rules: Rules; n
     return () => ts.forEach(clearTimeout)
   }, [])
   const caller = nameOf(ev.caller, true)
+  const plate = (id: string) => `face-plate${stamped ? (ev.loser === id ? ' lose' : ' win') : ''}`
+  const take = (id: string) =>
+    stamped && ev.loser === id ? (
+      <motion.span className="face-take" initial={{ y: 6, scale: 0.4, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={{ delay: 0.15, type: 'spring', stiffness: 600, damping: 14 }}>
+        +{ev.taken}
+      </motion.span>
+    ) : null
   return (
     <motion.div className="reveal" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }}>
-      <motion.div className="reveal-title" initial={{ y: -30, scale: 1.6, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 16 }}>
-        {caller} called bluff
-      </motion.div>
-      <div className="reveal-claim">
-        {nameOf(ev.target, true)} said {countWords(ev.cards.length, ev.claim)}
+      <AnimatePresence>
+        {stamped ? <motion.div className={`verdict-flash ${ev.bluff ? 'red' : 'green'}`} initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.9, ease: 'easeOut' }} /> : null}
+      </AnimatePresence>
+      <div className="reveal-face">
+        <motion.div
+          className={plate(ev.caller)}
+          style={{ '--seat': colorOf(ev.caller) } as React.CSSProperties}
+          initial={{ x: -180, opacity: 0, rotate: -8 }}
+          animate={{ x: 0, opacity: 1, rotate: -2 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 18 }}
+        >
+          <span className="face-name">{caller}</span>
+          <span className="face-role">{nameOf(ev.caller) === 'you' ? 'call bluff' : 'calls bluff'}</span>
+          {take(ev.caller)}
+        </motion.div>
+        <motion.div className="face-vs" initial={{ scale: 0, rotate: -25 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: 0.28, type: 'spring', stiffness: 600, damping: 11 }}>
+          vs
+          <span className="hi" lang="hi">
+            झूठ?
+          </span>
+        </motion.div>
+        <motion.div
+          className={plate(ev.target)}
+          style={{ '--seat': colorOf(ev.target) } as React.CSSProperties}
+          initial={{ x: 180, opacity: 0, rotate: 8 }}
+          animate={{ x: 0, opacity: 1, rotate: 2 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 18, delay: 0.08 }}
+        >
+          <span className="face-name">{nameOf(ev.target, true)}</span>
+          <span className="face-role">said {countWords(ev.cards.length, ev.claim)}</span>
+          {take(ev.target)}
+        </motion.div>
       </div>
       <div className="reveal-cards">
         {ev.cards.map((c, i) => {
@@ -1584,7 +1660,8 @@ function Reveal({ ev, rules, nameOf, onStamp }: { ev: CallEvent; rules: Rules; n
           return (
             <motion.div
               key={c}
-              className="flip"
+              className={`flip${i >= flipped ? ' waiting' : ok ? ' shown ok' : ' shown bad'}`}
+              style={{ '--i': i } as React.CSSProperties}
               initial={{ y: 80, opacity: 0, rotate: (i - 1) * 4 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.1 + i * 0.06, type: 'spring', stiffness: 400, damping: 22 }}
@@ -1614,6 +1691,19 @@ function Reveal({ ev, rules, nameOf, onStamp }: { ev: CallEvent; rules: Rules; n
         })}
       </div>
       <div className="stamp-slot">
+        {stamped ? (
+          <div className={`ink ${ev.bluff ? 'red' : 'green'}`} aria-hidden="true">
+            {INK.map((p, i) => (
+              <motion.span
+                key={i}
+                style={{ width: p.s, height: p.s }}
+                initial={{ x: 0, y: 0, scale: 1.2, opacity: 1 }}
+                animate={{ x: p.x, y: p.y, scale: 0.3, opacity: 0 }}
+                transition={{ duration: 0.65, ease: [0.15, 0.85, 0.3, 1] }}
+              />
+            ))}
+          </div>
+        ) : null}
         <AnimatePresence>
           {stamped ? (
             <motion.div
@@ -1630,7 +1720,7 @@ function Reveal({ ev, rules, nameOf, onStamp }: { ev: CallEvent; rules: Rules; n
         <AnimatePresence>
           {stamped ? (
             <motion.div className="reveal-sub" initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }}>
-              {nameOf(ev.loser, true)} {nameOf(ev.loser) === 'you' ? 'take' : 'takes'} {ev.taken}
+              {nameOf(ev.loser, true)} {nameOf(ev.loser) === 'you' ? 'take' : 'takes'} <CountUp to={ev.taken} delay={150} />
             </motion.div>
           ) : null}
         </AnimatePresence>
