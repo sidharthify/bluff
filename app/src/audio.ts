@@ -4,6 +4,7 @@ import ostUrl from '../../assets/audio/ost.opus?url'
 const INTRO = 7.5
 const LOOP_FROM = 12.5
 const LOOP_TO = 177.5
+const FADE_IN = 7
 
 const raw = fetch(ostUrl).then((r) => r.arrayBuffer())
 let track: Promise<AudioBuffer | null> | null = null
@@ -40,8 +41,15 @@ function playTrack(buf: AudioBuffer) {
     musicGain = c.createGain()
     musicGain.connect(c.destination)
   }
-  musicGain.gain.value = volume
   const t = c.currentTime + 0.05
+  musicGain.gain.cancelScheduledValues(t)
+  if (introDone) {
+    musicGain.gain.value = volume
+  } else {
+    musicGain.gain.setValueAtTime(0, t)
+    musicGain.gain.linearRampToValueAtTime(volume * 0.35, t + FADE_IN * 0.5)
+    musicGain.gain.linearRampToValueAtTime(volume, t + FADE_IN)
+  }
   let loopAt = t
   let rampIn = 0.4
   if (!introDone) {

@@ -3064,7 +3064,7 @@ button,
   background: radial-gradient(circle, rgba(201, 164, 76, 0.42), rgba(201, 164, 76, 0.12) 38%, transparent 66%);
   opacity: 0;
   scale: 0.4;
-  animation: intro-glow 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) 2.95s forwards;
+  animation: intro-glow 1.2s cubic-bezier(0.2, 0.9, 0.3, 1) 4.57s forwards;
   pointer-events: none;
 }
 
@@ -5537,6 +5537,131 @@ input[type='range']:hover::-moz-range-thumb {
   .face-plate.lose,
   .flip.shown.bad .flip-front,
   .flip.shown.ok .flip-front::after {
+    animation: none;
+  }
+}
+
+/* play gate */
+
+.gate {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: radial-gradient(ellipse at 50% 50%, rgba(15, 49, 38, 0.9), rgba(6, 11, 9, 0.97) 70%);
+}
+
+.gate-deck {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  --cw: clamp(76px, 8.5vw, 124px);
+  --ch: calc(var(--cw) * 1.39);
+}
+
+.gate-card {
+  position: absolute;
+  left: calc(var(--cw) / -2);
+  top: calc(var(--ch) / -2);
+}
+
+.gate-ui {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% + 26px);
+  display: flex;
+  justify-content: center;
+}
+
+.gate-play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 46px 14px;
+  border: 0;
+  border-radius: var(--r);
+  font: inherit;
+  font-size: 54px;
+  line-height: 1;
+  color: var(--ink);
+  text-transform: uppercase;
+  cursor: pointer;
+  background: var(--gold);
+  box-shadow: 0 7px 0 var(--gold-dark), 0 12px 0 var(--shadow), 0 0 40px rgba(212, 174, 85, 0.25);
+}
+
+.gate-play .hi {
+  margin-top: 4px;
+  font-size: 22px;
+  text-transform: none;
+  color: var(--ink);
+  opacity: 0.75;
+}
+
+.gate-play:focus-visible {
+  outline: 3px dashed var(--text);
+  outline-offset: 6px;
+}
+
+/* intro bluff */
+
+.intro-table.shake {
+  animation: intro-shake 0.5s ease-out;
+}
+
+@keyframes intro-shake {
+  0%, 100% { translate: 0 0; }
+  15% { translate: -12px 4px; }
+  30% { translate: 10px -3px; }
+  45% { translate: -7px 2px; }
+  60% { translate: 5px -1px; }
+  80% { translate: -2px 0; }
+}
+
+.intro-card.hero.caught .intro-side.front {
+  border-radius: var(--r-sm);
+  box-shadow: 0 0 0 3px var(--red), 0 0 30px rgba(184, 57, 46, 0.65);
+}
+
+.intro-caught {
+  position: absolute;
+  left: 0;
+  top: calc(var(--ch) * 0.78);
+  width: 0;
+  height: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+}
+
+.intro-caught .stamp {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% 0;
+  font-size: clamp(48px, 7vw, 86px);
+  white-space: nowrap;
+}
+
+.intro-caught .ink {
+  top: 40px;
+  left: 0;
+}
+
+.intro-shard {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, rgba(15, 49, 38, 0.9), rgba(6, 11, 9, 0.97) 70%);
+}
+
+.intro.breaking {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-table.shake {
     animation: none;
   }
 }

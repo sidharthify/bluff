@@ -13,7 +13,7 @@ import { Admin } from './Admin'
 import { Lobby } from './Lobby'
 import { Table } from './Table'
 import { About, Button, Help, SettingsButton, Toasts } from './ui'
-import { Intro } from './Intro'
+import { DECK_TOP, Intro } from './Intro'
 import { getSettings } from './settings'
 import { CardBack, CardFace } from './Card'
 import type { Card } from '../../shared/engine'
@@ -352,7 +352,69 @@ function wantIntro(): boolean {
   return !(c && tabSeat(c))
 }
 
+function Gate({ seamless, onGo }: { seamless: boolean; onGo: () => void }) {
+  const [going, setGoing] = useState(false)
+  const gone = useRef(false)
+  const go = () => {
+    if (gone.current) {
+      return
+    }
+    gone.current = true
+    setGoing(true)
+    startMusic()
+    window.setTimeout(onGo, seamless ? 460 : 0)
+  }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.repeat || (e.key !== 'Enter' && e.key !== ' ')) {
+        return
+      }
+      e.preventDefault()
+      go()
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [])
+  return (
+    <motion.div className="gate" exit={seamless ? { opacity: 1, transition: { duration: 0 } } : { opacity: 0, transition: { duration: 0.45 } }}>
+      <div className="gate-deck">
+        <motion.div
+          className="card gate-card"
+          initial={{ y: -150, opacity: 0, rotate: -8 }}
+          animate={going ? { y: DECK_TOP, rotate: 0, opacity: 1 } : { y: [-112, -120, -112], rotate: -4, opacity: 1 }}
+          transition={
+            going
+              ? { type: 'spring', stiffness: 260, damping: 24 }
+              : { y: { duration: 3.2, repeat: Infinity, ease: 'easeInOut' }, rotate: { type: 'spring', stiffness: 220, damping: 18 }, opacity: { duration: 0.4 } }
+          }
+        >
+          <CardBack />
+        </motion.div>
+      </div>
+      <div className="gate-ui">
+        <motion.button
+          className="gate-play"
+          onClick={go}
+          disabled={going}
+          initial={{ scale: 0.7, opacity: 0 }}
+          animate={going ? { scale: 0.85, opacity: 0, y: 24 } : { scale: 1, opacity: 1, y: 0 }}
+          transition={going ? { duration: 0.22, ease: 'easeIn' } : { delay: 0.25, type: 'spring', stiffness: 420, damping: 16 }}
+          whileHover={going ? undefined : { scale: 1.07 }}
+          whileTap={going ? undefined : { scale: 0.93 }}
+        >
+          <span>play</span>
+          <span className="hi" lang="hi">
+            खेलो
+          </span>
+        </motion.button>
+      </div>
+    </motion.div>
+  )
+}
+
 function App() {
+  const [gate, setGate] = useState(() => !isAdmin() && !(navigator.userActivation?.hasBeenActive ?? false))
+  const [fromGate] = useState(gate)
   const [intro, setIntro] = useState(wantIntro)
   const [revealed, setRevealed] = useState(!intro)
   const [admin, setAdmin] = useState(isAdmin())
@@ -394,7 +456,8 @@ function App() {
     <>
       <Background />
       <Effects />
-      {intro ? <Intro onReveal={() => setRevealed(true)} onDone={() => setIntro(false)} /> : null}
+      <AnimatePresence>{gate ? <Gate key="gate" seamless={intro} onGo={() => setGate(false)} /> : null}</AnimatePresence>
+      {intro && !gate ? <Intro fromGate={fromGate} onReveal={() => setRevealed(true)} onDone={() => setIntro(false)} /> : null}
       {!revealed ? null : admin ? (
         <Admin onLeave={leave} />
       ) : code && seat ? (
