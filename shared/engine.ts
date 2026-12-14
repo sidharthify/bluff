@@ -427,7 +427,9 @@ function settle(game: Game, events: GameEvent[], now: number): boolean {
   if (by.hand.length === 0) {
     return finish(game, by.id, events)
   }
-  if ((game.rules ?? DEFAULT_RULES).jacks && last.claim === 'J' && last.cards.length >= 2 && !last.opener) {
+  const rules = game.rules ?? DEFAULT_RULES
+  const lied = last.cards.some((c) => !countsAs(c, 'J', rules))
+  if (rules.jacks && last.claim === 'J' && last.cards.length >= 2 && !last.opener && lied) {
     game.jackBonus = [...(game.jackBonus ?? []), by.id]
   }
   return false

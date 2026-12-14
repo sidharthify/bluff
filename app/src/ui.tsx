@@ -362,7 +362,7 @@ export function Help({ className }: { className?: string }) {
       <p>Jacks, get away with it and you get rid of one more card.</p>
       <ul className="rules">
         <li>
-          Play 2 or more cards as jacks. If that play survives, which means someone plays over it, or everyone passes and it comes back to
+          Play 2 or more cards as jacks with at least one fake in there. If that play survives, which means someone plays over it, or everyone passes and it comes back to
           you, you get to throw one card from your hand out of the game.
         </li>
         <li>
@@ -370,8 +370,8 @@ export function Help({ className }: { className?: string }) {
           pick the card and it goes out face up. Nobody can call it, it's just a free card out of your hand.
         </li>
         <li>
-          It works whether your jacks were real or not. If it only worked on lies, everyone would know you lied the second you got to dump
-          a card, so it fires on both and gives nothing away.
+          It only works on a lie, real jacks get nothing. Throwing the card out gives away that you lied, but the round is already over by
+          then so nobody can do anything about it.
         </li>
         <li>
           If the card you throw out was your last one, you're out right there, and if you were leading the next round the player after you

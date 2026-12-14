@@ -506,9 +506,9 @@ describe('replay', () => {
 const FACES: Rules = { ...PLAIN, jacks: true, queens: true, kings: true, aces: true }
 
 describe('jacks', () => {
-  it('waits for the round to end before letting a surviving jack play throw a card out', () => {
+  it('waits for the round to end before letting a surviving jack lie throw a card out', () => {
     const g = lead([['JH', 'JC', '9D', '5C'], ['3H', '3D'], ['4H', '4D']], FACES)
-    play(g, 'p0', ['JH', 'JC'], 'J', T)
+    play(g, 'p0', ['JH', '5C'], 'J', T)
     expect(play(g, 'p1', ['3H'], 'J', T + 2000).ok).toBe(true)
     expect(g.pending).toBeFalsy()
     expect(g.jackBonus).toEqual(['p0'])
@@ -522,13 +522,13 @@ describe('jacks', () => {
     expect(dump(g, 'p1', '3D').ok).toBe(false)
     const out = dump(g, 'p0', '9D', T + 8000)
     expect(out.ok && out.events).toEqual([{ type: 'dump', by: 'p0', card: '9D' }])
-    expect(g.players[0].hand).toEqual(['5C'])
+    expect(g.players[0].hand).toEqual(['JC'])
     expect(g.discarded).toBe(4)
     expect(g.pending).toBe(null)
   })
   it('puts you out if the thrown card was your last, and passes the lead on', () => {
-    const g = lead([['JH', 'JC', '9D'], ['3H', '3D'], ['4H', '4D'], ['5H', '5D']], FACES)
-    play(g, 'p0', ['JH', 'JC'], 'J', T)
+    const g = lead([['JH', '5C', '9D'], ['3H', '3D'], ['4H', '4D'], ['5H', '5D']], FACES)
+    play(g, 'p0', ['JH', '5C'], 'J', T)
     pass(g, 'p1', T + 2000)
     pass(g, 'p2', T + 3000)
     pass(g, 'p3', T + 4000)
@@ -542,10 +542,20 @@ describe('jacks', () => {
   })
   it('still throws out after the pile gets picked up by a call', () => {
     const g = lead([['JH', 'JC', '9D', '5C'], ['3H', '3D'], ['4H', '4D']], FACES)
-    play(g, 'p0', ['JH', 'JC'], 'J', T)
+    play(g, 'p0', ['JH', '5C'], 'J', T)
     play(g, 'p1', ['3H'], 'J', T + 2000)
     callBluff(g, 'p2', undefined, T + 4000)
     expect(g.pending).toMatchObject({ kind: 'dump', by: 'p0' })
+  })
+  it('does nothing for real jacks', () => {
+    const g = lead([['JH', 'JC', '9D', '5C'], ['3H', '3D'], ['4H', '4D']], FACES)
+    play(g, 'p0', ['JH', 'JC'], 'J', T)
+    play(g, 'p1', ['3H'], 'J', T + 2000)
+    expect(g.jackBonus ?? []).toEqual([])
+    pass(g, 'p2', T + 4000)
+    pass(g, 'p0', T + 5000)
+    pass(g, 'p1', T + 6000)
+    expect(g.pending).toBeFalsy()
   })
   it('needs 2 jacks and the rule on', () => {
     const one = lead([['JH', '9D'], ['3H', '3D'], ['4H']], FACES)

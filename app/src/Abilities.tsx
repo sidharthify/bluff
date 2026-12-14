@@ -66,7 +66,7 @@ function DumpPick({ hand, send }: { hand: Card[]; send: (m: ClientMsg) => void }
   return (
     <>
       <div className="ab-title">jack bonus</div>
-      <p className="ab-text">your jacks went uncalled this round, so you get to throw one card out of the game. everyone sees what it was.</p>
+      <p className="ab-text">your fake jacks went uncalled this round, so you get to throw one card out of the game. everyone sees what it was.</p>
       <div className="ab-cards">
         {sortHand(hand).map((c) => (
           <button

@@ -71,9 +71,9 @@ These are house rules too, each one with its own switch in the lobby, and they'r
 
 ### jacks
 
-If you play 2 or more cards as jacks and that play survives, meaning someone plays over it or everyone passes and it comes back to you, you get to throw one card from your hand out of the game. It doesn't happen right away though. You wait until the round is over (the pile gets thrown out or someone picks it up), so nobody hears about your jacks while the round's still going. Then you pick the card, it goes out face up so everyone sees it, and nobody can call it.
+If you play 2 or more cards as jacks, at least one of them isn't a jack, and that play survives, meaning someone plays over it or everyone passes and it comes back to you, you get to throw one card from your hand out of the game. It doesn't happen right away though. You wait until the round is over (the pile gets thrown out or someone picks it up), so nobody hears about your jacks while the round's still going. Then you pick the card, it goes out face up so everyone sees it, and nobody can call it.
 
-It works whether your jacks were real or not. My first idea was to only reward a lie, but then the second you got to dump a card everyone would know you lied, so it fires on both and gives nothing away.
+It only works on a lie, real jacks get nothing. Throwing the card out does give away that you lied, but by then the round's over and the pile's gone, so there's nothing left for anyone to call.
 
 - If the card you throw out was your last one you're out right there, and if you were the one leading the next round the person after you leads instead.
 - There are only 4 jacks in the deck, so two different people claiming 2 jacks in the same round means somebody's lying.
