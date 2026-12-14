@@ -5417,7 +5417,7 @@ input[type='range']:hover::-moz-range-thumb {
   50% { scale: 1.12; opacity: 1; }
 }
 
-.flip.waiting {
+.flip.flip-wait {
   animation: tremble 0.5s ease-in-out infinite;
   animation-delay: calc(var(--i) * -0.13s);
 }
@@ -5525,7 +5525,7 @@ input[type='range']:hover::-moz-range-thumb {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flip.waiting,
+  .flip.flip-wait,
   .face-vs .hi,
   .face-plate.win,
   .face-plate.lose,

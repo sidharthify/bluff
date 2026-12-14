@@ -1660,7 +1660,7 @@ function Reveal({
           return (
             <motion.div
               key={c}
-              className={`flip${i >= flipped ? ' waiting' : ok ? ' shown ok' : ' shown bad'}`}
+              className={`flip${i >= flipped ? ' flip-wait' : ok ? ' shown ok' : ' shown bad'}`}
               style={{ '--i': i } as React.CSSProperties}
               initial={{ y: 80, opacity: 0, rotate: (i - 1) * 4 }}
               animate={{ y: 0, opacity: 1 }}
