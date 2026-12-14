@@ -5,6 +5,7 @@ import type { ClientMsg, PendingView, SeenView, View } from '../../shared/room'
 import { CardBack, CardFace } from './Card'
 import { sfx } from './audio'
 import { Button } from './ui'
+import { CustomsPick } from './Classes'
 
 type NameOf = (id: string | null | undefined, cap?: boolean) => string
 type DuelView = Extract<PendingView, { kind: 'duel' }>
@@ -18,20 +19,19 @@ function Timer({ end }: { end: number }) {
   )
 }
 
+type Waits = { [K in PendingView['kind']]: (p: Extract<PendingView, { kind: K }>, nameOf: NameOf) => string }
+
+const WAITS: Waits = {
+  dump: (p, n) => `${n(p.by, true)} is throwing a card out for their jacks`,
+  peek: (p, n) => `${n(p.by, true)} is peeking at one of ${n(p.of)}'s cards`,
+  force: (p, n) => `${n(p.by, true)} is picking what ${n(p.next)} has to lead`,
+  give: (p, n) => `${n(p.by, true)} is picking ${p.count} cards to hand ${n(p.to)}`,
+  duel: (p, n) => `${n(p.by, true)} and ${n(p.vs)} are in an ace duel`,
+  customs: (p, n) => `${n(p.by, true)} is checking ${n(p.from)}'s parcel`,
+}
+
 function waitLine(p: PendingView, nameOf: NameOf): string {
-  if (p.kind === 'dump') {
-    return `${nameOf(p.by, true)} is throwing a card out for their jacks`
-  }
-  if (p.kind === 'peek') {
-    return `${nameOf(p.by, true)} is peeking at one of ${nameOf(p.of)}'s cards`
-  }
-  if (p.kind === 'force') {
-    return `${nameOf(p.by, true)} is picking what ${nameOf(p.next)} has to lead`
-  }
-  if (p.kind === 'give') {
-    return `${nameOf(p.by, true)} is picking ${p.count} cards to hand ${nameOf(p.to)}`
-  }
-  return `${nameOf(p.by, true)} and ${nameOf(p.vs)} are in an ace duel`
+  return (WAITS[p.kind] as (p: PendingView, n: NameOf) => string)(p, nameOf)
 }
 
 export function AbilityLayer({ p, view, send, nameOf, at }: { p: PendingView; view: View; send: (m: ClientMsg) => void; nameOf: NameOf; at: number }) {
@@ -54,6 +54,7 @@ export function AbilityLayer({ p, view, send, nameOf, at }: { p: PendingView; vi
         {p.kind === 'peek' ? <PeekPick slots={p.slots} of={nameOf(p.of)} send={send} /> : null}
         {p.kind === 'give' ? <GivePick hand={view.hand} count={p.count} to={p.to === view.you ? 'you' : nameOf(p.to)} send={send} /> : null}
         {p.kind === 'force' ? <ForcePick next={p.next === view.you ? 'you' : nameOf(p.next)} send={send} /> : null}
+        {p.kind === 'customs' ? <CustomsPick p={p} from={nameOf(p.from, true)} send={send} /> : null}
         <Timer end={end} />
         <div className="ab-foot muted">if the timer runs out it picks for you</div>
       </motion.div>
@@ -262,6 +263,10 @@ function Duel({ p, view, send, nameOf, at }: { p: DuelView; view: View; send: (m
   )
 }
 
+function withArticle(word: string): string {
+  return `${/^[aeiou]/.test(word) ? 'an' : 'a'} ${word}`
+}
+
 export function SeenCards({ seen, nameOf, onDone }: { seen: SeenView; nameOf: NameOf; onDone: () => void }) {
   useEffect(() => {
     const t = setTimeout(onDone, 4500)
@@ -271,7 +276,7 @@ export function SeenCards({ seen, nameOf, onDone }: { seen: SeenView; nameOf: Na
   return (
     <motion.div className="modal-wrap ab-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onDone}>
       <motion.div className="panel ab seen" initial={{ y: 40, scale: 0.92, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 26 }}>
-        <div className="ab-title">only you can see this</div>
+        <div className="ab-title">{seen.from === 'spy' ? `your spy in ${of}'s hand` : 'only you can see this'}</div>
         <div className="ab-cards seen-cards">
           {seen.cards.map((c, i) => (
             <motion.div key={c} className="flip" initial={{ rotateY: 180, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }} transition={{ delay: 0.15 + i * 0.2, duration: 0.4 }}>
@@ -281,9 +286,7 @@ export function SeenCards({ seen, nameOf, onDone }: { seen: SeenView; nameOf: Na
             </motion.div>
           ))}
         </div>
-        <p className="ab-text">
-          {`${of} ${of === 'you' ? 'have' : 'has'} ${/^[aeiou]/.test(rankName(rankOf(seen.cards[0]), 1)) ? 'an' : 'a'} ${rankName(rankOf(seen.cards[0]), 1)}`}
-        </p>
+        <p className="ab-text">{`${of} ${of === 'you' ? 'have' : 'has'} ${seen.cards.map((c) => withArticle(rankName(rankOf(c), 1))).join(' and ')}`}</p>
       </motion.div>
     </motion.div>
   )

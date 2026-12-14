@@ -16,7 +16,7 @@ function setup(n = 3) {
   return newGame(seats, seeded(7)).game
 }
 
-const PLAIN: Rules = { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
+const PLAIN: Rules = { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 }
 
 function rig(hands: Card[][], rules: Rules = PLAIN): Game {
   const g = setup(hands.length)
@@ -503,7 +503,7 @@ describe('replay', () => {
   })
 })
 
-const FACES: Rules = { ...PLAIN, jacks: true, queens: true, kings: true, aces: true }
+const FACES: Rules = { ...PLAIN, jacks: true, queens: true, kings: true, aces: true, classes: false, jamCharge: 2, jamTurns: 2 }
 
 describe('jacks', () => {
   it('waits for the round to end before letting a surviving jack lie throw a card out', () => {

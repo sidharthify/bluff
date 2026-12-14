@@ -1,7 +1,7 @@
 import { botName, BotLevel, Persona } from './bot'
 import { CAST, characterOf, levelOf } from './cast'
 import { finish, MAX_TOURNEY_ROUNDS, MIN_TOURNEY_PLAYERS, MIN_TOURNEY_ROUNDS, newTournament, ranked, recordGame, Tournament } from './tourney'
-import { Action, act, Card, countsAs, inPlay, TURN_MS, rankOf, sortHand, CALL_WINDOW_MS, DEFAULT_RULES, duelReady, Game, GameEvent, MAX_PLAY, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
+import { Action, act, Card, ClassId, countsAs, forged, inPlay, isClass, JAM_CHARGE, JAM_TURNS, Kit, kitOf, TURN_MS, rankOf, sortHand, CALL_WINDOW_MS, DEFAULT_RULES, duelReady, Game, GameEvent, MAX_PLAY, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
 
 export interface Seat {
   id: string
@@ -10,6 +10,7 @@ export interface Seat {
   connected: boolean
   wins: number
   bot?: string
+  cls?: ClassId | null
 }
 
 export interface RoomState {
@@ -43,7 +44,7 @@ export type Notice =
 export type ClientMsg =
   | { t: 'hello'; token: string; name: string }
   | { t: 'start' }
-  | { t: 'play'; cards: Card[]; claim: Rank }
+  | { t: 'play'; cards: Card[]; claim: Rank; parcel?: Card[]; parcelClaim?: Rank }
   | { t: 'pass' }
   | { t: 'call' }
   | { t: 'lobby' }
@@ -61,6 +62,11 @@ export type ClientMsg =
   | { t: 'record'; on: boolean }
   | { t: 'tourney'; rounds: number }
   | { t: 'deal'; id: string }
+  | { t: 'pick'; cls: ClassId | null }
+  | { t: 'transmute'; card: Card; rank: Rank }
+  | { t: 'jam'; target: string }
+  | { t: 'spy'; card: Card }
+  | { t: 'customs'; inspect: boolean }
 
 export interface SeatView {
   id: string
@@ -71,7 +77,12 @@ export interface SeatView {
   bot?: string
   watching: boolean
   quit: boolean
+  cls: ClassId | null
+  picked: boolean
+  jammed: number
 }
+
+export type KitView = Kit
 
 export interface PileView {
   by: string
@@ -87,10 +98,11 @@ export type PendingView =
   | { kind: 'force'; by: string; next: string; left: number }
   | { kind: 'give'; by: string; to: string; count: number; left: number }
   | { kind: 'duel'; by: string; vs: string; judge: string; left: number; done: string[] }
+  | { kind: 'customs'; by: string; from: string; count: number; claim: Rank; left: number }
 
 export interface SeenView {
   of: string
-  from: 'hand'
+  from: 'hand' | 'spy'
   cards: Card[]
 }
 
@@ -119,6 +131,7 @@ export interface View {
   replay: Replay | null
   pending: PendingView | null
   seen: SeenView[]
+  kit: KitView | null
   duelReady: boolean
   record: boolean
   tourneyRounds: number
@@ -260,7 +273,7 @@ function rulesOf(room: RoomState): Rules {
   return { ...DEFAULT_RULES, ...room.rules }
 }
 
-const RULE_KEYS: (keyof Rules)[] = ['heat', 'odd', 'halves', 'jacks', 'queens', 'kings', 'aces']
+const RULE_KEYS = ['heat', 'odd', 'halves', 'jacks', 'queens', 'kings', 'aces', 'classes'] as const
 
 function botActor(room: RoomState): BotTurn | null {
   const g = room.game
@@ -274,6 +287,37 @@ function botActor(room: RoomState): BotTurn | null {
     }
   }
   return null
+}
+
+type GameMsg = Extract<ClientMsg, { t: Exclude<Action['t'], 'skip' | 'quit' | 'deal' | 'auto'> }>
+
+const FIELDS: Record<GameMsg['t'], string[]> = {
+  play: ['cards', 'claim', 'parcel', 'parcelClaim'],
+  pass: [],
+  call: [],
+  dump: ['card'],
+  peek: ['slot'],
+  force: ['rank'],
+  wager: ['rank'],
+  give: ['cards'],
+  transmute: ['card', 'rank'],
+  jam: ['target'],
+  spy: ['card'],
+  customs: ['inspect'],
+}
+
+function actionFrom(id: string, msg: GameMsg, now: number): Action {
+  const a: Record<string, unknown> = { t: msg.t, id, at: now }
+  const raw = msg as unknown as Record<string, unknown>
+  for (const k of FIELDS[msg.t]) {
+    const v = raw[k]
+    if (k === 'cards' || k === 'parcel') {
+      a[k] = Array.isArray(v) ? v.slice(0, MAX_PLAY) : []
+    } else if (v !== undefined) {
+      a[k] = v
+    }
+  }
+  return a as unknown as Action
 }
 
 function settleAct(room: RoomState, g: Game, a: Action, now: number): Result {
@@ -414,7 +458,7 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
         return { events: [], error: 'need at least 2 people' }
       }
       room.tourneyGame = tourneyLive(room)
-      const made = newGame(players.map((s) => ({ id: s.id, name: s.name })), Math.random, rulesOf(room))
+      const made = newGame(players.map((s) => ({ id: s.id, name: s.name, cls: s.cls ?? null })), Math.random, rulesOf(room))
       room.game = made.game
       room.phase = 'playing'
       room.round += 1
@@ -463,7 +507,24 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
           next[k] = v
         }
       }
+      if (typeof r.jamCharge === 'number' && Number.isFinite(r.jamCharge)) {
+        next.jamCharge = Math.max(JAM_CHARGE[0], Math.min(JAM_CHARGE[1], Math.round(r.jamCharge)))
+      }
+      if (typeof r.jamTurns === 'number' && Number.isFinite(r.jamTurns)) {
+        next.jamTurns = Math.max(JAM_TURNS[0], Math.min(JAM_TURNS[1], Math.round(r.jamTurns)))
+      }
       room.rules = next
+      return { events: [] }
+    }
+    case 'pick': {
+      if (room.phase === 'playing') {
+        return { events: [], error: 'wait for this game to end' }
+      }
+      const seat = room.seats.find((s) => s.id === id)
+      if (!seat) {
+        return { events: [], error: "you're not here" }
+      }
+      seat.cls = isClass(msg.cls) ? msg.cls : null
       return { events: [] }
     }
     case 'record': {
@@ -504,6 +565,7 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
           connected: true,
           wins: 0,
           bot: who,
+          cls: c ? c.cls : null,
         }
         room.seats.push(seat)
         notices.push({ type: 'joined', id: seat.id, name: seat.name })
@@ -608,28 +670,15 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
     case 'peek':
     case 'force':
     case 'give':
-    case 'wager': {
+    case 'wager':
+    case 'transmute':
+    case 'jam':
+    case 'spy':
+    case 'customs': {
       if (!g || room.phase !== 'playing') {
         return { events: [], error: 'no game running' }
       }
-      let a: Action
-      if (msg.t === 'play') {
-        a = { t: 'play', id, cards: Array.isArray(msg.cards) ? [...msg.cards] : [], claim: msg.claim, at: now }
-      } else if (msg.t === 'pass') {
-        a = { t: 'pass', id, at: now }
-      } else if (msg.t === 'dump') {
-        a = { t: 'dump', id, card: msg.card, at: now }
-      } else if (msg.t === 'peek') {
-        a = { t: 'peek', id, slot: msg.slot, at: now }
-      } else if (msg.t === 'force') {
-        a = { t: 'force', id, rank: msg.rank, at: now }
-      } else if (msg.t === 'wager') {
-        a = { t: 'wager', id, rank: msg.rank, at: now }
-      } else if (msg.t === 'give') {
-        a = { t: 'give', id, cards: Array.isArray(msg.cards) ? msg.cards.slice(0, MAX_PLAY) : [], at: now }
-      } else {
-        a = { t: 'call', id, at: now }
-      }
+      const a = actionFrom(id, msg, now)
       const r = settleAct(room, g, a, now)
       if (!r.ok) {
         return { events: [], error: r.error }
@@ -658,19 +707,29 @@ export function viewFor(room: RoomState, id: string, now: number): View {
   const p = g ? g.pending : null
   if (p) {
     const left = Math.max(0, p.until - now)
-    if (p.kind === 'dump') {
-      pending = { kind: 'dump', by: p.by, left }
-    } else if (p.kind === 'peek') {
-      pending = { kind: 'peek', by: p.by, of: p.of, slots: p.hand.length, left }
-    } else if (p.kind === 'force') {
-      pending = { kind: 'force', by: p.by, next: p.next, left }
-    } else if (p.kind === 'give') {
-      pending = { kind: 'give', by: p.by, to: p.to, count: p.count, left }
+    if (p.kind === 'peek') {
+      const { hand, until, ...rest } = p
+      pending = { ...rest, slots: hand.length, left }
+    } else if (p.kind === 'customs') {
+      const { cards, until, ...rest } = p
+      pending = { ...rest, count: cards.length, left }
+    } else if (p.kind === 'duel') {
+      const { picks, until, ...rest } = p
+      pending = { ...rest, left, done: Object.keys(picks) }
     } else {
-      pending = { kind: 'duel', by: p.by, vs: p.vs, judge: p.judge, left, done: Object.keys(p.picks) }
+      const { until, ...rest } = p
+      pending = { ...rest, left }
     }
   }
   const seen = g ? (g.peeks ?? []).filter((x) => x.by === id).map((x) => ({ of: x.of, from: x.from, cards: x.cards })) : []
+  const players = new Map((g ? g.players : []).map((x) => [x.id, x]))
+  const classOn = rulesOf(room).classes
+  const classOf = (s: Seat): { cls: ClassId | null; picked: boolean } => {
+    const p = g && room.phase !== 'lobby' ? players.get(s.id) : undefined
+    const cls = classOn ? ((p ? p.cls : s.cls) ?? null) : null
+    const visible = s.id === id || room.phase === 'over' || !!p?.shown
+    return { cls: visible ? cls : null, picked: cls !== null }
+  }
   return {
     code: room.code,
     phase: room.phase,
@@ -685,6 +744,8 @@ export function viewFor(room: RoomState, id: string, now: number): View {
       bot: s.bot,
       watching: g !== null && room.phase !== 'lobby' && !counts.has(s.id),
       quit: g !== null && (g.gone ?? []).includes(s.id),
+      ...classOf(s),
+      jammed: g && room.phase === 'playing' ? g.jams?.[s.id] ?? 0 : 0,
     })),
     hand: me ? me.hand : [],
     turn: g && !g.loser ? g.players[g.turn].id : null,
@@ -705,7 +766,8 @@ export function viewFor(room: RoomState, id: string, now: number): View {
     replay: room.phase === 'playing' ? null : room.replay ?? null,
     pending,
     seen,
-    duelReady: g && me ? me.hand.filter((c) => rankOf(c) === 'A').length === MAX_PLAY && duelReady(g, id) : false,
+    kit: g && room.phase === 'playing' ? kitOf(g, id) : null,
+    duelReady: g && me ? me.hand.filter((c) => rankOf(c) === 'A' && !forged(c)).length === MAX_PLAY && duelReady(g, id) : false,
     record: room.record === true,
     tourneyRounds: room.tourneyRounds ?? 0,
     tourneyGame: room.tourneyGame === true,

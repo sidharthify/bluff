@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { act, Action, Card, Game, newGame, OPENER, pendingActors, rankOf, replayOf, replaySteps, Rules } from './engine'
-import { BotLevel, decide, seenBy } from './bot'
+import { actionOf, BotLevel, decide, seenBy } from './bot'
 
 function seeded(seed: number) {
   let s = seed >>> 0
@@ -23,28 +23,7 @@ function moveOf(game: Game, levels: BotLevel[], rand: () => number, now: number)
   if (!m) {
     return { t: 'skip', at: now }
   }
-  if (m.t === 'dump') {
-    return { t: 'dump', id, card: m.card }
-  }
-  if (m.t === 'peek') {
-    return { t: 'peek', id, slot: m.slot }
-  }
-  if (m.t === 'force') {
-    return { t: 'force', id, rank: m.rank }
-  }
-  if (m.t === 'wager') {
-    return { t: 'wager', id, rank: m.rank }
-  }
-  if (m.t === 'give') {
-    return { t: 'give', id, cards: m.cards, at: now }
-  }
-  if (m.t === 'play') {
-    return { t: 'play', id, cards: m.cards, claim: m.claim, at: now }
-  }
-  if (m.t === 'pass') {
-    return { t: 'pass', id, at: now }
-  }
-  return { t: 'call', id, at: now }
+  return actionOf(id, m, now)
 }
 
 function where(game: Game, c: Card): string {
@@ -59,11 +38,11 @@ function where(game: Game, c: Card): string {
 }
 
 const RULES: Rules[] = [
-  { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false },
-  { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false },
-  { heat: true, odd: true, halves: true, jacks: false, queens: false, kings: false, aces: false },
-  { heat: true, odd: false, halves: false, jacks: true, queens: true, kings: true, aces: true },
-  { heat: true, odd: true, halves: true, jacks: true, queens: true, kings: true, aces: true },
+  { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 },
+  { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 },
+  { heat: true, odd: true, halves: true, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 },
+  { heat: true, odd: false, halves: false, jacks: true, queens: true, kings: true, aces: true, classes: false, jamCharge: 2, jamTurns: 2 },
+  { heat: true, odd: true, halves: true, jacks: true, queens: true, kings: true, aces: true, classes: false, jamCharge: 2, jamTurns: 2 },
 ]
 
 describe('bots', () => {
@@ -150,7 +129,7 @@ describe('bots with face card rules', () => {
 
 describe('hard bots calling', () => {
   it('trust a lead of four, since the leader picked the rank', () => {
-    const rules: Rules = { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
+    const rules: Rules = { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 }
     let calls = 0
     for (let g = 0; g < 40; g++) {
       const rand = seeded(7 + g)
@@ -180,7 +159,7 @@ describe('hard bots calling', () => {
 
 describe('hard bots bluffing', () => {
   it('lie on a fair share of plays in small basic games', () => {
-    const rules: Rules = { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
+    const rules: Rules = { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 }
     let plays = 0
     let lies = 0
     for (let g = 0; g < 40; g++) {
@@ -208,7 +187,7 @@ describe('hard bots bluffing', () => {
 
 describe('the four sevens trap', () => {
   function trapped(): Game {
-    const rules: Rules = { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
+    const rules: Rules = { heat: false, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 }
     const { game } = newGame(['p0', 'p1', 'p2'].map((id) => ({ id, name: id })), seeded(3), rules)
     const hands: Card[][] = [
       ['AS', '7S', '7H', '7D', '7C', '2S', '3S', '4S', '5S', '9S'],

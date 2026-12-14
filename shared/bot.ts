@@ -1,4 +1,4 @@
-import { act, Action, Card, countsAs, Game, GameEvent, heatOf, inPlay, MAX_PLAY, OPENER, pendingActors, Player, Rank, RANKS, rankOf, rankValue, Rules, shuffle } from './engine'
+import { act, Action, Card, ClassId, countsAs, Game, GameEvent, heatOf, inPlay, kitOf, MAX_PLAY, OPENER, PARCEL_MAX, pendingActors, Player, Rank, RANKS, rankOf, rankValue, realAces, Rules, shuffle } from './engine'
 
 export type BotLevel = 'easy' | 'normal' | 'hard'
 export const BOT_LEVELS: BotLevel[] = ['easy', 'normal', 'hard']
@@ -6,8 +6,12 @@ export const BOT_LEVELS: BotLevel[] = ['easy', 'normal', 'hard']
 export type BotMove =
   | { t: 'call' }
   | { t: 'pass' }
-  | { t: 'play'; cards: Card[]; claim: Rank }
+  | { t: 'play'; cards: Card[]; claim: Rank; parcel?: Card[]; parcelClaim?: Rank }
   | { t: 'dump'; card: Card }
+  | { t: 'transmute'; card: Card; rank: Rank }
+  | { t: 'jam'; target: string }
+  | { t: 'spy'; card: Card }
+  | { t: 'customs'; inspect: boolean }
   | { t: 'peek'; slot: number }
   | { t: 'force'; rank: Rank }
   | { t: 'wager'; rank: Rank }
@@ -75,7 +79,7 @@ export interface Seen {
 }
 
 function cloneGameShell(game: Game): Game {
-  const players: Player[] = game.players.slice(0, game.opening.hands.length).map((p, i) => ({ id: p.id, name: p.name, hand: [...game.opening.hands[i]] }))
+  const players: Player[] = game.players.slice(0, game.opening.hands.length).map((p, i) => ({ id: p.id, name: p.name, hand: [...game.opening.hands[i]], cls: game.opening.classes?.[i] ?? null }))
   return {
     players,
     turn: game.opening.turn,
@@ -259,6 +263,16 @@ function applyEvents(mind: Mind, a: Action, events: GameEvent[], lastBefore: Rou
       mind.round = []
     } else if (e.type === 'dump') {
       where.set(e.card, new Set(['gone']))
+    } else if (e.type === 'transmute') {
+      if (e.by === me && a.t === 'transmute') {
+        where.set(a.card, new Set(['gone']))
+      }
+      syncMine(mind, null)
+    } else if (e.type === 'customs') {
+      for (const c of e.cards) {
+        where.set(c, new Set([e.right ? e.from : 'gone']))
+      }
+      syncMine(mind, null)
     } else if (e.type === 'give') {
       for (const w of where.values()) {
         if (w.has(e.by)) {
@@ -998,6 +1012,9 @@ function onPending(game: Game, me: string, level: BotLevel, rand: () => number):
   if (p.kind === 'peek') {
     return { t: 'peek', slot: Math.floor(rand() * p.hand.length) }
   }
+  if (p.kind === 'customs') {
+    return { t: 'customs', inspect: inspectOf(hand, p.cards.length, p.claim, level, game.rules, rand) }
+  }
   if (p.kind === 'force') {
     if (level === 'easy') {
       return { t: 'force', rank: RANKS[Math.floor(rand() * RANKS.length)] }
@@ -1013,6 +1030,89 @@ function onPending(game: Game, me: string, level: BotLevel, rand: () => number):
     return { t: 'force', rank: ranks[0] }
   }
   return { t: 'wager', rank: wagerOf(game, me, hand, level, rand) }
+}
+
+function inspectOf(hand: Card[], count: number, claim: Rank, level: BotLevel, rules: Rules, rand: () => number): boolean {
+  if (level === 'easy') {
+    return rand() < 0.5
+  }
+  const held = hand.filter((c) => countsAs(c, claim, rules) && rankOf(c) === claim).length
+  if (held + count > MAX_PLAY) {
+    return true
+  }
+  return rand() < 0.3 + held * 0.2
+}
+
+type ClassBrain = (game: Game, me: Player, level: BotLevel, rand: () => number) => BotMove | null
+
+const CLASS_MOVES: Record<ClassId, ClassBrain> = {
+  jammer: (game, me, _level, rand) => {
+    const targets = game.players.filter((x) => x.id !== me.id && inPlay(game, x.id) && !game.jams?.[x.id])
+    if (!targets.length) {
+      return null
+    }
+    targets.sort((a, b) => a.hand.length - b.hand.length || rand() - 0.5)
+    return { t: 'jam', target: targets[0].id }
+  },
+  alchemist: (game, me, level, rand) => {
+    const rank = game.rank
+    if (!rank || game.openerPending || me.hand.length < 3 || rand() > (level === 'hard' ? 0.5 : 0.3)) {
+      return null
+    }
+    const have = me.hand.filter((c) => rankOf(c) === rank)
+    if (have.length === 0 || have.length >= MAX_PLAY) {
+      return null
+    }
+    const j = junk(me.hand.filter((c) => c !== OPENER), have, rand, level !== 'easy')
+    return j ? { t: 'transmute', card: j, rank } : null
+  },
+  spy: (_game, me, level, rand) => {
+    if (me.hand.length < 3 || rand() > 0.6) {
+      return null
+    }
+    const j = junk(me.hand, [], rand, level !== 'easy')
+    return j ? { t: 'spy', card: j } : null
+  },
+  smuggler: () => null,
+}
+
+function classMove(game: Game, me: string, level: BotLevel, rand: () => number): BotMove | null {
+  if (game.pending || game.loser || game.players[game.turn]?.id !== me) {
+    return null
+  }
+  const kit = kitOf(game, me)
+  const p = game.players.find((x) => x.id === me)
+  if (!kit || !kit.ready || !p) {
+    return null
+  }
+  return CLASS_MOVES[kit.cls](game, p, level, rand)
+}
+
+function withParcel(game: Game, me: string, move: BotMove, level: BotLevel, rand: () => number): BotMove {
+  const p = game.players.find((x) => x.id === me)
+  if (move.t !== 'play' || !p || p.cls !== 'smuggler' || !game.rules.classes || game.openerPending || (move.claim === 'A' && realAces(move.cards))) {
+    return move
+  }
+  if (rand() > (level === 'hard' ? 0.45 : 0.35)) {
+    return move
+  }
+  const rest = p.hand.filter((c) => !move.cards.includes(c))
+  if (rest.length < 2) {
+    return move
+  }
+  const n = rand() < 0.5 ? 1 : PARCEL_MAX
+  if (rand() < 0.5) {
+    const groups = groupsOf(rest)
+    const ranks = [...groups.keys()].filter((r) => r !== move.claim)
+    if (ranks.length) {
+      const r = ranks[Math.floor(rand() * ranks.length)]
+      const cards = groups.get(r)!.slice(0, n)
+      return { ...move, parcel: cards, parcelClaim: r }
+    }
+  }
+  const cards = shuffle(rest, rand).slice(0, n)
+  const claim = RANKS[Math.floor(rand() * RANKS.length)]
+  return { ...move, parcel: cards, parcelClaim: claim }
 }
 
 function wagerOf(game: Game, me: string, hand: Card[], level: BotLevel, rand: () => number): Rank {
@@ -1054,6 +1154,10 @@ export function plan(game: Game, me: string, level: BotLevel, rand: () => number
     return null
   }
   const persona = style ?? personaOf(me, level)
+  const free = classMove(game, me, level, rand)
+  if (free) {
+    return { move: free, pace: 0.8 }
+  }
   const mind = mindOf(game, me)
   if (shouldCall(game, me, level, mind, persona, rand)) {
     return { move: { t: 'call' }, pace: 1 }
@@ -1069,7 +1173,7 @@ export function plan(game: Game, me: string, level: BotLevel, rand: () => number
   if (game.lastPlay && game.lastPlay.by === me && game.rank) {
     const opts = followOptions(game, me, m, level, persona, rand)
     const choice = pick(opts, TEMP[level], rand)
-    return { move: choice.move, pace: paceOf(choice.move, choice.lie, rand, persona) }
+    return { move: withParcel(game, me, choice.move, level, rand), pace: paceOf(choice.move, choice.lie, rand, persona) }
   }
   let opts: Option[]
   if (game.rank === null) {
@@ -1090,10 +1194,14 @@ export function plan(game: Game, me: string, level: BotLevel, rand: () => number
   } else if (game.rank === null) {
     m.plan = null
   }
-  return { move: choice.move, pace: paceOf(choice.move, choice.lie, rand, persona) }
+  return { move: withParcel(game, me, choice.move, level, rand), pace: paceOf(choice.move, choice.lie, rand, persona) }
 }
 
 export function decide(game: Game, me: string, level: BotLevel, rand: () => number = Math.random, style?: Persona): BotMove | null {
   const p = plan(game, me, level, rand, style)
   return p ? p.move : null
+}
+
+export function actionOf(id: string, m: BotMove, at: number): Action {
+  return { ...m, id, at }
 }

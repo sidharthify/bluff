@@ -5696,3 +5696,542 @@ input[type='range']:hover::-moz-range-thumb {
   from { --amp: 0; }
   to { --amp: 1; }
 }
+
+/* classes */
+
+.rule-group.classes {
+  color: #8f8de0;
+}
+
+.chip.class-chip {
+  color: #fff;
+}
+
+.steppers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.stepper-label {
+  flex: 1;
+  color: var(--muted);
+}
+
+.stepper-n {
+  min-width: 1.4em;
+  text-align: center;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sigil {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.role {
+  --ink: var(--gold);
+  position: relative;
+  width: 104px;
+  aspect-ratio: 5 / 7;
+  padding: 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font: inherit;
+  color: var(--card-line);
+  background: var(--card);
+  border: 3px solid var(--card-line);
+  border-radius: 9px;
+  box-shadow: 0 5px 0 var(--shadow);
+  container-type: inline-size;
+  transition: translate 0.2s var(--spring), box-shadow 0.2s, filter 0.3s;
+}
+
+.role::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 2px dotted var(--ink);
+  border-radius: 5px;
+  pointer-events: none;
+}
+
+button.role {
+  cursor: pointer;
+}
+
+button.role:hover {
+  translate: 0 -4px;
+}
+
+button.role:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.role-art {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8%;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 16%, var(--card));
+}
+
+.role-name {
+  margin-top: 5px;
+  font-size: 22cqi;
+  line-height: 0.9;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.role-hi {
+  font-family: var(--font-hi);
+  font-size: 13cqi;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+
+.role-badge {
+  position: absolute;
+  top: -11px;
+  right: -12px;
+  z-index: 2;
+  padding: 1px 7px 3px;
+  font-size: 15px;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--gold);
+  border-radius: 6px;
+  box-shadow: 0 3px 0 var(--gold-dark);
+}
+
+.role.ready {
+  box-shadow: 0 0 0 3px var(--gold), 0 0 20px rgba(212, 174, 85, 0.5), 0 5px 0 var(--shadow);
+}
+
+.role.armed {
+  translate: 0 -8px;
+  box-shadow: 0 0 0 3px var(--text), 0 0 26px rgba(239, 230, 208, 0.55), 0 5px 0 var(--shadow);
+}
+
+.role.spent {
+  filter: grayscale(0.85) brightness(0.7);
+}
+
+.role.small {
+  width: 76px;
+  padding: 5px;
+}
+
+
+.class-pick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 6px 0 14px;
+}
+
+.class-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.class-opt .role {
+  width: 100%;
+  max-width: 110px;
+}
+
+.class-sheet {
+  width: min(760px, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 28px 30px;
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 30px;
+  align-items: start;
+}
+
+.class-sheet-card .role {
+  width: 100%;
+}
+
+.class-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.class-sheet h2 {
+  margin: 0;
+  font-size: 46px;
+  font-weight: 400;
+  line-height: 0.9;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.class-sheet h2 .hi {
+  font-family: var(--font-hi);
+  font-size: 22px;
+  color: var(--gold);
+}
+
+.class-sheet .class-rules {
+  gap: 12px;
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.class-sheet-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.class-rules {
+  margin: 0;
+  padding-left: 1.1em;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.class-rules li::marker {
+  color: var(--gold);
+}
+
+.class-tip .class-rules {
+  font-size: 14px;
+}
+
+.class-dock {
+  position: absolute;
+  left: 0;
+  top: 104px;
+  z-index: 5;
+}
+
+.class-dock.fired .role,
+.tuck.fired {
+  animation: class-fire 0.7s var(--spring);
+}
+
+@keyframes class-fire {
+  0%, 100% { rotate: 0deg; scale: 1; }
+  25% { rotate: -9deg; scale: 1.2; }
+  50% { rotate: 6deg; scale: 1.1; }
+  75% { rotate: -3deg; scale: 1.03; }
+}
+
+.class-slot {
+  position: relative;
+}
+
+.class-tip {
+  position: absolute;
+  left: calc(100% + 12px);
+  bottom: 0;
+  width: 320px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 1.2;
+  z-index: 20;
+}
+
+.class-tip-chip {
+  align-self: flex-start;
+  padding: 0 7px 2px;
+  border-radius: 5px;
+  color: #fff;
+}
+
+.seat .tuck {
+  position: absolute;
+  right: -10px;
+  bottom: -14px;
+  z-index: 2;
+  width: 30px;
+  height: 42px;
+  rotate: 10deg;
+  border: 2px solid var(--card-line);
+  border-radius: 4px;
+  background: repeating-linear-gradient(45deg, var(--back) 0 4px, var(--back-dark) 4px 6px);
+  box-shadow: 0 3px 0 var(--shadow);
+}
+
+.seat .tuck.face {
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  background: var(--card);
+}
+
+.seat.jammable {
+  cursor: pointer;
+  box-shadow: 0 0 0 3px var(--red), 0 0 22px rgba(184, 57, 46, 0.55), 0 6px 0 var(--shadow);
+}
+
+.seat.jammed {
+  filter: saturate(0.55);
+}
+
+.seat.jammed::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: var(--r);
+  pointer-events: none;
+  background: repeating-linear-gradient(-30deg, transparent 0 14px, rgba(212, 174, 85, 0.7) 14px 18px, transparent 18px 32px);
+}
+
+.lockstamp .sigil {
+  width: 22px;
+}
+
+.lockstamp {
+  position: absolute;
+  left: -14px;
+  bottom: -12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px 3px 4px;
+  font-size: 17px;
+  color: #fff;
+  background: var(--red);
+  border-radius: 6px;
+  rotate: -8deg;
+  box-shadow: 0 3px 0 var(--red-dark);
+}
+
+.spy-eye {
+  position: absolute;
+  right: -10px;
+  top: -10px;
+  z-index: 3;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  color: #fff;
+  background: #2b2a6b;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+}
+
+.pixels {
+  display: block;
+  image-rendering: pixelated;
+}
+
+/* card variants */
+
+:root .face.v-spied {
+  --card: #d8dbe8;
+  color: #2b2a6b;
+  border-color: #c3c7de;
+  background:
+    linear-gradient(180deg, transparent 44%, rgba(110, 116, 220, 0.3) 48%, rgba(110, 116, 220, 0.6) 50%, transparent 53%) 0 100% / 100% 240% no-repeat,
+    repeating-linear-gradient(-45deg, rgba(43, 42, 107, 0.09) 0 5px, transparent 5px 11px),
+    var(--card);
+  animation: spy-scan 2.6s linear infinite;
+}
+
+:root .v-spied .frame {
+  border-style: dashed;
+  opacity: 0.55;
+}
+
+@keyframes spy-scan {
+  from { background-position: 0 100%, 0 0, 0 0; }
+  to { background-position: 0 0, 0 0, 0 0; }
+}
+
+:root .face.v-parcel {
+  --card: #c9a36b;
+  border-color: #dcbd8a;
+  background:
+    repeating-linear-gradient(82deg, rgba(90, 58, 20, 0.1) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(-8deg, rgba(255, 240, 210, 0.08) 0 2px, transparent 2px 7px),
+    var(--card);
+}
+
+:root .face.v-parcel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 44%, #5b3d16 0 3.4cqw, #b98a34 3.5cqw 5.4cqw, transparent 5.6cqw),
+    repeating-linear-gradient(180deg, #e2bd62 0 3px, #8f6f28 3px 5px) 50% 0 / 5cqw 100% no-repeat,
+    repeating-linear-gradient(90deg, #e2bd62 0 3px, #8f6f28 3px 5px) 0 44% / 100% 5cqw no-repeat;
+}
+
+:root .v-parcel .frame {
+  border-style: solid;
+  opacity: 0.25;
+}
+
+:root .face.v-target {
+  border-color: #f3c45c;
+  box-shadow: 0 0 0 2px #c46a12, 0 0 18px rgba(232, 169, 74, 0.7), 0 5px 0 rgba(0, 0, 0, 0.45);
+  background:
+    linear-gradient(115deg, transparent 22%, rgba(255, 214, 110, 0.8) 36%, rgba(196, 106, 18, 0.35) 46%, transparent 60%) 0 0 / 260% 100% no-repeat,
+    var(--card);
+  animation: molten 1.4s linear infinite;
+}
+
+:root .v-target .frame {
+  border-color: #c46a12;
+  opacity: 0.6;
+}
+
+@keyframes molten {
+  from { background-position: 130% 0, 0 0; }
+  to { background-position: -130% 0, 0 0; }
+}
+
+:root .face.v-forged {
+  --card: #ead193;
+  border-color: #f6e3ad;
+  outline-color: #8f6f28;
+  background:
+    linear-gradient(125deg, transparent 30%, rgba(255, 248, 220, 0.65) 45%, transparent 58%) 0 0 / 300% 100% no-repeat,
+    repeating-linear-gradient(0deg, rgba(143, 111, 40, 0.1) 0 1px, transparent 1px 3px),
+    var(--card);
+  animation: brass 4s ease-in-out infinite;
+}
+
+:root .v-forged .frame {
+  border-style: double;
+  border-color: #8f6f28;
+  opacity: 0.55;
+}
+
+@keyframes brass {
+  0%, 100% { background-position: 120% 0, 0 0, 0 0; }
+  50% { background-position: -20% 0, 0 0, 0 0; }
+}
+
+.face .seal {
+  position: absolute;
+  left: 7%;
+  bottom: 5%;
+  width: 24%;
+  filter: drop-shadow(0 1px 0 var(--shadow));
+}
+
+.parcel-cards {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin: 8px 0;
+}
+
+.parcel-cards .card {
+  width: 70px;
+  height: 98px;
+}
+
+.parcel-cards .card + .card {
+  margin-left: -46px;
+  rotate: 6deg;
+}
+
+.parcel-cards::before,
+.parcel-cards::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  background: var(--gold);
+}
+
+.parcel-cards::before {
+  left: calc(50% - 50px);
+  right: calc(50% - 50px);
+  top: 46%;
+  height: 4px;
+}
+
+.parcel-cards::after {
+  left: calc(50% - 2px);
+  top: -4px;
+  bottom: -4px;
+  width: 4px;
+}
+
+.customs-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px) {
+  .class-pick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .class-sheet {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 20px;
+  }
+  .class-sheet-card .role {
+    width: 130px;
+    margin: 0 auto;
+  }
+  .class-sheet h2 {
+    font-size: 36px;
+  }
+  .class-dock {
+    top: auto;
+    bottom: 100%;
+    margin-bottom: 10px;
+  }
+  .role.small {
+    width: 58px;
+  }
+  .class-tip {
+    left: 0;
+    bottom: calc(100% + 10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .class-dock.fired .role,
+  .tuck.fired,
+  :root .face.v-spied,
+  :root .face.v-target,
+  :root .face.v-forged {
+    animation: none;
+  }
+}

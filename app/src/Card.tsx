@@ -1,5 +1,6 @@
-import { Card as CardT, rankLabel, rankOf, Suit, suitOf } from '../../shared/engine'
+import { Card as CardT, forged, rankLabel, rankOf, Suit, suitOf } from '../../shared/engine'
 import cards from '../../assets/art/cards.json'
+import { Sprite } from './sprites'
 
 const BITMAPS: Record<Suit, string[]> = cards.suits
 
@@ -87,7 +88,9 @@ function SuitArt({ suit }: { suit: Suit }) {
   )
 }
 
-export function CardFace({ card }: { card: CardT }) {
+export type CardVariant = 'spied' | 'parcel' | 'target'
+
+export function CardFace({ card, variant }: { card: CardT; variant?: CardVariant | null }) {
   const r = rankOf(card)
   const s = suitOf(card)
   const label = rankLabel(r)
@@ -128,7 +131,7 @@ export function CardFace({ card }: { card: CardT }) {
     )
   }
   return (
-    <div className={`face s-${s}${special ? ' special' : ''}`}>
+    <div className={`face s-${s}${special ? ' special' : ''}${variant ? ` v-${variant}` : ''}${forged(card) ? ' v-forged' : ''}`}>
       <div className="frame" />
       <div className="corner tl">
         <span>{label}</span>
@@ -139,6 +142,7 @@ export function CardFace({ card }: { card: CardT }) {
         <span>{label}</span>
         <SuitArt suit={s} />
       </div>
+      {forged(card) ? <Sprite name="seal" className="seal" /> : null}
     </div>
   )
 }

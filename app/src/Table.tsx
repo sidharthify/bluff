@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useAnimate, useMotionValue, useSpring, useTransform, useVelocity } from 'motion/react'
-import { Card, countsAs, GameEvent, heatOf, MAX_PLAY, OPENER, TURN_MS, Rank, RANKS, rankLabel, rankName, rankOf, rankValue, Rules, Suit, suitOf } from '../../shared/engine'
+import { Card, ClassId, countsAs, GameEvent, heatOf, MAX_PLAY, OPENER, PARCEL_MAX, TURN_MS, Rank, RANKS, rankLabel, rankName, rankOf, rankValue, Rules, Suit, suitOf } from '../../shared/engine'
 import type { SeenView, View } from '../../shared/room'
 import { verdictsOf } from '../../shared/awards'
 import { noticeText, type useRoom } from './net'
 import { getSettings } from './settings'
-import { CardBack, CardFace } from './Card'
+import { CardBack, CardFace, CardVariant } from './Card'
 import { AbilityLayer, SeenCards } from './Abilities'
 import { sfx } from './audio'
 import { kickBackground, setHeat } from './Background'
@@ -15,9 +15,11 @@ import { ReplayViewer } from './Replay'
 import { PixelFire, StreakBurst } from './Streak'
 import { AudioControls, Button, Help, Pips, placeName, SEAT_COLORS, SettingsButton, useCompact } from './ui'
 import { characterOf } from '../../shared/cast'
+import { CLASS_INFO, ClassSlot, Mode, modeHint, RankRow, Sigil } from './Classes'
 
 type Room = ReturnType<typeof useRoom>
 type CallEvent = Extract<GameEvent, { type: 'call' }>
+type EventHandlers = { [K in GameEvent['type']]?: (e: Extract<GameEvent, { type: K }>) => void }
 type Point = { x: number; y: number }
 
 interface Banner {
@@ -143,6 +145,14 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     setBanner({ ...b, key: keyN.current })
   }
 
+  const [fired, setFired] = useState<Record<string, number>>({})
+  const fire = (id: string, cls: ClassId) => {
+    keyN.current += 1
+    const key = keyN.current
+    setFired((m) => ({ ...m, [id]: key }))
+    bubble(id, CLASS_INFO[cls].word)
+  }
+
   const bubble = (id: string, text: string) => {
     keyN.current += 1
     const key = keyN.current
@@ -167,6 +177,57 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       pushLog({ kind: 'note', text: noticeText(n, f.view.you) })
     }
     const call = f.events.find((e): e is CallEvent => e.type === 'call')
+    const run = (table: EventHandlers) => {
+      for (const e of f.events) {
+        const h = table[e.type] as ((e: GameEvent) => void) | undefined
+        h?.(e)
+      }
+    }
+    const you = f.view.you
+    const who = (id: string) => (id === you ? 'you' : nameOf(id))
+    const classOn: EventHandlers = {
+      transmute: (e) => {
+        sfx.flip()
+        fire(e.by, 'alchemist')
+        pushLog({ kind: 'note', who: e.by, text: 'turned a card into something else', badge: 'alchemist' })
+      },
+      jam: (e) => {
+        sfx.caught()
+        kickBackground(1.2)
+        fire(e.by, 'jammer')
+        streaks.current.set(e.by, 0)
+        if (e.by === you) {
+          setMyStreak(0)
+        }
+        showBanner({ big: e.target === you ? "you're jammed" : `${nameOf(e.target)} is jammed`, small: `${e.turns} turns, by ${who(e.by)}`, tone: 'red' })
+        pushLog({ kind: 'note', who: e.by, text: `jammed ${who(e.target)}`, badge: `${e.turns} turns` })
+      },
+      jammed: (e) => {
+        sfx.pass()
+        bubble(e.by, 'jammed')
+        pushLog({ kind: 'skip', who: e.by, text: e.by === you ? 'are jammed' : 'is jammed', badge: e.left ? `${e.left} more` : 'last one' })
+      },
+      parcel: (e) => {
+        sfx.card(0)
+        fire(e.by, 'smuggler')
+        pushLog({ kind: 'play', who: e.by, text: `slipped ${who(e.to)} a parcel`, badge: countWords(e.count, e.claim) })
+      },
+      customs: (e) => {
+        if (e.right) {
+          sfx.legit()
+        } else {
+          sfx.caught()
+        }
+        const verdict = e.right ? `back to ${who(e.from)}` : 'gone for good'
+        showBanner({ big: e.right ? 'पास' : 'ज़ब्त', small: `it was ${e.truth ? 'true' : 'a lie'}, ${verdict}`, tone: e.right ? 'green' : 'red' })
+        pushLog({ kind: e.right ? 'caught' : 'wrong', who: e.by, text: `${e.inspect ? 'inspected' : 'let through'} ${e.from === you ? 'your' : `${nameOf(e.from)}'s`} parcel`, badge: verdict })
+      },
+      spy: (e) => {
+        sfx.select()
+        fire(e.by, 'spy')
+        pushLog({ kind: 'note', who: e.by, text: 'marked a spy', badge: 'spy' })
+      },
+    }
     if (call) {
       sfx.call()
       const before = streaks.current.get(call.caller) ?? 0
@@ -212,6 +273,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
         }
         pushLog({ kind: 'extra', who: call.loser, text: `${call.loser === prev.you ? 'get' : 'gets'} ${call.given} more from ${nameOf(call.loser === call.caller ? call.target : call.caller)}`, badge: parts.join(', ') })
       }
+      run(classOn)
       for (const e of f.events) {
         if (e.type === 'out') {
           sfx.win()
@@ -221,8 +283,9 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
       }
       await sleep(450)
     } else {
-      for (const e of f.events) {
-        if (e.type === 'start') {
+      const on: EventHandlers = {
+        ...classOn,
+        start: (e) => {
           streaks.current.clear()
           setMyStreak(0)
           setEpoch((x) => x + 1)
@@ -231,7 +294,8 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           sfx.card(2)
           showBanner({ big: 'ace of spades', small: e.starter === f.view.you ? 'you start' : `${nameOf(e.starter)} starts`, tone: 'gold' })
           pushLog({ kind: 'start', who: e.starter, text: e.starter === f.view.you ? 'start the new game' : 'starts the new game' })
-        } else if (e.type === 'play') {
+        },
+        play: (e) => {
           for (let i = 0; i < e.count; i++) {
             sfx.card(i)
           }
@@ -239,24 +303,28 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             showBanner({ big: plural(e.claim), small: e.by === f.view.you ? 'you picked' : `${nameOf(e.by)} picked`, tone: 'gold' })
           }
           pushLog({ kind: 'play', who: e.by, text: 'played', badge: countWords(e.count, e.claim) })
-        } else if (e.type === 'timeout') {
+        },
+        timeout: (e) => {
           bubble(e.by, 'too slow')
           pushLog({ kind: 'skip', who: e.by, text: 'ran out of time' })
           if (e.by === f.view.you) {
             showBanner({ big: 'too slow', small: f.events.some((x) => x.type === 'pass') ? 'you passed' : 'played a card for you', tone: 'plain' })
             navigator.vibrate?.([60, 40, 60])
           }
-        } else if (e.type === 'skip') {
+        },
+        skip: (e) => {
           sfx.pass()
           bubble(e.by, 'skipped')
           pushLog({ kind: 'skip', who: e.by, text: 'got skipped' })
-        } else if (e.type === 'pass') {
+        },
+        pass: (e) => {
           if (!f.events.some((x) => x.type === 'skip')) {
             sfx.pass()
             bubble(e.by, 'pass')
             pushLog({ kind: 'pass', who: e.by, text: 'passed' })
           }
-        } else if (e.type === 'clear') {
+        },
+        clear: (e) => {
           const gone = centerOf(goneRef.current)
           const pile = centerOf(pileRef.current)
           exitTarget.current = gone && pile ? { x: gone.x - pile.x, y: gone.y - pile.y } : { x: -600, y: 0 }
@@ -266,40 +334,50 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             showBanner({ big: 'pile cleared', small: e.next === f.view.you ? 'you lead' : `${nameOf(e.next)} leads`, tone: 'plain' })
           }
           pushLog({ kind: 'clear', text: `everyone passed, ${e.count} ${e.count === 1 ? 'card' : 'cards'} thrown out` })
-        } else if (e.type === 'out') {
+        },
+        out: (e) => {
           sfx.win()
           kickBackground(1.4)
           showBanner({ big: e.by === f.view.you ? "you're out" : `${nameOf(e.by)} is out`, small: placeName(e.place), tone: 'gold' })
           pushLog({ kind: 'out', who: e.by, text: e.by === f.view.you ? 'are out' : 'is out', badge: placeName(e.place) })
-        } else if (e.type === 'over') {
+        },
+        over: (e) => {
           pushLog({ kind: 'last', who: e.loser, text: e.loser === f.view.you ? 'are last' : 'is last' })
-        } else if (e.type === 'dump') {
+        },
+        dump: (e) => {
           sfx.card(0)
           pushLog({ kind: 'extra', who: e.by, text: 'threw a card out', badge: `jacks, ${rankName(rankOf(e.card), 1)}` })
-        } else if (e.type === 'peek') {
+        },
+        peek: (e) => {
           const of = e.of === f.view.you ? 'your' : `${nameOf(e.of)}'s`
           pushLog({ kind: 'note', who: e.by, text: `peeked at one of ${of} cards`, badge: 'kings' })
-        } else if (e.type === 'give') {
+        },
+        give: (e) => {
           sfx.card(0)
           pushLog({ kind: 'extra', who: e.to, text: `${e.to === f.view.you ? 'get' : 'gets'} ${e.count} more, picked by ${e.by === f.view.you ? 'you' : nameOf(e.by)}`, badge: `odd +${e.count}` })
-        } else if (e.type === 'force') {
+        },
+        force: (e) => {
           sfx.select()
           showBanner({ big: plural(e.rank), small: e.next === f.view.you ? `${nameOf(e.by)} says you lead with these` : `${nameOf(e.by, true)} picked for ${nameOf(e.next)}`, tone: 'gold' })
           pushLog({ kind: 'note', who: e.by, text: `made ${e.next === f.view.you ? 'you' : nameOf(e.next)} lead ${plural(e.rank)}`, badge: 'queens' })
-        } else if (e.type === 'quit') {
+        },
+        quit: (e) => {
           sfx.pass()
           bubble(e.by, 'left')
           pushLog({ kind: 'skip', who: e.by, text: 'left the game', badge: e.count ? `${e.count} thrown out` : undefined })
-        } else if (e.type === 'deal') {
+        },
+        deal: (e) => {
           sfx.card(0)
           sfx.card(1)
           showBanner({ big: e.by === f.view.you ? "you're in" : `${nameOf(e.by)} is in`, small: `dealt ${e.count} cards`, tone: 'gold' })
           pushLog({ kind: 'start', who: e.by, text: 'got dealt in', badge: `${e.count} cards` })
-        } else if (e.type === 'duel') {
+        },
+        duel: (e) => {
           sfx.call()
           kickBackground(1.2)
           pushLog({ kind: 'note', who: e.by, text: `called 4 aces and started a duel with ${e.vs === f.view.you ? 'you' : nameOf(e.vs)}, judged by ${e.judge === f.view.you ? 'your' : `${nameOf(e.judge)}'s`} hand`, badge: 'aces' })
-        } else if (e.type === 'duelEnd') {
+        },
+        duelEnd: (e) => {
           let big = 'duel tied'
           if (e.winner) {
             big = e.winner === f.view.you ? 'you won the duel' : `${nameOf(e.winner)} won the duel`
@@ -311,13 +389,16 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           }
           showBanner({ big, small: e.winner ? 'aces' : '2 aces each', tone: e.winner ? 'gold' : 'plain' })
           pushLog({ kind: 'note', text: big, badge: 'aces' })
-        } else if (e.type === 'split') {
+        },
+        split: (e) => {
           const both = e.by === f.view.you || e.vs === f.view.you ? `you and ${nameOf(e.by === f.view.you ? e.vs : e.by)}` : `${nameOf(e.by)} and ${nameOf(e.vs)}`
           pushLog({ kind: 'note', text: `${both} took 2 of the aces each`, badge: 'duel' })
-        } else if (e.type === 'burn') {
+        },
+        burn: (e) => {
           pushLog({ kind: 'caught', who: e.loser, text: `${e.loser === f.view.you ? 'pick' : 'picks'} up ${e.taken + e.given}, one ace burned`, badge: 'duel' })
-        }
+        },
       }
+      run(on)
       frameAt.current = f.at
       setView(f.view)
     }
@@ -419,8 +500,30 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     setClaim(null)
   }, [view.rank, view.turn])
 
+  const [mode, setMode] = useState<Mode>(null)
+  const [target, setTarget] = useState<Card | null>(null)
+  const [parcel, setParcel] = useState<Card[]>([])
+  const [parcelClaim, setParcelClaim] = useState<Rank | null>(null)
+  useEffect(() => {
+    if (!myTurn) {
+      setMode(null)
+      setTarget(null)
+      setParcel([])
+      setParcelClaim(null)
+    }
+  }, [myTurn])
+  useEffect(() => {
+    setParcel((p) => p.filter((c) => hand.includes(c)))
+    setTarget((t) => (t && hand.includes(t) ? t : null))
+  }, [hand])
+  const pickMode = (m: Mode) => {
+    setMode(m)
+    setTarget(null)
+  }
+  const kit = view.kit
+
   const toggle = (c: Card) => {
-    if (mustAS && c === OPENER) {
+    if ((mustAS && c === OPENER) || parcel.includes(c)) {
       return
     }
     setSelected((s) => {
@@ -436,14 +539,63 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     })
   }
 
-  const canPlay = myTurn && !locked && selected.length > 0 && effectiveClaim !== null
+  const toggleParcel = (c: Card) => {
+    if (selected.includes(c) || c === OPENER) {
+      return
+    }
+    if (parcel.includes(c)) {
+      sfx.deselect()
+      setParcel(parcel.filter((x) => x !== c))
+      return
+    }
+    if (parcel.length < PARCEL_MAX) {
+      sfx.select()
+      setParcel([...parcel, c])
+    }
+  }
+  const picks: Record<Exclude<Mode, null>, (c: Card) => void> = {
+    spy: (c) => {
+      sfx.card(0)
+      send({ t: 'spy', card: c })
+      pickMode(null)
+    },
+    transmute: (c) => {
+      sfx.select()
+      setTarget(c === target || c === OPENER ? null : c)
+    },
+    parcel: toggleParcel,
+    jam: () => {},
+  }
+  const onCard = (c: Card) => {
+    if (mode) {
+      picks[mode](c)
+    } else {
+      toggle(c)
+    }
+  }
+  const marks: Record<string, CardVariant> = {}
+  for (const c of parcel) {
+    marks[c] = 'parcel'
+  }
+  if (target) {
+    marks[target] = 'target'
+  }
+  if (kit?.spy && hand.includes(kit.spy.card)) {
+    marks[kit.spy.card] = 'spied'
+  }
+  const sending = parcel.length > 0 && parcelClaim ? { parcel, parcelClaim } : null
+
+  const canPlay = myTurn && !locked && selected.length > 0 && effectiveClaim !== null && (parcel.length === 0 || parcelClaim !== null)
   const canPass = myTurn && !locked && lastPlay !== null
   const doPlay = () => {
     if (!canPlay || !effectiveClaim) {
       return
     }
-    send({ t: 'play', cards: selected, claim: effectiveClaim })
+    send({ t: 'play', cards: selected, claim: effectiveClaim, ...sending })
     setSelected([])
+    setParcel([])
+    setParcelClaim(null)
+    pickMode(null)
   }
   const duelPick = view.duelReady && selected.length === MAX_PLAY && selected.every((c) => rankOf(c) === 'A')
   const doDuel = () => {
@@ -497,7 +649,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     honest = honest.slice(0, MAX_PLAY)
   }
   const allPicked = honest.length === selected.length && honest.every((c) => selected.includes(c))
-  const canPickAll = honestRank !== null && honest.length > 0 && !allPicked
+  const canPickAll = !mode && honestRank !== null && honest.length > 0 && !allPicked
   const pickAll = () => {
     if (!canPickAll || !honestRank) {
       return
@@ -575,7 +727,9 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
   let turnHint = ''
   if (view.phase === 'playing' && myTurn) {
     turnWho = 'your turn'
-    if (view.openerPending) {
+    if (mode) {
+      turnHint = modeHint(mode)
+    } else if (view.openerPending) {
       turnHint = 'play the ace of spades'
     } else if (forcedLead && view.rank) {
       turnHint = `you have to lead ${plural(view.rank)}`
@@ -707,10 +861,19 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             const passed = view.passes.includes(s.id)
             const place = view.finished.indexOf(s.id) + 1
             const next = upNext === s.id && !isTurn && view.phase === 'playing'
+            const jammable = mode === 'jam' && !s.quit && !s.jammed && !view.finished.includes(s.id)
             return (
               <motion.div
                 key={s.id}
-                className={`seat${isTurn ? ' turn' : ''}${!s.connected || s.quit ? ' offline' : ''}`}
+                className={`seat${isTurn ? ' turn' : ''}${!s.connected || s.quit ? ' offline' : ''}${jammable ? ' jammable' : ''}${s.jammed ? ' jammed' : ''}`}
+                onClick={
+                  jammable
+                    ? () => {
+                        send({ t: 'jam', target: s.id })
+                        pickMode(null)
+                      }
+                    : undefined
+                }
                 style={{ '--seat': colorOf(s.id) } as React.CSSProperties}
                 ref={(el) => {
                   if (el) {
@@ -738,6 +901,21 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                   </motion.div>
                   <Num n={s.count} />
                 </div>
+                {s.picked ? (
+                  <span key={fired[s.id] ?? 0} className={`tuck${s.cls ? ' face' : ''}${fired[s.id] ? ' fired' : ''}`}>
+                    {s.cls ? <Sigil cls={s.cls} /> : null}
+                  </span>
+                ) : null}
+                {s.jammed ? (
+                  <span className="lockstamp">
+                    <Sigil cls="jammer" />×{s.jammed}
+                  </span>
+                ) : null}
+                {kit?.spy?.holder === s.id ? (
+                  <span className="spy-eye">
+                    {kit.spy.next}
+                  </span>
+                ) : null}
                 {isTurn ? <div className="turn-arrow" /> : null}
                 {isTurn && turnEnd ? <TurnBar key={turnEnd} end={turnEnd} /> : null}
                 <div className="seat-tags">
@@ -946,8 +1124,19 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
               ) : null}
             </AnimatePresence>
           </div>
+          {myTurn && mode === 'transmute' && target ? (
+            <RankRow
+              value={null}
+              skip={rankOf(target)}
+              onPick={(r) => {
+                send({ t: 'transmute', card: target, rank: r })
+                pickMode(null)
+              }}
+            />
+          ) : null}
+          {myTurn && mode === 'parcel' ? <RankRow value={parcelClaim} onPick={setParcelClaim} /> : null}
           <AnimatePresence>
-            {myTurn && fresh ? (
+            {myTurn && fresh && !mode ? (
               <motion.div className="ranks" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}>
                 {RANKS.map((r, i) => (
                   <motion.button
@@ -979,6 +1168,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
                       : !effectiveClaim
                         ? `play ${selected.length}`
                         : `play ${countWords(selected.length, effectiveClaim)}`}
+                    {sending ? ` + parcel` : ''}
                   </Button>
                 )}
                 {duelPick ? (
@@ -1016,7 +1206,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
               <span>{spectating ? "you'll get dealt in when the next game starts" : 'you can jump back in next game'}</span>
             </div>
           ) : (
-            <Hand cards={hand} fib={fib} sort={sort} onCustom={() => pickSort('custom')} selected={selected} toggle={toggle} handRef={handRef} active={myTurn} lockedCard={mustAS ? OPENER : null} match={myTurn ? effectiveClaim : null} />
+            <Hand cards={hand} fib={fib} sort={sort} onCustom={() => pickSort('custom')} selected={selected} toggle={onCard} marks={marks} handRef={handRef} active={myTurn} lockedCard={mustAS ? OPENER : null} match={myTurn ? effectiveClaim : null} />
           )}
           <div className="sorter">
             <div className="label">sort hand</div>
@@ -1029,6 +1219,11 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
               </button>
             </div>
           </div>
+          {kit ? (
+            <div key={fired[view.you] ?? 0} className={`class-dock${fired[view.you] ? ' fired' : ''}`}>
+              <ClassSlot kit={kit} rules={view.rules} mode={mode} myTurn={myTurn} onMode={pickMode} />
+            </div>
+          ) : null}
           <div className={`me-plate${myStreak >= 2 ? ' hot' : ''}${myTurn ? ' turn' : ''}`} style={{ '--seat': colorOf(view.you) } as React.CSSProperties}>
             {myStreak >= 2 ? <PixelFire className="plate-fire" cell={3} cool={2.6} /> : null}
             <div className="seat-top">
@@ -1108,6 +1303,7 @@ interface HandProps {
   active: boolean
   lockedCard: Card | null
   match: Rank | null
+  marks: Record<string, CardVariant>
 }
 
 function useHandBox(handRef: React.RefObject<HTMLDivElement | null>) {
@@ -1162,7 +1358,7 @@ function Hand(props: HandProps) {
   return <DeskHand {...props} />
 }
 
-function DeskHand({ cards, fib, sort, onCustom, selected, toggle, handRef, active, lockedCard, match }: HandProps) {
+function DeskHand({ cards, fib, sort, onCustom, selected, toggle, handRef, active, lockedCard, match, marks }: HandProps) {
   const { width, cw, ch } = useHandBox(handRef)
   const n = cards.length
   const maxRot = Math.min(9, n * 1.1)
@@ -1205,6 +1401,7 @@ function DeskHand({ cards, fib, sort, onCustom, selected, toggle, handRef, activ
                 fib={fib && sel}
                 pinned={lockedCard === c}
                 match={match !== null && rankOf(c) === match}
+                mark={marks[c] ?? null}
                 draggable={n > 1}
                 onPick={() => toggle(c)}
                 onGrab={() => {
@@ -1255,7 +1452,7 @@ function buzz(ms: number) {
   navigator.vibrate?.(ms)
 }
 
-function TouchHand({ cards, fib, sort, onCustom, selected, toggle, handRef, active, lockedCard, match }: HandProps) {
+function TouchHand({ cards, fib, sort, onCustom, selected, toggle, handRef, active, lockedCard, match, marks }: HandProps) {
   const { width, cw, ch } = useHandBox(handRef)
   const n = cards.length
   const usable = Math.max(0, width - cw - HAND_PAD * 2)
@@ -1446,7 +1643,7 @@ function TouchHand({ cards, fib, sort, onCustom, selected, toggle, handRef, acti
                 style={{ zIndex: z }}
               >
                 <div className="tilt" style={{ animationDelay: `${(i * -0.37).toFixed(2)}s` }}>
-                  <CardFace card={c} />
+                  <CardFace card={c} variant={marks[c]} />
                 </div>
               </motion.div>
             )
@@ -1467,6 +1664,7 @@ function HandCard({
   fib,
   pinned,
   match,
+  mark,
   draggable,
   onPick,
   onGrab,
@@ -1482,6 +1680,7 @@ function HandCard({
   fib: boolean
   pinned: boolean
   match: boolean
+  mark: CardVariant | null
   draggable: boolean
   onPick: () => void
   onGrab: () => void
@@ -1539,7 +1738,7 @@ function HandCard({
         }}
       >
         <div className="tilt" style={{ animationDelay: `${(bob * -0.37).toFixed(2)}s` }}>
-          <CardFace card={card} />
+          <CardFace card={card} variant={mark} />
           <div className="shine" />
         </div>
       </motion.div>

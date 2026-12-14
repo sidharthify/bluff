@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ClientMsg, View } from '../../shared/room'
-import { MAX_PLAYERS } from '../../shared/engine'
+import { JAM_CHARGE, JAM_TURNS, MAX_PLAYERS, Rules } from '../../shared/engine'
 import { CAST, characterOf } from '../../shared/cast'
 import type { Status } from './net'
 import { AudioControls, Button, Help, Pips, SEAT_COLORS, SettingsButton, Switch } from './ui'
@@ -9,8 +9,30 @@ import { ReplayViewer } from './Replay'
 import { downloadGame } from './download'
 import { TourneyResults, TourneySetup } from './Tourney'
 import { MIN_TOURNEY_PLAYERS } from '../../shared/tourney'
+import { CLASS_INFO, ClassPicker } from './Classes'
 
-type RuleKey = 'heat' | 'odd' | 'halves' | 'jacks' | 'queens' | 'kings' | 'aces'
+type RuleKey = { [K in keyof Rules]: Rules[K] extends boolean ? K : never }[keyof Rules]
+type CountKey = 'jamCharge' | 'jamTurns'
+
+const COUNTS: { key: CountKey; label: string; range: readonly [number, number] }[] = [
+  { key: 'jamCharge', label: 'jammer, calls to charge', range: JAM_CHARGE },
+  { key: 'jamTurns', label: 'jammer, turns locked out', range: JAM_TURNS },
+]
+
+function Stepper({ label, value, range, disabled, onChange }: { label: string; value: number; range: readonly [number, number]; disabled: boolean; onChange: (n: number) => void }) {
+  return (
+    <div className="stepper">
+      <span className="stepper-label">{label}</span>
+      <button className="toggle" disabled={disabled || value <= range[0]} onClick={() => onChange(value - 1)} aria-label={`fewer, ${label}`}>
+        -
+      </button>
+      <span className="stepper-n">{value}</span>
+      <button className="toggle" disabled={disabled || value >= range[1]} onClick={() => onChange(value + 1)} aria-label={`more, ${label}`}>
+        +
+      </button>
+    </div>
+  )
+}
 
 const RULES: ({ key: RuleKey; label: string; hint: string; full: string; wide?: boolean } | { group: string; tone: string })[] = [
   { key: 'heat', label: 'heat', hint: "the bigger the pile, the more extra cards whoever's wrong takes", full: "the longer the pile, the more cards whoever's right dumps on whoever's wrong", wide: true },
@@ -22,6 +44,8 @@ const RULES: ({ key: RuleKey; label: string; hint: string; full: string; wide?: 
   { key: 'queens', label: 'queens', hint: "caught lying on 2+ queens with a real one in, you pick the next lead's rank", full: 'get caught lying on 2 or more queens with at least one real queen in there and you pick the rank whoever leads next has to play' },
   { key: 'kings', label: 'kings', hint: "called on 2+ real kings, you peek at a caller's card", full: "get called on 2 or more real kings and you peek at one of the caller's cards" },
   { key: 'aces', label: 'aces', hint: 'play all 4 real aces any round and duel the next player', full: 'play all 4 real aces in any round after the first and you duel the next player instead of being called, judged by the hand after theirs. the loser takes the pile and one ace burns for good' },
+  { group: 'classes', tone: 'classes' },
+  { key: 'classes', label: 'play with classes', hint: 'everyone picks a class before the deal, hidden until they use it', full: 'everyone picks one of four classes before the deal. nobody sees which until it gets used', wide: true },
 ]
 
 export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: ClientMsg) => void; status: Status; onLeave: () => void }) {
@@ -34,6 +58,7 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
   const isHost = view.host === view.you
   const here = view.seats.filter((s) => s.connected).length
   const host = view.seats.find((s) => s.id === view.host)
+  const me = view.seats.find((s) => s.id === view.you)
   const link = `${location.origin}${location.pathname}#${view.code}`
   const full = here >= MAX_PLAYERS
   const seeded = useRef(false)
@@ -102,6 +127,13 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
                   </span>
                 ) : null}
                 {s.id === view.you ? <span className="chip">you</span> : null}
+                {s.cls ? (
+                  <span className="chip class-chip" style={{ background: CLASS_INFO[s.cls].ink }}>
+                    {CLASS_INFO[s.cls].name}
+                  </span>
+                ) : s.picked ? (
+                  <span className="chip">class picked</span>
+                ) : null}
                 {s.id === view.host ? <span className="chip gold">host</span> : null}
                 {!s.connected && !s.bot ? <span className="chip red">left</span> : null}
                 {s.wins > 0 ? <span className="chip">{s.wins} {s.wins === 1 ? 'win' : 'wins'}</span> : null}
@@ -114,6 +146,15 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
             ))}
           </AnimatePresence>
         </ul>
+        {view.rules.classes && me ? (
+          <>
+            <div className="section-head">
+              <span>your class</span>
+              <span>{me.cls ? CLASS_INFO[me.cls].name : 'none yet'}</span>
+            </div>
+            <ClassPicker value={me.cls} rules={view.rules} onPick={(cls) => send({ t: 'pick', cls })} />
+          </>
+        ) : null}
         {isHost ? (
           <>
             <div className="add-bots">
@@ -179,7 +220,7 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
         <div className="rule-grid">
           {RULES.map((r) =>
             'group' in r ? (
-              <div key={r.group} className={`rule-group ${r.tone}`}>
+              <div key={`group-${r.group}`} className={`rule-group ${r.tone}`}>
                 {r.group}
               </div>
             ) : (
@@ -196,6 +237,13 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
             ),
           )}
         </div>
+        {view.rules.classes ? (
+          <div className="steppers">
+            {COUNTS.map((c) => (
+              <Stepper key={c.key} label={c.label} value={view.rules[c.key]} range={c.range} disabled={!isHost} onChange={(n) => send({ t: 'rules', rules: { [c.key]: n } })} />
+            ))}
+          </div>
+        ) : null}
         <div className="rule-grid">
           <Switch
             className="tile wide"

@@ -2,7 +2,7 @@ export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q'
 export const SUITS = ['S', 'H', 'D', 'C'] as const
 export type Rank = (typeof RANKS)[number]
 export type Suit = (typeof SUITS)[number]
-export type Card = `${Rank}${Suit}`
+export type Card = `${Rank}${Suit}` | `${Rank}${Suit}*${number}`
 
 export const OPENER: Card = 'AS'
 export const MAX_PLAY = 4
@@ -11,6 +11,15 @@ export const MAX_PLAYERS = 6
 export const CALL_WINDOW_MS = 1500
 export const PICK_MS = 20000
 export const TURN_MS = 60000
+export const CLASSES = ['alchemist', 'jammer', 'smuggler', 'spy'] as const
+export type ClassId = (typeof CLASSES)[number]
+export const PARCEL_MAX = 2
+export const SPY_USES = 3
+export const SPY_FIRST = 3
+export const SPY_EVERY = 2
+export const SPY_SHOW = 2
+export const JAM_CHARGE = [1, 4] as const
+export const JAM_TURNS = [1, 3] as const
 
 export interface Rules {
   heat: boolean
@@ -20,9 +29,12 @@ export interface Rules {
   queens: boolean
   kings: boolean
   aces: boolean
+  classes: boolean
+  jamCharge: number
+  jamTurns: number
 }
 
-export const DEFAULT_RULES: Rules = { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false }
+export const DEFAULT_RULES: Rules = { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, jamCharge: 2, jamTurns: 2 }
 
 export function rankValue(rank: Rank): number {
   return RANKS.indexOf(rank) + 1
@@ -42,6 +54,14 @@ export function heatOf(plays: number, rules: Rules): number {
     return 0
   }
   return Math.min(4, Math.floor(plays / 2))
+}
+
+export function forged(card: Card): boolean {
+  return card.length > 2
+}
+
+export function isClass(v: unknown): v is ClassId {
+  return typeof v === 'string' && (CLASSES as readonly string[]).includes(v)
 }
 
 export function rankOf(card: Card): Rank {
@@ -99,6 +119,8 @@ export interface Player {
   id: string
   name: string
   hand: Card[]
+  cls?: ClassId | null
+  shown?: boolean
 }
 
 export interface Play {
@@ -116,11 +138,20 @@ export type Pending =
   | { kind: 'force'; by: string; next: string; until: number }
   | { kind: 'give'; by: string; to: string; count: number; until: number }
   | { kind: 'duel'; by: string; vs: string; judge: string; until: number; picks: Record<string, Rank> }
+  | { kind: 'customs'; by: string; from: string; cards: Card[]; claim: Rank; until: number }
+
+export interface Spy {
+  owner: string
+  card: Card
+  holder: string | null
+  turns: number
+  seen: Card[]
+}
 
 export interface Peek {
   by: string
   of: string
-  from: 'hand'
+  from: 'hand' | 'spy'
   cards: Card[]
   at: number
 }
@@ -145,6 +176,12 @@ export type GameEvent =
   | { type: 'split'; by: string; vs: string }
   | { type: 'burn'; winner: string; loser: string; taken: number; given: number }
   | { type: 'timeout'; by: string }
+  | { type: 'transmute'; by: string }
+  | { type: 'jam'; by: string; target: string; turns: number }
+  | { type: 'jammed'; by: string; left: number }
+  | { type: 'parcel'; by: string; to: string; count: number; claim: Rank }
+  | { type: 'customs'; by: string; from: string; inspect: boolean; right: boolean; truth: boolean; cards: Card[]; claim: Rank; count: number }
+  | { type: 'spy'; by: string }
 
 export interface Game {
   players: Player[]
@@ -171,16 +208,23 @@ export interface Game {
   acesBurned?: boolean
   openingRound?: boolean
   gone?: string[]
+  streaks?: Record<string, number>
+  jams?: Record<string, number>
+  used?: string[]
+  forges?: number
+  spies?: Spy[]
+  spyUses?: Record<string, number>
 }
 
 export interface Opening {
   hands: Card[][]
   turn: number
   seed: number
+  classes?: (ClassId | null)[]
 }
 
 export type Action =
-  | { t: 'play'; id: string; cards: Card[]; claim: Rank; at: number }
+  | { t: 'play'; id: string; cards: Card[]; claim: Rank; at: number; parcel?: Card[]; parcelClaim?: Rank }
   | { t: 'pass'; id: string; at: number }
   | { t: 'call'; id: string; at?: number }
   | { t: 'skip'; at: number }
@@ -192,6 +236,10 @@ export type Action =
   | { t: 'auto'; at: number }
   | { t: 'quit'; id: string; at: number }
   | { t: 'deal'; id: string; name: string; at: number }
+  | { t: 'transmute'; id: string; card: Card; rank: Rank; at?: number }
+  | { t: 'jam'; id: string; target: string; at?: number }
+  | { t: 'spy'; id: string; card: Card; at?: number }
+  | { t: 'customs'; id: string; inspect: boolean; at?: number }
 
 export interface Replay {
   players: { id: string; name: string }[]
@@ -225,9 +273,9 @@ export function shuffle<T>(arr: T[], rand: () => number): T[] {
   return a
 }
 
-export function newGame(seats: { id: string; name: string }[], rand: () => number = Math.random, rules: Rules = DEFAULT_RULES): { game: Game; events: GameEvent[] } {
+export function newGame(seats: { id: string; name: string; cls?: ClassId | null }[], rand: () => number = Math.random, rules: Rules = DEFAULT_RULES): { game: Game; events: GameEvent[] } {
   const deck = shuffle(fullDeck(), rand)
-  const players: Player[] = seats.map((s) => ({ id: s.id, name: s.name, hand: [] }))
+  const players: Player[] = seats.map((s) => ({ id: s.id, name: s.name, hand: [], cls: rules.classes && isClass(s.cls) ? s.cls : null }))
   const offset = Math.floor(rand() * players.length)
   deck.forEach((card, i) => {
     players[(i + offset) % players.length].hand.push(card)
@@ -257,7 +305,7 @@ function blankGame(players: Player[], turn: number, seed: number, rules: Rules):
     openerPending: true,
     rules: { ...rules },
     seed,
-    opening: { hands: players.map((p) => [...p.hand]), turn, seed },
+    opening: { hands: players.map((p) => [...p.hand]), turn, seed, classes: players.map((p) => p.cls ?? null) },
     history: [],
     pending: null,
     peeks: [],
@@ -279,37 +327,299 @@ function nextRand(game: Game): number {
   return mulberry(game.seed)
 }
 
+type Handlers = { [K in Action['t']]: (game: Game, a: Extract<Action, { t: K }>) => Result }
+
+const HANDLERS: Handlers = {
+  play: (g, a) => play(g, a.id, a.cards, a.claim, a.at, a.parcel, a.parcelClaim),
+  pass: (g, a) => pass(g, a.id, a.at),
+  call: (g, a) => callBluff(g, a.id, undefined, a.at ?? 0),
+  skip: (g, a) => skip(g, a.at),
+  dump: (g, a) => dump(g, a.id, a.card, a.at ?? 0),
+  peek: (g, a) => peek(g, a.id, a.slot, a.at ?? 0),
+  force: (g, a) => force(g, a.id, a.rank, a.at ?? 0),
+  give: (g, a) => give(g, a.id, a.cards, a.at),
+  wager: (g, a) => wager(g, a.id, a.rank, a.at ?? 0),
+  auto: (g, a) => auto(g, a.at),
+  quit: (g, a) => quit(g, a.id, a.at),
+  deal: (g, a) => deal(g, a.id, a.name),
+  transmute: (g, a) => transmute(g, a.id, a.card, a.rank),
+  jam: (g, a) => jam(g, a.id, a.target),
+  spy: (g, a) => plant(g, a.id, a.card),
+  customs: (g, a) => customs(g, a.id, a.inspect, a.at ?? 0),
+}
+
 export function act(game: Game, a: Action): Result {
-  let r: Result
-  if (a.t === 'play') {
-    r = play(game, a.id, a.cards, a.claim, a.at)
-  } else if (a.t === 'pass') {
-    r = pass(game, a.id, a.at)
-  } else if (a.t === 'call') {
-    r = callBluff(game, a.id, undefined, a.at ?? 0)
-  } else if (a.t === 'dump') {
-    r = dump(game, a.id, a.card, a.at ?? 0)
-  } else if (a.t === 'peek') {
-    r = peek(game, a.id, a.slot, a.at ?? 0)
-  } else if (a.t === 'force') {
-    r = force(game, a.id, a.rank, a.at ?? 0)
-  } else if (a.t === 'give') {
-    r = give(game, a.id, a.cards, a.at)
-  } else if (a.t === 'wager') {
-    r = wager(game, a.id, a.rank, a.at ?? 0)
-  } else if (a.t === 'auto') {
-    r = auto(game, a.at)
-  } else if (a.t === 'quit') {
-    r = quit(game, a.id, a.at)
-  } else if (a.t === 'deal') {
-    r = deal(game, a.id, a.name)
-  } else {
-    r = skip(game, a.at)
-  }
+  const before = (game.spies ?? []).map((s) => s.holder)
+  const r = (HANDLERS[a.t] as (game: Game, a: Action) => Result)(game, a)
   if (r.ok && game.history) {
     game.history.push(a)
   }
+  if (r.ok) {
+    const took = a.t === 'play' || a.t === 'pass' || a.t === 'call' ? a.id : null
+    trackSpies(game, a, before, took)
+    jamSkips(game, 'at' in a && typeof a.at === 'number' ? a.at : 0, r.events)
+  }
   return r
+}
+
+function classOf(game: Game, id: string): ClassId | null {
+  return game.players.find((p) => p.id === id)?.cls ?? null
+}
+
+function useClass(game: Game, id: string, cls: ClassId): { player: Player } | { error: string } {
+  if (game.loser) {
+    return { error: 'game is over' }
+  }
+  if (!(game.rules ?? DEFAULT_RULES).classes) {
+    return { error: 'classes are off' }
+  }
+  const seat = seatOf(game, id)
+  const player = game.players[seat]
+  if (!player || player.cls !== cls) {
+    return { error: `you're not the ${cls}` }
+  }
+  if (seat !== game.turn) {
+    return { error: 'only on your turn' }
+  }
+  if (game.pending) {
+    return { error: waitText(game.pending) }
+  }
+  return { player }
+}
+
+export function transmute(game: Game, id: string, card: Card, rank: Rank): Result {
+  const u = useClass(game, id, 'alchemist')
+  if ('error' in u) {
+    return { ok: false, error: u.error }
+  }
+  const player = u.player
+  if ((game.used ?? []).includes(id)) {
+    return { ok: false, error: 'you already used it this game' }
+  }
+  if (!player.hand.includes(card)) {
+    return { ok: false, error: "that card isn't yours" }
+  }
+  if (card === OPENER) {
+    return { ok: false, error: "the ace of spades can't change" }
+  }
+  if (!RANKS.includes(rank) || rank === rankOf(card)) {
+    return { ok: false, error: 'pick a different rank' }
+  }
+  game.forges = (game.forges ?? 0) + 1
+  const made = `${rank}${suitOf(card)}*${game.forges}` as Card
+  player.hand = sortHand(player.hand.map((c) => (c === card ? made : c)))
+  game.used = [...(game.used ?? []), id]
+  player.shown = true
+  return { ok: true, events: [{ type: 'transmute', by: id }] }
+}
+
+export function jamOn(game: Game): boolean {
+  return game.players.filter((p) => inPlay(game, p.id)).length >= 3
+}
+
+export function jamCharge(game: Game, id: string): number {
+  return game.streaks?.[id] ?? 0
+}
+
+export function jam(game: Game, id: string, target: string): Result {
+  const u = useClass(game, id, 'jammer')
+  if ('error' in u) {
+    return { ok: false, error: u.error }
+  }
+  const rules = game.rules ?? DEFAULT_RULES
+  if (!jamOn(game)) {
+    return { ok: false, error: 'jams need 3 or more players' }
+  }
+  if (jamCharge(game, id) < rules.jamCharge) {
+    return { ok: false, error: `catch ${rules.jamCharge} bluffs in a row first` }
+  }
+  if (target === id || seatOf(game, target) < 0 || !inPlay(game, target)) {
+    return { ok: false, error: 'pick someone still playing' }
+  }
+  if ((game.jams?.[target] ?? 0) > 0) {
+    return { ok: false, error: "they're already jammed" }
+  }
+  game.jams = { ...(game.jams ?? {}), [target]: rules.jamTurns }
+  game.streaks = { ...(game.streaks ?? {}), [id]: 0 }
+  u.player.shown = true
+  return { ok: true, events: [{ type: 'jam', by: id, target, turns: rules.jamTurns }] }
+}
+
+function jamSkips(game: Game, now: number, events: GameEvent[]) {
+  for (let guard = 0; guard < 24; guard++) {
+    if (game.loser || game.pending) {
+      return
+    }
+    const p = game.players[game.turn]
+    const left = game.jams?.[p.id] ?? 0
+    if (left <= 0) {
+      return
+    }
+    const jams = { ...(game.jams ?? {}) }
+    if (left > 1) {
+      jams[p.id] = left - 1
+    } else {
+      delete jams[p.id]
+    }
+    game.jams = jams
+    events.push({ type: 'jammed', by: p.id, left: left - 1 })
+    const before = (game.spies ?? []).map((s) => s.holder)
+    if (game.lastPlay) {
+      const r = pass(game, p.id, now, true)
+      if (r.ok) {
+        events.push(...r.events)
+      } else {
+        return
+      }
+    } else {
+      game.openerPending = false
+      game.turn = nextSeat(game, game.turn)
+    }
+    trackSpies(game, null, before, p.id)
+  }
+}
+
+export function spyLeft(game: Game, id: string): number {
+  return SPY_USES - (game.spyUses?.[id] ?? 0)
+}
+
+export function plant(game: Game, id: string, card: Card): Result {
+  const u = useClass(game, id, 'spy')
+  if ('error' in u) {
+    return { ok: false, error: u.error }
+  }
+  if (spyLeft(game, id) <= 0) {
+    return { ok: false, error: 'no spies left' }
+  }
+  if ((game.spies ?? []).some((s) => s.owner === id)) {
+    return { ok: false, error: 'your spy is still out there' }
+  }
+  if (!u.player.hand.includes(card)) {
+    return { ok: false, error: "that card isn't yours" }
+  }
+  game.spies = [...(game.spies ?? []), { owner: id, card, holder: id, turns: 0, seen: [] }]
+  game.spyUses = { ...(game.spyUses ?? {}), [id]: (game.spyUses?.[id] ?? 0) + 1 }
+  u.player.shown = true
+  return { ok: true, events: [{ type: 'spy', by: id }] }
+}
+
+export interface Kit {
+  cls: ClassId
+  ready: boolean
+  charge: number
+  need: number
+  used: boolean
+  left: number
+  off: boolean
+  spy: { card: Card; holder: string | null; turns: number; next: number } | null
+}
+
+function spyNext(turns: number): number {
+  if (turns < SPY_FIRST) {
+    return SPY_FIRST - turns
+  }
+  return SPY_EVERY - ((turns - SPY_FIRST) % SPY_EVERY)
+}
+
+export function kitOf(game: Game, id: string): Kit | null {
+  const me = game.players.find((p) => p.id === id)
+  const rules = game.rules ?? DEFAULT_RULES
+  if (!me || !me.cls || !rules.classes) {
+    return null
+  }
+  const used = (game.used ?? []).includes(id)
+  const charge = jamCharge(game, id)
+  const off = me.cls === 'jammer' && !jamOn(game)
+  const left = spyLeft(game, id)
+  const sp = (game.spies ?? []).find((s) => s.owner === id)
+  const ready: Record<ClassId, boolean> = {
+    alchemist: !used,
+    jammer: !off && charge >= rules.jamCharge,
+    smuggler: !game.openerPending,
+    spy: left > 0 && !sp,
+  }
+  return {
+    cls: me.cls,
+    ready: ready[me.cls],
+    charge: Math.min(charge, rules.jamCharge),
+    need: rules.jamCharge,
+    used,
+    left,
+    off,
+    spy: sp ? { card: sp.card, holder: sp.holder, turns: sp.turns, next: spyNext(sp.turns) } : null,
+  }
+}
+
+function inTransit(game: Game, card: Card): boolean {
+  if (pileCards(game).includes(card)) {
+    return true
+  }
+  const p = game.pending
+  return !!p && p.kind === 'customs' && p.cards.includes(card)
+}
+
+function trackSpies(game: Game, a: Action | null, before: (string | null)[], took: string | null) {
+  const spies = game.spies ?? []
+  if (!spies.length) {
+    return
+  }
+  const kept: Spy[] = []
+  spies.forEach((s, i) => {
+    if (a && a.t === 'play' && a.cards.includes(s.card) && classOf(game, a.id) !== 'spy') {
+      return
+    }
+    const h = game.players.find((p) => p.hand.includes(s.card))
+    if (h) {
+      if (h.id !== s.holder) {
+        s.holder = h.id
+        s.turns = 0
+        s.seen = []
+      }
+    } else if (inTransit(game, s.card)) {
+      s.holder = null
+    } else {
+      return
+    }
+    kept.push(s)
+    if (h && took === h.id && before[i] === h.id && h.id !== s.owner && inPlay(game, s.owner)) {
+      s.turns += 1
+      if (s.turns >= SPY_FIRST && (s.turns - SPY_FIRST) % SPY_EVERY === 0) {
+        const pool = shuffle(h.hand.filter((c) => c !== s.card && !s.seen.includes(c)), () => nextRand(game))
+        const cards = pool.slice(0, SPY_SHOW)
+        if (cards.length) {
+          s.seen = [...s.seen, ...cards]
+          game.peeks = [...(game.peeks ?? []), { by: s.owner, of: h.id, from: 'spy', cards, at: 0 }]
+        }
+      }
+    }
+  })
+  game.spies = kept
+}
+
+function settleParcel(game: Game, p: Extract<Pending, { kind: 'customs' }>, back: boolean) {
+  const from = game.players[seatOf(game, p.from)]
+  if (back && from && inPlay(game, from.id)) {
+    from.hand = sortHand([...from.hand, ...p.cards])
+  } else {
+    game.discarded += p.cards.length
+  }
+}
+
+function customs(game: Game, id: string, inspect: boolean, now: number): Result {
+  const p = game.pending
+  if (!p || p.kind !== 'customs' || p.by !== id) {
+    return { ok: false, error: 'no parcel to check' }
+  }
+  if (typeof inspect !== 'boolean') {
+    return { ok: false, error: 'let it through or inspect it' }
+  }
+  const rules = game.rules ?? DEFAULT_RULES
+  const truth = p.cards.every((c) => countsAs(c, p.claim, rules))
+  const right = inspect === !truth
+  game.pending = null
+  settleParcel(game, p, right)
+  advance(game, now)
+  return { ok: true, events: [{ type: 'customs', by: id, from: p.from, inspect, right, truth, cards: inspect ? [...p.cards] : [], claim: p.claim, count: p.cards.length }] }
 }
 
 export function replayOf(game: Game): Replay | null {
@@ -325,7 +635,7 @@ export function replayOf(game: Game): Replay | null {
 }
 
 export function replaySteps(r: Replay): ReplayStep[] {
-  const players: Player[] = r.players.slice(0, r.opening.hands.length).map((p, i) => ({ id: p.id, name: p.name, hand: [...r.opening.hands[i]] }))
+  const players: Player[] = r.players.slice(0, r.opening.hands.length).map((p, i) => ({ id: p.id, name: p.name, hand: [...r.opening.hands[i]], cls: r.opening.classes?.[i] ?? null }))
   const game = blankGame(players, r.opening.turn, r.opening.seed, r.rules)
   const snap = (action: Action | null, events: GameEvent[]): ReplayStep => ({
     action,
@@ -383,20 +693,17 @@ export function pendingActors(game: Game): string[] {
   return [p.by]
 }
 
+const WAITS: Record<Pending['kind'], string> = {
+  dump: 'wait for the jack bonus',
+  peek: 'wait for the king peek',
+  force: 'wait for the queen pick',
+  give: 'wait for the odd pick',
+  duel: 'wait for the duel',
+  customs: 'wait for customs',
+}
+
 function waitText(p: Pending): string {
-  if (p.kind === 'dump') {
-    return 'wait for the jack bonus'
-  }
-  if (p.kind === 'peek') {
-    return 'wait for the king peek'
-  }
-  if (p.kind === 'force') {
-    return 'wait for the queen pick'
-  }
-  if (p.kind === 'give') {
-    return 'wait for the odd pick'
-  }
-  return 'wait for the duel'
+  return WAITS[p.kind]
 }
 
 function finish(game: Game, id: string, events: GameEvent[]): boolean {
@@ -465,7 +772,7 @@ function endRound(game: Game) {
 }
 
 export function realAces(cards: Card[]): boolean {
-  return cards.length === MAX_PLAY && cards.every((c) => rankOf(c) === 'A')
+  return cards.length === MAX_PLAY && cards.every((c) => rankOf(c) === 'A' && !forged(c))
 }
 
 export function duelReady(game: Game, id: string, spend = MAX_PLAY): boolean {
@@ -484,7 +791,7 @@ export function duelReady(game: Game, id: string, spend = MAX_PLAY): boolean {
   return game.players[seat].hand.length - spend >= 1 && game.players[vs].hand.length >= 1
 }
 
-export function play(game: Game, id: string, cards: Card[], claim: Rank, now: number): Result {
+export function play(game: Game, id: string, cards: Card[], claim: Rank, now: number, parcel?: Card[], parcelClaim?: Rank): Result {
   if (game.loser) {
     return { ok: false, error: 'game is over' }
   }
@@ -525,12 +832,33 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
   } else if (game.rank && claim !== game.rank && !(claim === 'A' && realAces(cards) && duelReady(game, id))) {
     return { ok: false, error: `it's ${rankName(game.rank, 2)} right now` }
   }
+  const extra = Array.isArray(parcel) ? parcel : []
+  if (extra.length > 0) {
+    if (!(game.rules ?? DEFAULT_RULES).classes || player.cls !== 'smuggler') {
+      return { ok: false, error: "you're not the smuggler" }
+    }
+    if (extra.length > PARCEL_MAX) {
+      return { ok: false, error: `a parcel is ${PARCEL_MAX} cards at most` }
+    }
+    if (new Set(extra).size !== extra.length || extra.some((c) => cards.includes(c))) {
+      return { ok: false, error: 'duplicate cards' }
+    }
+    if (!extra.every((c) => player.hand.includes(c))) {
+      return { ok: false, error: "that card isn't yours" }
+    }
+    if (!parcelClaim || !RANKS.includes(parcelClaim)) {
+      return { ok: false, error: 'pick what the parcel claims' }
+    }
+    if (opener || (claim === 'A' && realAces(cards))) {
+      return { ok: false, error: "can't send a parcel with this play" }
+    }
+  }
   const events: GameEvent[] = []
   if (settle(game, events, now)) {
     return { ok: true, events }
   }
   const fresh = game.rank === null
-  player.hand = player.hand.filter((c) => !cards.includes(c))
+  player.hand = player.hand.filter((c) => !cards.includes(c) && !extra.includes(c))
   const p: Play = { by: id, cards: [...cards], claim, opener, at: now }
   game.pile.push(p)
   game.lastPlay = p
@@ -546,6 +874,10 @@ export function play(game: Game, id: string, cards: Card[], claim: Rank, now: nu
     game.dueled = true
     game.pending = { kind: 'duel', by: id, vs, judge: judge.id, until: now + PICK_MS, picks: {} }
     events.push({ type: 'duel', by: id, vs, judge: judge.id })
+  } else if (extra.length > 0 && parcelClaim) {
+    game.pending = { kind: 'customs', by: vs, from: id, cards: [...extra], claim: parcelClaim, until: now + PICK_MS }
+    player.shown = true
+    events.push({ type: 'parcel', by: id, to: vs, count: extra.length, claim: parcelClaim })
   }
   return { ok: true, events }
 }
@@ -628,6 +960,7 @@ export function callBluff(game: Game, id: string, rand?: () => number, now = 0):
   const callerHand = [...game.players[callerSeat].hand]
   const loser = game.players[loserSeat]
   loser.hand = sortHand([...loser.hand, ...taken])
+  game.streaks = { ...(game.streaks ?? {}), [id]: bluff ? (game.streaks?.[id] ?? 0) + 1 : 0 }
   const heat = heatOf(game.pile.length, rules)
   let odd = 0
   if (rules.odd && !bluff && rankValue(last.claim) % 2 === 1) {
@@ -877,6 +1210,9 @@ export function auto(game: Game, now: number): Result {
     const hand = game.players[seatOf(game, p.by)].hand
     return give(game, p.by, shuffle(hand, () => nextRand(game)).slice(0, p.count), now)
   }
+  if (p.kind === 'customs') {
+    return customs(game, p.by, nextRand(game) < 0.5, now)
+  }
   for (const id of [p.by, p.vs]) {
     if (!p.picks[id]) {
       p.picks = { ...p.picks, [id]: RANKS[Math.floor(nextRand(game) * RANKS.length)] }
@@ -925,8 +1261,17 @@ export function quit(game: Game, id: string, now: number): Result {
   player.hand = []
   const events: GameEvent[] = [{ type: 'quit', by: id, count }]
   const p = game.pending
+  if (p && p.kind === 'customs' && (p.by === id || p.from === id)) {
+    settleParcel(game, p, true)
+    game.pending = null
+  }
   if (p && (p.by === id || (p.kind === 'duel' && p.vs === id))) {
     game.pending = null
+  }
+  if (game.jams?.[id]) {
+    const jams = { ...game.jams }
+    delete jams[id]
+    game.jams = jams
   }
   game.queue = (game.queue ?? []).filter((q) => q.by !== id)
   game.jackBonus = (game.jackBonus ?? []).filter((x) => x !== id)

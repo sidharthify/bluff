@@ -108,6 +108,18 @@ function describe(e: GameEvent, nameOf: (id: string) => string): string {
       return e.winner ? `${nameOf(e.winner)} won the duel` : 'duel tied'
     case 'split':
       return `${nameOf(e.by)} and ${nameOf(e.vs)} took 2 of the aces each`
+    case 'transmute':
+      return `${nameOf(e.by)} transmuted a card`
+    case 'jam':
+      return `${nameOf(e.by)} jammed ${nameOf(e.target)} for ${e.turns} turns`
+    case 'jammed':
+      return `${nameOf(e.by)} was jammed, ${e.left} left`
+    case 'parcel':
+      return `${nameOf(e.by)} sent ${nameOf(e.to)} a parcel of ${e.count} as ${e.claim}`
+    case 'customs':
+      return `${nameOf(e.by)} ${e.inspect ? 'inspected' : 'let through'} ${nameOf(e.from)}'s parcel (${e.truth ? 'true' : 'bluff'}), ${e.right ? 'sent back' : 'gone for good'}`
+    case 'spy':
+      return `${nameOf(e.by)} marked a spy`
   }
 }
 

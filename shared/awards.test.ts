@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { act, Action, DEFAULT_RULES, newGame, pendingActors, replayOf, Rules } from './engine'
-import { BotLevel, decide } from './bot'
+import { actionOf, BotLevel, decide } from './bot'
 import { statsOf, verdictsOf } from './awards'
 
 function seeded(seed: number) {
@@ -27,26 +27,7 @@ function botGame(seed: number, levels: BotLevel[], rules: Rules) {
     }
     const id = game.players[seat].id
     const m = decide(game, id, levels[seat], rand)
-    let a: Action
-    if (!m) {
-      a = { t: 'skip', at: now }
-    } else if (m.t === 'play') {
-      a = { t: 'play', id, cards: m.cards, claim: m.claim, at: now }
-    } else if (m.t === 'pass') {
-      a = { t: 'pass', id, at: now }
-    } else if (m.t === 'call') {
-      a = { t: 'call', id, at: now }
-    } else if (m.t === 'dump') {
-      a = { t: 'dump', id, card: m.card }
-    } else if (m.t === 'peek') {
-      a = { t: 'peek', id, slot: m.slot }
-    } else if (m.t === 'force') {
-      a = { t: 'force', id, rank: m.rank }
-    } else if (m.t === 'give') {
-      a = { t: 'give', id, cards: m.cards, at: now }
-    } else {
-      a = { t: 'wager', id, rank: m.rank }
-    }
+    const a: Action = m ? actionOf(id, m, now) : { t: 'skip', at: now }
     act(game, a)
     moves += 1
   }
