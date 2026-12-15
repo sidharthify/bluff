@@ -37,15 +37,26 @@ describe('omens', () => {
     act(off, { t: 'call', id: 'p1', at: T + 5000 })
     expect(off.omen).toBeNull()
   })
-  it('only draws from the host pool', () => {
-    for (let i = 0; i < 10; i++) {
-      const g = rig([['9S', '9D'], ['5C', '6C'], ['7C', '8C']], { ...RULES, omenPool: ['fog', 'mercy'] })
+  it('draws by the host weights', () => {
+    const weights = { drought: 0, whisper: 0, flood: 0, eclipse: 0, mercy: 1, fog: 3 }
+    const seen: Record<string, number> = {}
+    for (let i = 0; i < 400; i++) {
+      const g = rig([['9S', '9D'], ['5C', '6C'], ['7C', '8C']], { ...RULES, omenWeights: weights })
       g.seed = i * 7919
       act(g, { t: 'play', id: 'p0', cards: ['9S'], claim: '9', at: T })
       act(g, { t: 'call', id: 'p1', at: T + 5000 })
-      expect(['fog', 'mercy']).toContain(g.omen)
+      seen[g.omen!] = (seen[g.omen!] ?? 0) + 1
     }
-    const empty = rig([['9S', '9D'], ['5C', '6C'], ['7C', '8C']], { ...RULES, omenPool: [] })
+    expect(Object.keys(seen).sort()).toEqual(['fog', 'mercy'])
+    expect(seen.fog).toBeGreaterThan(seen.mercy * 2)
+    for (let i = 0; i < 10; i++) {
+      const g = rig([['9S', '9D'], ['5C', '6C'], ['7C', '8C']], { ...RULES, omenWeights: { ...weights, fog: 0 } })
+      g.seed = i * 7919
+      act(g, { t: 'play', id: 'p0', cards: ['9S'], claim: '9', at: T })
+      act(g, { t: 'call', id: 'p1', at: T + 5000 })
+      expect(g.omen).toBe('mercy')
+    }
+    const empty = rig([['9S', '9D'], ['5C', '6C'], ['7C', '8C']], { ...RULES, omenWeights: { ...weights, mercy: 0, fog: 0 } })
     act(empty, { t: 'play', id: 'p0', cards: ['9S'], claim: '9', at: T })
     act(empty, { t: 'call', id: 'p1', at: T + 5000 })
     expect(empty.omen).toBeNull()

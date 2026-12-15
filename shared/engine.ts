@@ -25,6 +25,8 @@ export type Omen = (typeof OMENS)[number]
 export const CHARMS = ['lantern', 'swap', 'hush', 'toss'] as const
 export type Charm = (typeof CHARMS)[number]
 export const CHARM_HOLD = [1, 3] as const
+export const OMEN_WEIGHT = [0, 3] as const
+const OMEN_DEFAULT = Object.fromEntries(OMENS.map((o) => [o, 2])) as Record<Omen, number>
 
 export interface Rules {
   heat: boolean
@@ -37,14 +39,14 @@ export interface Rules {
   classes: boolean
   omens: boolean
   charms: boolean
-  omenPool: Omen[]
+  omenWeights: Record<Omen, number>
   charmPool: Charm[]
   charmMax: number
   jamCharge: number
   jamTurns: number
 }
 
-export const DEFAULT_RULES: Rules = { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, omens: false, charms: false, omenPool: [...OMENS], charmPool: [...CHARMS], charmMax: 2, jamCharge: 2, jamTurns: 2 }
+export const DEFAULT_RULES: Rules = { heat: true, odd: false, halves: false, jacks: false, queens: false, kings: false, aces: false, classes: false, omens: false, charms: false, omenWeights: OMEN_DEFAULT, charmPool: [...CHARMS], charmMax: 2, jamCharge: 2, jamTurns: 2 }
 
 export function rankValue(rank: Rank): number {
   return RANKS.indexOf(rank) + 1
@@ -851,8 +853,10 @@ function endRound(game: Game) {
   game.dueled = false
   game.openingRound = false
   const rules = game.rules ?? DEFAULT_RULES
-  const pool = rules.omens ? rules.omenPool ?? OMENS : []
-  game.omen = pool.length ? pool[Math.floor(nextRand(game) * pool.length)] : null
+  const weights = OMENS.map((o) => (rules.omens ? rules.omenWeights?.[o] ?? OMEN_DEFAULT[o] : 0))
+  const total = weights.reduce((a, b) => a + b, 0)
+  let roll = total > 0 ? nextRand(game) * total : 0
+  game.omen = total > 0 ? OMENS.find((_, i) => (roll -= weights[i]) < 0) ?? null : null
 }
 
 export function realAces(cards: Card[]): boolean {

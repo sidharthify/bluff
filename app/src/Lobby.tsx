@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ClientMsg, View } from '../../shared/room'
-import { CHARM_HOLD, JAM_CHARGE, JAM_TURNS, MAX_PLAYERS } from '../../shared/engine'
+import { CHARM_HOLD, JAM_CHARGE, JAM_TURNS, MAX_PLAYERS, OMENS } from '../../shared/engine'
 import { CAST, characterOf } from '../../shared/cast'
 import type { Status } from './net'
 import { AudioControls, Button, Help, Pips, SEAT_COLORS, SettingsButton, Switch } from './ui'
@@ -10,7 +10,7 @@ import { downloadGame } from './download'
 import { TourneyResults, TourneySetup } from './Tourney'
 import { MIN_TOURNEY_PLAYERS } from '../../shared/tourney'
 import { CLASS_INFO, ClassPicker } from './Classes'
-import { CharmPool, OmenPool } from './twists'
+import { CharmPool, OmenWeights } from './twists'
 import { GROUPS, RuleKey } from './ruleGroups'
 
 type CountKey = 'jamCharge' | 'jamTurns' | 'charmMax'
@@ -80,10 +80,10 @@ export function Lobby({ view, send, status, onLeave }: { view: View; send: (m: C
     omens: (
       <>
         <div className="rule-set-sub">
-          <span>omens in play</span>
-          <span>{view.rules.omenPool.length} of 6</span>
+          <span>how often each omen shows up</span>
+          <span>{OMENS.filter((o) => view.rules.omenWeights[o] > 0).length} of 6 on</span>
         </div>
-        <OmenPool value={view.rules.omenPool} disabled={!isHost} onChange={(omenPool) => send({ t: 'rules', rules: { omenPool } })} />
+        <OmenWeights value={view.rules.omenWeights} disabled={!isHost} onChange={(omenWeights) => send({ t: 'rules', rules: { omenWeights } })} />
       </>
     ),
     charms: (

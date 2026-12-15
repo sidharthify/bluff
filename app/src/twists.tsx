@@ -242,8 +242,41 @@ function PoolPicker<K extends string>({ all, info, value, disabled, onChange }: 
   )
 }
 
-export function OmenPool(props: { value: Omen[]; disabled: boolean; onChange: (v: Omen[]) => void }) {
-  return <PoolPicker all={OMENS} info={OMEN_INFO} {...props} />
+const FREQ = ['off', 'rare', 'normal', 'often'] as const
+
+export function OmenWeights({ value, disabled, onChange }: { value: Record<Omen, number>; disabled: boolean; onChange: (v: Record<Omen, number>) => void }) {
+  return (
+    <div className="pool" style={{ '--cols': 3 } as React.CSSProperties}>
+      {OMENS.map((o) => {
+        const w = value[o] ?? 0
+        const next = (w + 1) % FREQ.length
+        const i = OMEN_INFO[o]
+        return (
+          <div key={o} className={`pool-opt${w ? ' on' : ''}`}>
+            <Tipped name={i.name} ink={i.ink} status={disabled ? i.tip : `tap to make it ${FREQ[next]}`} body={<RuleList lines={i.how} />} place="above">
+              <ArtCard
+                art={i.art}
+                ink={i.ink}
+                name={i.name}
+                hi={i.hi}
+                small
+                badge={FREQ[w]}
+                state={w ? 'ready' : 'spent'}
+                onClick={
+                  disabled
+                    ? undefined
+                    : () => {
+                        sfx.select()
+                        onChange({ ...value, [o]: next })
+                      }
+                }
+              />
+            </Tipped>
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 export function CharmPool(props: { value: Charm[]; disabled: boolean; onChange: (v: Charm[]) => void }) {

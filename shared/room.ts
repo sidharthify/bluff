@@ -1,7 +1,7 @@
 import { botName, BotLevel, Persona } from './bot'
 import { CAST, characterOf, levelOf } from './cast'
 import { finish, MAX_TOURNEY_ROUNDS, MIN_TOURNEY_PLAYERS, MIN_TOURNEY_ROUNDS, newTournament, ranked, recordGame, Tournament } from './tourney'
-import { Action, act, Card, Charm, CHARM_HOLD, CHARMS, ClassId, countsAs, inPlay, Omen, OMENS, Peek, isClass, JAM_CHARGE, JAM_TURNS, Kit, kitOf, TURN_MS, rankOf, sortHand, CALL_WINDOW_MS, DEFAULT_RULES, duelReady, Game, GameEvent, MAX_PLAY, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
+import { Action, act, Card, Charm, CHARM_HOLD, CHARMS, ClassId, countsAs, inPlay, Omen, OMEN_WEIGHT, OMENS, Peek, isClass, JAM_CHARGE, JAM_TURNS, Kit, kitOf, TURN_MS, rankOf, sortHand, CALL_WINDOW_MS, DEFAULT_RULES, duelReady, Game, GameEvent, MAX_PLAY, MAX_PLAYERS, MIN_PLAYERS, newGame, OPENER, pendingActors, Rank, Replay, replayOf, Result, Rules } from './engine'
 
 export interface Seat {
   id: string
@@ -304,7 +304,7 @@ const RULE_KEYS = ['heat', 'odd', 'halves', 'jacks', 'queens', 'kings', 'aces', 
 
 const RULE_RANGES = { jamCharge: JAM_CHARGE, jamTurns: JAM_TURNS, charmMax: CHARM_HOLD } as const
 
-const RULE_LISTS = { omenPool: OMENS, charmPool: CHARMS } as const
+const RULE_LISTS = { charmPool: CHARMS } as const
 
 function botActor(room: RoomState): BotTurn | null {
   const g = room.game
@@ -550,6 +550,12 @@ export function handle(room: RoomState, id: string, msg: ClientMsg, now: number)
         if (Array.isArray(v)) {
           Object.assign(next, { [k]: all.filter((x) => v.includes(x)) })
         }
+      }
+      const w = r.omenWeights
+      if (w && typeof w === 'object') {
+        const given = w as Record<string, unknown>
+        const clamp = (v: unknown, keep: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(OMEN_WEIGHT[0], Math.min(OMEN_WEIGHT[1], Math.round(v))) : keep)
+        next.omenWeights = Object.fromEntries(OMENS.map((o) => [o, clamp(given[o], next.omenWeights[o])])) as Rules['omenWeights']
       }
       room.rules = next
       return { events: [] }
