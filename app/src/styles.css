@@ -5839,57 +5839,6 @@ button.role:focus-visible {
   max-width: 110px;
 }
 
-.class-sheet {
-  width: min(760px, 94vw);
-  max-height: 90vh;
-  overflow: auto;
-  padding: 28px 30px;
-  display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
-  gap: 30px;
-  align-items: start;
-}
-
-.class-sheet-card .role {
-  width: 100%;
-}
-
-.class-sheet-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
-
-.class-sheet h2 {
-  margin: 0;
-  font-size: 46px;
-  font-weight: 400;
-  line-height: 0.9;
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-}
-
-.class-sheet h2 .hi {
-  font-family: var(--font-hi);
-  font-size: 22px;
-  color: var(--gold);
-}
-
-.class-sheet .class-rules {
-  gap: 12px;
-  font-size: 17px;
-  line-height: 1.35;
-}
-
-.class-sheet-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 6px;
-}
-
 .class-rules {
   margin: 0;
   padding-left: 1.1em;
@@ -5933,6 +5882,8 @@ button.role:focus-visible {
 
 .class-slot {
   position: relative;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 
 .class-tip {
@@ -6183,18 +6134,6 @@ button.role:focus-visible {
 @media (max-width: 760px), (max-height: 520px), (orientation: portrait) and (max-width: 1100px) {
   .class-pick {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .class-sheet {
-    grid-template-columns: 1fr;
-    gap: 18px;
-    padding: 20px;
-  }
-  .class-sheet-card .role {
-    width: 130px;
-    margin: 0 auto;
-  }
-  .class-sheet h2 {
-    font-size: 36px;
   }
   .role.small {
     width: 58px;
@@ -6640,4 +6579,27 @@ button.role:focus-visible {
   width: auto;
   flex: none;
   min-width: 40px;
+}
+
+.class-tip.above {
+  left: 50%;
+  bottom: calc(100% + 10px);
+  translate: -50% 0;
+  width: 280px;
+}
+
+.grab.on {
+  touch-action: none;
+  cursor: grab;
+}
+
+.grab.on:active {
+  cursor: grabbing;
+}
+
+.class-opt > .class-slot,
+.pool-opt > .class-slot {
+  width: 100%;
+  display: flex;
+  justify-content: center;
 }

@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { motion } from 'motion/react'
 import { CLASS_USES, CLASSES, ClassId, PARCEL_MAX, Rank, rankName, RANKS, rankLabel, Rules, SPY_EVERY, SPY_FIRST, SPY_SHOW } from '../../shared/engine'
 import type { ClientMsg, KitView, PendingView } from '../../shared/room'
 import { CardBack } from './Card'
@@ -154,99 +154,24 @@ export function RuleList({ lines }: { lines: string[] }) {
   )
 }
 
-interface SheetAction {
-  label: string
-  primary: boolean
-  run: () => void
-}
-
-export function InfoSheet({ art, ink, name, hi, lines, on, action, onClose }: { art: Art; ink: string; name: string; hi: string; lines: string[]; on: boolean; action?: SheetAction; onClose: () => void }) {
-  return (
-    <motion.div className="modal-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div
-        className="panel class-sheet"
-        initial={{ y: 40, scale: 0.94, opacity: 0 }}
-        animate={{ y: 0, scale: 1, opacity: 1 }}
-        exit={{ y: 20, opacity: 0, transition: { duration: 0.15 } }}
-        transition={{ type: 'spring', stiffness: 520, damping: 28 }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="class-sheet-card">
-          <ArtCard art={art} ink={ink} name={name} hi={hi} state={on ? 'ready' : undefined} />
-        </div>
-        <div className="class-sheet-body">
-          <h2>
-            {name}
-            <span className="hi" lang="hi">
-              {hi}
-            </span>
-          </h2>
-          <RuleList lines={lines} />
-          <div className="class-sheet-actions">
-            {action ? (
-              <Button
-                color={action.primary ? 'blue' : 'gray'}
-                onClick={() => {
-                  action.run()
-                  onClose()
-                }}
-              >
-                {action.label}
-              </Button>
-            ) : null}
-            <Button color="gray" onClick={onClose}>
-              close
-            </Button>
-          </div>
-        </div>
-      </motion.div>
-    </motion.div>
-  )
-}
-
-function ClassSheet({ cls, rules, picked, onPick, onClose }: { cls: ClassId; rules: Rules; picked: boolean; onPick: (c: ClassId | null) => void; onClose: () => void }) {
-  const info = CLASS_INFO[cls]
-  return (
-    <InfoSheet
-      art={SIGILS[cls]}
-      ink={info.ink}
-      name={info.name}
-      hi={info.hi}
-      lines={info.how(rules)}
-      on={picked}
-      action={{
-        label: picked ? 'drop it' : `play as ${info.name}`,
-        primary: !picked,
-        run: () => {
-          sfx.select()
-          onPick(picked ? null : cls)
-        },
-      }}
-      onClose={onClose}
-    />
-  )
-}
-
 export function ClassPicker({ value, rules, onPick }: { value: ClassId | null; rules: Rules; onPick: (c: ClassId | null) => void }) {
-  const [open, setOpen] = useState<ClassId | null>(null)
   return (
-    <>
-      <div className="class-pick">
-        {CLASSES.map((c) => (
-          <div key={c} className={`class-opt${value === c ? ' on' : ''}`}>
+    <div className="class-pick">
+      {CLASSES.map((c) => (
+        <div key={c} className={`class-opt${value === c ? ' on' : ''}`}>
+          <Tipped name={CLASS_INFO[c].name} ink={CLASS_INFO[c].ink} status={value === c ? 'tap to drop it' : 'tap to pick it'} body={<ClassRules cls={c} rules={rules} />} place="above">
             <RoleCard
               cls={c}
               state={value === c ? 'ready' : undefined}
               onClick={() => {
-                sfx.card(0)
-                setOpen(c)
+                sfx.select()
+                onPick(value === c ? null : c)
               }}
             />
-          </div>
-        ))}
-      </div>
-      <AnimatePresence>{open ? <ClassSheet key={open} cls={open} rules={rules} picked={value === open} onPick={onPick} onClose={() => setOpen(null)} /> : null}</AnimatePresence>
-    </>
+          </Tipped>
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -279,13 +204,76 @@ export function modeHint(mode: Mode): string {
   return mode ? HINTS[mode] : ''
 }
 
-export function Tipped({ name, ink, status, body, children }: { name: string; ink: string; status: string; body: React.ReactNode; children: (toggle: () => void) => React.ReactNode }) {
+const HOLD_MS = 420
+
+export function Tipped({ name, ink, status, body, place = 'side', children }: { name: string; ink: string; status: string; body: React.ReactNode; place?: 'side' | 'above'; children: React.ReactNode }) {
   const [tip, setTip] = useState(false)
+  const [shift, setShift] = useState(0)
+  const ref = useRef<HTMLDivElement>(null)
+  const hold = useRef({ timer: 0, x: 0, y: 0, shown: false })
+  useLayoutEffect(() => {
+    const r = ref.current?.getBoundingClientRect()
+    if (!tip || !r) {
+      setShift(0)
+      return
+    }
+    const over = r.right - (window.innerWidth - 8)
+    const under = 8 - r.left
+    setShift(over > 0 ? -over : Math.max(0, under))
+  }, [tip])
+  const release = () => {
+    window.clearTimeout(hold.current.timer)
+    if (hold.current.shown) {
+      setTip(false)
+    }
+  }
   return (
-    <div className="class-slot" onMouseEnter={() => setTip(true)} onMouseLeave={() => setTip(false)}>
-      {children(() => setTip((t) => !t))}
+    <div
+      className="class-slot"
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') {
+          setTip(true)
+        }
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse') {
+          setTip(false)
+        }
+      }}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'mouse') {
+          setTip(false)
+          return
+        }
+        hold.current = {
+          x: e.clientX,
+          y: e.clientY,
+          shown: false,
+          timer: window.setTimeout(() => {
+            hold.current.shown = true
+            setTip(true)
+          }, HOLD_MS),
+        }
+      }}
+      onPointerMove={(e) => {
+        if (Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 8) {
+          window.clearTimeout(hold.current.timer)
+        }
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onClickCapture={(e) => {
+        if (hold.current.shown) {
+          hold.current.shown = false
+          e.stopPropagation()
+          e.preventDefault()
+        }
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {children}
       {tip ? (
-        <motion.div className="class-tip panel" initial={{ y: 6, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+        <motion.div ref={ref} className={`class-tip panel ${place}`} style={{ marginLeft: shift }} initial={{ y: 6, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
           <span className="class-tip-chip" style={{ background: ink }}>
             {name}
           </span>
@@ -297,7 +285,39 @@ export function Tipped({ name, ink, status, body, children }: { name: string; in
   )
 }
 
-export function ClassSlot({ kit, rules, mode, myTurn, onMode }: { kit: KitView; rules: Rules; mode: Mode; myTurn: boolean; onMode: (m: Mode) => void }) {
+export function Grab({ enabled, onDrop, children }: { enabled: boolean; onDrop: (x: number, y: number) => void; children: React.ReactNode }) {
+  const moved = useRef(false)
+  return (
+    <motion.div
+      className={`grab${enabled ? ' on' : ''}`}
+      drag={enabled}
+      dragSnapToOrigin
+      dragElastic={1}
+      dragMomentum={false}
+      whileDrag={{ scale: 1.12, rotate: -5, zIndex: 60 }}
+      onPointerDown={() => {
+        moved.current = false
+      }}
+      onDragStart={() => {
+        moved.current = true
+      }}
+      onDragEnd={(e) => {
+        const p = e as PointerEvent
+        onDrop(p.clientX, p.clientY)
+      }}
+      onClickCapture={(e) => {
+        if (moved.current) {
+          moved.current = false
+          e.stopPropagation()
+        }
+      }}
+    >
+      {children}
+    </motion.div>
+  )
+}
+
+export function ClassSlot({ kit, rules, mode, myTurn, onMode, onDrop }: { kit: KitView; rules: Rules; mode: Mode; myTurn: boolean; onMode: (m: Mode) => void; onDrop: (m: Exclude<Mode, null>, x: number, y: number) => void }) {
   const info = CLASS_INFO[kit.cls]
   const own = MODES[kit.cls]
   const usable = myTurn && kit.ready
@@ -311,8 +331,8 @@ export function ClassSlot({ kit, rules, mode, myTurn, onMode }: { kit: KitView; 
     state = 'ready'
   }
   return (
-    <Tipped name={info.name} ink={info.ink} status={usable ? 'tap to use' : kit.ready ? 'ready on your turn' : 'not ready'} body={<ClassRules cls={kit.cls} rules={rules} />}>
-      {(toggle) => (
+    <Tipped name={info.name} ink={info.ink} status={usable ? 'tap it, then tap where it goes, or drag it there' : kit.ready ? 'ready on your turn' : 'not ready'} body={<ClassRules cls={kit.cls} rules={rules} />}>
+      <Grab enabled={usable} onDrop={(x, y) => onDrop(own, x, y)}>
         <RoleCard
           cls={kit.cls}
           small
@@ -320,14 +340,14 @@ export function ClassSlot({ kit, rules, mode, myTurn, onMode }: { kit: KitView; 
           state={state}
           onClick={() => {
             if (!usable) {
-              toggle()
+              sfx.deselect()
               return
             }
             sfx.select()
             onMode(mode === own ? null : own)
           }}
         />
-      )}
+      </Grab>
     </Tipped>
   )
 }

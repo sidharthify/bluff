@@ -1,11 +1,10 @@
 import { Charm, CHARMS, Omen, OMENS } from '../../shared/engine'
-import { useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import { Art, pixelArt, Pixels } from './sprites'
 import ART from '../../assets/art/twists.json'
 
 const drawn = (k: keyof typeof ART) => pixelArt(ART[k].rows, ART[k].palette)
-import { ArtCard, InfoSheet, Mode, RuleList, Tipped } from './Classes'
+import { ArtCard, Grab, Mode, RuleList, Tipped } from './Classes'
 import { sfx } from './audio'
 
 export interface TwistInfo {
@@ -155,7 +154,7 @@ export function OmenTag({ omen }: { omen: Omen }) {
   const info = OMEN_INFO[omen]
   return (
     <Tipped name={info.name} ink={info.ink} status={info.tip} body={<RuleList lines={info.how} />}>
-      {() => <OmenCard info={info} />}
+      <OmenCard info={info} />
     </Tipped>
   )
 }
@@ -177,31 +176,32 @@ function OmenCard({ info }: { info: TwistInfo }) {
   )
 }
 
-export function CharmDock({ charms, myTurn, mode, onUse }: { charms: Charm[]; myTurn: boolean; mode: Mode; onUse: (c: Charm) => void }) {
+export function CharmDock({ charms, myTurn, mode, onUse, onDrop }: { charms: Charm[]; myTurn: boolean; mode: Mode; onUse: (c: Charm) => void; onDrop: (m: Exclude<Mode, null>, x: number, y: number) => void }) {
   return (
     <>
       {charms.map((c, i) => {
         const info = CHARM_INFO[c]
+        const aim = CHARM_MODES[c]
         return (
-          <Tipped key={`${c}-${i}`} name={info.name} ink={info.ink} status={myTurn ? 'tap to use' : 'use it on your turn'} body={<RuleList lines={info.how} />}>
-            {(toggle) => (
+          <Tipped key={`${c}-${i}`} name={info.name} ink={info.ink} status={myTurn ? (aim ? 'tap it, then tap where it goes, or drag it there' : 'tap to use it') : 'use it on your turn'} body={<RuleList lines={info.how} />}>
+            <Grab enabled={myTurn && aim !== undefined} onDrop={(x, y) => aim && onDrop(aim, x, y)}>
               <ArtCard
                 art={info.art}
                 ink={info.ink}
                 name={info.name}
                 hi={info.hi}
                 small
-                state={myTurn ? (mode === c ? 'armed' : 'ready') : undefined}
+                state={myTurn ? (mode !== null && mode === aim ? 'armed' : 'ready') : undefined}
                 onClick={() => {
                   if (!myTurn) {
-                    toggle()
+                    sfx.deselect()
                     return
                   }
                   sfx.select()
                   onUse(c)
                 }}
               />
-            )}
+            </Grab>
           </Tipped>
         )
       })}
@@ -210,19 +210,14 @@ export function CharmDock({ charms, myTurn, mode, onUse }: { charms: Charm[]; my
 }
 
 function PoolPicker<K extends string>({ all, info, value, disabled, onChange }: { all: readonly K[]; info: Record<K, TwistInfo>; value: K[]; disabled: boolean; onChange: (v: K[]) => void }) {
-  const [open, setOpen] = useState<K | null>(null)
-  const toggle = (k: K) => {
-    sfx.select()
-    onChange(value.includes(k) ? value.filter((x) => x !== k) : all.filter((x) => x === k || value.includes(x)))
-  }
   return (
-    <>
-      <div className="pool" style={{ '--cols': all.length > 4 ? 3 : all.length } as React.CSSProperties}>
-        {all.map((k) => {
-          const on = value.includes(k)
-          const i = info[k]
-          return (
-            <div key={k} className={`pool-opt${on ? ' on' : ''}`}>
+    <div className="pool" style={{ '--cols': all.length > 4 ? 3 : all.length } as React.CSSProperties}>
+      {all.map((k) => {
+        const on = value.includes(k)
+        const i = info[k]
+        return (
+          <div key={k} className={`pool-opt${on ? ' on' : ''}`}>
+            <Tipped name={i.name} ink={i.ink} status={disabled ? i.tip : on ? 'tap to take it out' : 'tap to put it back'} body={<RuleList lines={i.how} />} place="above">
               <ArtCard
                 art={i.art}
                 ink={i.ink}
@@ -230,31 +225,20 @@ function PoolPicker<K extends string>({ all, info, value, disabled, onChange }: 
                 hi={i.hi}
                 small
                 state={on ? 'ready' : 'spent'}
-                onClick={() => {
-                  sfx.card(0)
-                  setOpen(k)
-                }}
+                onClick={
+                  disabled
+                    ? undefined
+                    : () => {
+                        sfx.select()
+                        onChange(on ? value.filter((x) => x !== k) : all.filter((x) => x === k || value.includes(x)))
+                      }
+                }
               />
-            </div>
-          )
-        })}
-      </div>
-      <AnimatePresence>
-        {open ? (
-          <InfoSheet
-            key={open}
-            art={info[open].art}
-            ink={info[open].ink}
-            name={info[open].name}
-            hi={info[open].hi}
-            lines={[...info[open].how, info[open].tip]}
-            on={value.includes(open)}
-            action={disabled ? undefined : { label: value.includes(open) ? 'take it out' : 'put it back', primary: !value.includes(open), run: () => toggle(open) }}
-            onClose={() => setOpen(null)}
-          />
-        ) : null}
-      </AnimatePresence>
-    </>
+            </Tipped>
+          </div>
+        )
+      })}
+    </div>
   )
 }
 

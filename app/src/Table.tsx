@@ -591,6 +591,18 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
     swap: (id) => send({ t: 'charm', charm: 'swap', target: id }),
   }
   const onSeat = mode ? seatPicks[mode] : undefined
+  const dropAt = (m: Exclude<Mode, null>, x: number, y: number) => {
+    const spot = document.elementsFromPoint(x, y).map((el) => el.closest('[data-card], [data-seat]')).find((el) => el !== null)
+    const card = spot?.getAttribute('data-card') as Card | null | undefined
+    const seat = spot?.getAttribute('data-seat')
+    pickMode(m)
+    if (card && picks[m]) {
+      picks[m]!(card)
+    } else if (seat && seatPicks[m]) {
+      seatPicks[m]!(seat)
+      pickMode(null)
+    }
+  }
   const useCharm = (c: Charm) => {
     const m = CHARM_MODES[c]
     if (m) {
@@ -891,6 +903,7 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
             return (
               <motion.div
                 key={s.id}
+                data-seat={s.id}
                 className={`seat${isTurn ? ' turn' : ''}${!s.connected || s.quit ? ' offline' : ''}${pickable ? ' pickable' : ''}${s.jammed ? ' jammed' : ''}`}
                 onClick={
                   pickable
@@ -1249,8 +1262,8 @@ export function Table({ room, onLeave }: { room: Room; onLeave: () => void }) {
           </div>
           {kit || view.charms.length ? (
             <div key={fired[view.you] ?? 0} className={`side-dock${fired[view.you] ? ' fired' : ''}`}>
-              {kit ? <ClassSlot kit={kit} rules={view.rules} mode={mode} myTurn={myTurn} onMode={pickMode} /> : null}
-              <CharmDock charms={view.charms} myTurn={myTurn} mode={mode} onUse={useCharm} />
+              {kit ? <ClassSlot kit={kit} rules={view.rules} mode={mode} myTurn={myTurn} onMode={pickMode} onDrop={dropAt} /> : null}
+              <CharmDock charms={view.charms} myTurn={myTurn} mode={mode} onUse={useCharm} onDrop={dropAt} />
             </div>
           ) : null}
           <div className={`me-plate${myStreak >= 2 ? ' hot' : ''}${myTurn ? ' turn' : ''}`} style={{ '--seat': colorOf(view.you) } as React.CSSProperties}>
@@ -1664,6 +1677,7 @@ function TouchHand({ cards, fib, sort, onCustom, selected, toggle, handRef, acti
             return (
               <motion.div
                 key={c}
+                data-card={c}
                 className={`card hand-card${sel ? ' selected' : ''}${fib && sel ? ' fib' : ''}${isHeld ? ' held' : ''}${isPeek ? ' peek' : ''}${lockedCard === c ? ' pinned' : ''}${match !== null && rankOf(c) === match ? ' match' : ''}`}
                 initial={{ x, y: 220, opacity: 0 }}
                 animate={{ x, y, scale, opacity: 1 }}
@@ -1722,6 +1736,7 @@ function HandCard({
   const tilt = useSpring(useTransform(useVelocity(dx), [-1600, 1600], [-28, 28], { clamp: true }), { stiffness: 320, damping: 20 })
   return (
     <motion.div
+      data-card={card}
       className={`card hand-card${sel ? ' selected' : ''}${fib ? ' fib' : ''}${held ? ' held' : ''}${pinned ? ' pinned' : ''}${match ? ' match' : ''}`}
       initial={{ x: at.x, y: 220, rotate: at.rot + 30, opacity: 0 }}
       animate={{ x: at.x, y: at.y, rotate: at.rot, opacity: 1 }}
