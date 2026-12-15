@@ -34,8 +34,8 @@ export function pixelArt(rows: string[], colors: Record<string, string>): Art {
 export function Pixels({ art, className }: { art: Art; className?: string }) {
   return (
     <svg viewBox={`0 0 ${art.w} ${art.h}`} shapeRendering="crispEdges" className={`pixels${className ? ` ${className}` : ''}`} aria-hidden="true">
-      {art.runs.map((r) => (
-        <path key={r.fill} d={r.d} fill={r.fill} />
+      {art.runs.map((r, i) => (
+        <path key={i} d={r.d} fill={r.fill} />
       ))}
     </svg>
   )
